@@ -68,14 +68,29 @@ export function initSettings(sound, reset) {
     mute.classList.toggle('off', muted);
     mute.setAttribute('aria-checked', String(!muted));
   };
-  opener.onclick = () => {
+  function openSettings() {
+    if (dialog.open) return;
     reset();
     sync();
     document.getElementById('done').textContent = document.body.classList.contains('running')
       ? 'Продолжить'
       : 'Готово';
     dialog.showModal();
-  };
+  }
+  opener.onclick = openSettings;
+  // After a fast drag on the canvas Chrome can deliver touchend on the
+  // button but skip the synthetic click. Ignore releases outside the button.
+  opener.addEventListener(
+    'touchend',
+    (event) => {
+      if (event.touches.length || event.changedTouches.length !== 1) return;
+      const { clientX, clientY } = event.changedTouches[0];
+      if (!opener.contains(document.elementFromPoint(clientX, clientY))) return;
+      event.preventDefault();
+      openSettings();
+    },
+    { passive: false },
+  );
   document.getElementById('done').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
     reset();
