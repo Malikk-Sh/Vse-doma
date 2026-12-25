@@ -42,7 +42,7 @@
         overflow: hidden;
         font-family: system-ui, sans-serif;
       }
-      canvas,
+      #world,
       main,
       #veil {
         position: absolute;
@@ -149,6 +149,7 @@
         width: clamp(40px, 7vh, 54px);
       }
       .round svg {
+        pointer-events: none;
         width: 71%;
         height: 71%;
         stroke: currentColor;
@@ -393,6 +394,150 @@
           font-size: 21px;
         }
       }
+      #place {
+        position: absolute;
+        top: max(4vh, env(safe-area-inset-top));
+        left: max(3.35vw, env(safe-area-inset-left));
+        opacity: 0;
+        font:
+          bold clamp(16px, min(5.1vw, 4.2vh), 35px) Georgia,
+          serif;
+        text-shadow:
+          0 2px 2px #07182c,
+          0 0 13px #122942;
+      }
+      #savePrint {
+        position: absolute;
+        display: none;
+        left: max(3vw, env(safe-area-inset-left));
+        top: max(3vh, env(safe-area-inset-top));
+        color: #fff5da;
+        border: 1px solid #fff3da70;
+        background: #123449bb;
+        border-radius: 30px;
+        padding: 0 16px;
+        height: 42px;
+        font-size: clamp(12px, 1.8vh, 16px);
+      }
+      #savePrint svg {
+        width: 1.26em;
+        height: 1.26em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #album:is(.print, .pair) #savePrint {
+        display: flex;
+      }
+      #album,
+      #flash {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #flash {
+        background: #ffefd6;
+        opacity: 0;
+      }
+      #album {
+        display: none;
+        justify-content: center;
+        align-items: center;
+        padding-bottom: 6vh;
+        background: #0a1e2bc2;
+        opacity: var(--reveal, 0);
+      }
+      #album:is(.memory, .print, .lens) {
+        display: flex;
+      }
+      #album canvas {
+        display: none;
+        pointer-events: none;
+        width: min(78vw, 63vh);
+        height: auto;
+        border: min(2.6vw, 2.1vh) solid #ffedc8;
+        border-bottom-width: min(10vw, 8vh);
+        box-shadow: 0 8px 26px #0f172981;
+        background: #dabe91;
+        transform: translateY(calc((1 - var(--reveal, 1)) * 12vh)) rotate(4deg);
+      }
+      #album.memory #memory,
+      #album.print #print,
+      #album.pair #print,
+      #album.lens #preview {
+        display: block;
+      }
+      #album #memory {
+        transform: rotate(-6deg);
+        border-color: #e9cca0;
+      }
+      #album.pair canvas {
+        width: min(43vw, 60vh);
+      }
+      #album.lens #preview {
+        width: min(86vw, 72vh);
+        border: 0.6vh solid #152e34;
+        transform: none;
+        border-radius: 4vh;
+      }
+      #album.lens {
+        background: #0b1b2ce6;
+      }
+      #album.lens #memory {
+        display: block;
+        position: absolute;
+        left: 8vw;
+        bottom: 15vh;
+        width: min(19vw, 24vh);
+        border-width: 0.8vh 0.8vh 2.8vh;
+      }
+      @media (max-aspect-ratio: 4/5) {
+        #album.pair {
+          flex-direction: column;
+        }
+        #album.pair canvas {
+          width: min(67vw, 31vh);
+          border-width: 1vh 1vh 3.2vh;
+        }
+        #album.lens #memory {
+          left: 7vw;
+          bottom: auto;
+          top: 8vh;
+          width: 22vw;
+        }
+      }
+      @media (max-width: 480px) {
+        #end nav button.play {
+          font-size: clamp(14px, 4.35vw, 18px);
+          padding-inline: 1.2em;
+        }
+        #place {
+          max-width: 62vw;
+        }
+      }
+      @media (max-height: 430px) {
+        #savePrint span {
+          display: none;
+        }
+        #savePrint {
+          padding: 0 13px;
+        }
+      }
+      #end nav {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      #end nav button {
+        margin: 2.17vh 0 0;
+        padding-inline: min(6vw, 2em);
+      }
+      #stroll {
+        background: #1b4858;
+        box-shadow: 0 0.23em 0 #092836;
+      }
     </style>
   </head>
   <body class="title">
@@ -402,6 +547,22 @@
     ></canvas>
     <div id="veil"></div>
     <main>
+      <div id="place"></div>
+      <div id="album">
+        <button id="savePrint" type="button" aria-label="Сохранить фото в формате PNG">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
+          <span>Сохранить фото</span>
+        </button>
+        <canvas id="preview" width="512" height="512" aria-label="Объектив фотоавтомата"></canvas>
+        <canvas
+          id="memory"
+          width="512"
+          height="512"
+          aria-label="Зина держит щенка в полосатом коврике с красной заплаткой"
+        ></canvas>
+        <canvas id="print" width="512" height="512" aria-label="Снимок из фотоавтомата"></canvas>
+      </div>
+      <div id="flash"></div>
       <section id="cover">
         <svg
           id="mark"
@@ -463,7 +624,11 @@
       <div id="stick" hidden><div id="knob"></div></div>
       <div id="tip" role="status"></div>
       <div id="end">
-        <strong>Все три дома у маяка!</strong><button class="play" id="again">Сыграть ещё</button>
+        <strong>Все три дома у маяка!</strong>
+        <nav>
+          <button class="play" id="stroll">К станции</button
+          ><button class="play" id="again">Сыграть ещё</button>
+        </nav>
       </div>
     </main>
     <dialog id="settings" aria-labelledby="settingsTitle">

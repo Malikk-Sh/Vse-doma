@@ -32,7 +32,7 @@ function lamp(p, x, z) {
     for (const b of [-1, 1]) box(post, ink, 0.464 + a * 0.121, 1.286, b * 0.123, 0.024, 0.386, 0.024);
   post.rotation.y = x < 0 ? Math.PI : 0;
 }
-function bollard(p, x, y, z, h = 0.77) {
+export function bollard(p, x, y, z, h = 0.77) {
   cyl(p, 0x744736, x, y + h / 2 - 0.155, z, 0.164, 0.196, h + 0.31);
   cyl(p, 0xe68c47, x, y + h, z, 0.172, 0.177, 0.056);
   cyl(p, 0xffd69a, x, y + h * 0.702, z, 0.189, 0.19, 0.114);
@@ -55,7 +55,7 @@ function barrier(p, x, z, u, v, count) {
       );
   }
 }
-function buoy(p, x, y, z) {
+export function buoy(p, x, y, z) {
   ring(p, red, x, y, z, 0.292, 0.089);
   for (let i = 0; i < 4; i++)
     ring(p, milk, x, y, z, 0.292, 0.091, 0.636).rotation.z = (i * Math.PI) / 2 + 0.451;
@@ -201,7 +201,7 @@ export function coastline(scene) {
   sea.rotation.x = -Math.PI * 0.5;
   sea.castShadow = false;
   function rock(x, z, r) {
-    if (x < -6.8 && x > -9.3 && z > 0.194 && z < 5.344) return;
+    if (x < -6.8 && z > -4.92 && z < 7.79) return;
     rocks.push({ x, z, r });
     ell(world, 0x407991, x, -0.526, z, r * 2.35, 0.064, r * 2.228);
     const o = shape(
@@ -233,6 +233,11 @@ export function coastline(scene) {
       z = rand() * 29 - 18;
     if ((Math.abs(x) > 8 || (Math.abs(x) > 2.57 && z < -5.6) || z > 6.05) && Math.abs(z + 9) > 1)
       rock(x, z, 0.274 + rand() * 0.773);
+  }
+  for (let i = 0; i < 41; i++) {
+    const x = -36 + 30 * rand(),
+      z = i % 3 ? -5.723 - rand() * 6.488 : 6.698 + rand() * 5.277;
+    if (x < -10) rock(x, z, 0.277 + rand() * 0.969);
   }
   box(world, 0x857894, 0, -0.555, 0.36, 13.7, 0.798, 9.81, 0.21);
   box(world, 0x757885, 0, -0.171, 0.36, 13.5, 0.32, 9.65, 0.09);
@@ -367,7 +372,8 @@ export function coastline(scene) {
   }
   for (const s of [-1, 1]) {
     barrier(world, 3.2 * s, -4.25, 1.62 * s, 0, 2);
-    barrier(world, 6.45 * s, -4.25, 0, 1.77, 5);
+    if (s > 0) barrier(world, 6.45 * s, -4.25, 0, 1.77, 5);
+    else barrier(world, -6.45, -4.25, 0, 0.952, 1);
     barrier(world, 6.45 * s, 4.831, -(s < 0 ? 1.983 : 1.58) * s, 0, 2);
     if (s > 0) market(world, s);
     lamp(world, s * 1.53, -3.8);
@@ -376,7 +382,7 @@ export function coastline(scene) {
     box(world, 0x763e36, s * 0.901, -0.342, -6.544, 0.237, 0.427, 4.667);
     for (let i = 0; i < 8; i++) {
       const x = s * (4.78 + rand() * 1.9),
-        z = 3.838 + rand() * 0.828;
+        z = (s < 0 ? 4.491 : 3.838) + rand() * (s < 0 ? 0.29 : 0.828);
       ell(world, choice([0x657247, 0xa39241, 0x687a48]), x, 0.234, z, 0.789, 0.578 + rand() * 0.563, 0.714);
       ell(world, choice([milk, gold, red]), x, 0.59, z + 0.16, 0.167, 0.177, 0.178);
     }
@@ -389,7 +395,7 @@ export function coastline(scene) {
   }
   for (let j = 0; j < 68; j++) {
     const x = (j % 2 ? 1 : -1) * (4.93 + rand() * 1.36),
-      z = 3.639 + rand() * 1.295;
+      z = (x < 0 ? 4.418 : 3.639) + rand() * (x < 0 ? 0.492 : 1.295);
     const tuft = cyl(
       world,
       choice([0xb4a64f, 0xe3b752, 0x948844]),
@@ -425,6 +431,8 @@ export function coastline(scene) {
   bake(rope);
   return {
     rope,
+    world,
+    quay,
     ocean,
     horizon,
     light,

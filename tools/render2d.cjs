@@ -17,11 +17,14 @@ async function bakeAssets() {
       cover: () => window.paintTitle(1280, 720),
       portrait: () => window.paintTitle(600, 1200),
       quay: () => window.paintQuay(),
+      west: () => window.paintWest(),
       island: () => window.paintFinal(),
       actors: () => window.paintAtlas(),
+      poses: () => window.paintPoses(),
     })) {
+      if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue;
       const buffer = Buffer.from(await page.evaluate(render), 'base64');
-      await writeFile('public/' + name + '.webp', buffer);
+      await writeFile((name === 'poses' ? 'src/' : 'public/') + name + '.webp', buffer);
       console.log(name, buffer.length);
     }
   } finally {

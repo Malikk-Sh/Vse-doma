@@ -1,3 +1,4 @@
+import { STATION, confine, exploreBark, townHint, tickPhoto, isWest, leaveTracks } from './town.js';
 import { clamp, mix } from './math.js';
 import { beat, smooth as ease } from './motion.js';
 // The ground plane is X/Z in metres. -Z points towards the lighthouse.
@@ -26,11 +27,24 @@ function change(h, mode) {
 }
 
 export class Harbour {
-  constructor() {
+  constructor(start = 'station') {
     this.phase = 'call';
     this.age = 0;
     this.time = 0;
-    this.dog = { x: -3.36, z: 2.55, yaw: 2.18, gait: 0, speed: 0 };
+    this.dog = {
+      x: start === 'station' ? STATION : -3.36,
+      z: 2.55,
+      yaw: start === 'station' ? 1.06 : 2.18,
+      gait: 0,
+      speed: 0,
+    };
+    this.timer = null;
+    this.card = null;
+    this.photo = null;
+    this.delivered = false;
+    this.viewed = false;
+    this.tracks = [];
+    this.flour = 0;
     this.baker = { x: -1.55, z: 1.55 };
     this.houses = [house('bakery', -1.6, 'waiting'), house('kiosk', 1.6, 'waiting')];
     this.events = [];
@@ -41,6 +55,15 @@ export class Harbour {
     this.keyboard = false;
   }
 
+  stroll() {
+    if (this.phase !== 'win') return;
+    this.enter('walk');
+    this.viewed = false;
+    this.trail = null;
+    Object.assign(this.dog, { x: STATION, z: 1.55, yaw: 3.1, speed: 0 });
+    this.lastBark = -10;
+    this.hintTime = 0;
+  }
   emit(type, at) {
     this.events.push({ type, x: at.x, z: at.z });
   }
@@ -58,6 +81,7 @@ export class Harbour {
   // never a target to tap. Keep them clear of the second house's hearing radius.
   get guide() {
     if (
+      isWest(this.dog) ||
       !['herd', 'bath'].includes(this.phase) ||
       this.hintTime > 0 ||
       this.age < 4 ||
@@ -73,6 +97,8 @@ export class Harbour {
   }
 
   get message() {
+    const town = townHint(this);
+    if (town !== null) return town;
     if (this.hintTime > 0) return this.hint;
     if (this.phase === 'call') {
       if (distance(this.dog, this.baker) > RANGE)
@@ -104,6 +130,7 @@ export class Harbour {
 
   bark() {
     if (this.trail || this.time - this.lastBark < 0.09 || ['win', 'arrival'].includes(this.phase)) return;
+    if (exploreBark(this)) return;
     this.lastBark = this.time;
     this.emit('bark', this.dog);
     const targets =
@@ -247,6 +274,8 @@ export class Harbour {
 
   move(x, z) {
     const d = this.dog;
+    const prevX = d.x,
+      prevZ = d.z;
     const len = Math.hypot(x, z);
     const speed = Math.min(len, 1);
     d.speed += (speed - d.speed) * 0.27;
@@ -271,8 +300,7 @@ export class Harbour {
         }
       }
     }
-    d.x = clamp(d.x, -5.81, 5.81);
-    d.z = clamp(d.z, -3.55, 4.25);
+    confine(this, prevX, prevZ);
   }
 
   // The last house frees the bridge. Run to its entrance first, so that
@@ -323,8 +351,12 @@ export class Harbour {
       if (['approach', 'cross', 'arrival'].includes(h.mode) && Math.floor(beat(h) / Math.PI) !== lastHeel)
         this.events.push({ type: 'foot', id: h.id, x: h.x, z: h.z });
     }
+    if (this.card && this.card.age > 0.58 && Math.hypot(x, z) > 0.12) this.card = null;
     if (this.trail || this.houses[2]?.mode === 'cross') this.followHome();
-    else this.move(x, z);
+    else if (!this.card) this.move(x, z);
+    else this.move(0, 0);
+    tickPhoto(this, DT);
+    leaveTracks(this);
     if (this.houses.every((h) => h.mode === 'safe')) {
       if (this.phase === 'herd') {
         this.enter('arrival');

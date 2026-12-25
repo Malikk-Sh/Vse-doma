@@ -67,7 +67,7 @@ function strokes(scene, opacity) {
   return { add, finish };
 }
 function skiff(scene) {
-  const boat = group(scene, -7.644, -0.54, 2.62);
+  const boat = group(scene, -7.496, -0.54, 6.228);
   const hull = [
     [-0.41, 1.31],
     [-0.532, 0.481],
@@ -165,6 +165,17 @@ export function tide(scene, rocks) {
         1,
       ]);
     }
+  }
+  for (let i = 0; i < 172; i++) {
+    const x = -8 - 29 * rand(),
+      z = (i % 2 ? 1 : -1) * (5.109 + rand() * 10.652);
+    const len = 0.223 + rand() * 1.34;
+    foam.add(i % 3 ? 0x84b9b8 : 0xe6e1d6, -0.482, 0.015 + rand() * 0.036, 5, 0.078, (u) => [
+      x + len * u,
+      z + rand() * 0.088 - u * 0.124,
+      0,
+      1,
+    ]);
   }
   const boat = skiff(scene);
   const wash = foam.finish(),

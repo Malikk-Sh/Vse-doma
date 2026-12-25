@@ -46,7 +46,7 @@ test('All four boots tuck up on a jump. Normal steps keep two soles grounded', (
 test('Footfalls follow each walking cadence, with no phantom steps while airborne', () => {
   const counts = {};
   for (const id of Object.keys(styles)) {
-    const g = new Harbour();
+    const g = new Harbour('quay');
     g.phase = 'herd';
     const h = g.houses[0];
     Object.assign(h, { id, mode: 'cross', z: -3.9 });
@@ -64,7 +64,7 @@ test('Footfalls follow each walking cadence, with no phantom steps while airborn
 });
 
 test('The bridge camera stays on the quay while input is needed, then follows the last crosser', () => {
-  const g = new Harbour();
+  const g = new Harbour('quay');
   Object.assign(g.houses[0], { mode: 'cross', age: 2.41 });
   assert.equal(bridgeFollow(g), 0);
   Object.assign(g.houses[1], { mode: 'cross', age: 1.25 });
@@ -83,7 +83,7 @@ test('The bridge camera stays on the quay while input is needed, then follows th
 test('Any last bark leads across the planks to the group, even from a corner', () => {
   for (const x of [-5.81, 5.81])
     for (const z of [-3.55, 4.25]) {
-      const g = new Harbour();
+      const g = new Harbour('quay');
       g.enter('bath');
       Object.assign(g.dog, { x, z });
       g.houses.forEach((h) => (h.mode = 'safe'));

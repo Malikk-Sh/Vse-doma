@@ -8,7 +8,7 @@ const result = await build({
   format: 'iife',
   target: 'es2020',
   legalComments: 'inline',
-  loader: { '.mp3': 'dataurl' },
+  loader: { '.mp3': 'dataurl', '.webp': 'dataurl' },
   minify: true,
   write: false,
 });
@@ -27,7 +27,10 @@ if (process.argv.includes('--serve')) {
   for (const [file, type] of [
     ['game.webmanifest', 'application/manifest+json'],
     ['lighthouse.svg', 'image/svg+xml'],
-    ...['cover', 'portrait', 'quay', 'island', 'actors'].map((name) => [name + '.webp', 'image/webp']),
+    ...['cover', 'portrait', 'quay', 'west', 'island', 'actors'].map((name) => [
+      name + '.webp',
+      'image/webp',
+    ]),
     ...[180, 192, 512].map((size) => ['icon-' + size + '.png', 'image/png']),
   ])
     resources.set('/' + file, { type, content: await readFile('dist/' + file) });

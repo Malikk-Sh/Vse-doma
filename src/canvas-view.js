@@ -1,3 +1,4 @@
+import { STATION, YARD, travelX, TICK, openLane } from './town.js';
 import { beat, bridgeFollow, duskAmount, landing, smooth, styles, walking } from './motion.js';
 import { clamp, RANGE } from './game.js';
 
@@ -25,7 +26,7 @@ export function createCanvasView(canvas, problem) {
       img.src = './' + name + '.webp';
     });
   }
-  Promise.all([order[0], 'quay', 'actors', 'island', order[1]].map(load))
+  Promise.all([order[0], 'quay', 'west', 'actors', 'island', order[1]].map(load))
     .then(() => {
       ready = true;
       start.disabled = false;
@@ -51,7 +52,7 @@ export function createCanvasView(canvas, problem) {
       ctx.fill();
     }
   }
-  function render(g, title, t, zoom) {
+  function render(g, title, t, zoom, photo) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -76,15 +77,41 @@ export function createCanvasView(canvas, problem) {
     if (!title) {
       const bath = ['arrival', 'bath', 'win'].includes(g.phase);
       const wide = bath ? (g.phase === 'arrival' ? smooth(g.age / 1.35) : 1) : 0;
-      const scale = Math.min(width / 13.47, height / (8.69 + 0.86 * wide));
+      const center = travelX(g),
+        west = smooth(-center / 10.64);
+      const scale = Math.min(width / (13.47 - west * 0.973), height / (8.69 + 0.86 * wide + 0.93 * west));
       const dusk = duskAmount(g);
       ctx.save();
       ctx.translate(
-        width / 2,
-        height / 2 + scale * ((0.445 + 0.31 * wide + bridgeFollow(g) * 4.26) * sin + 0.258 * cos),
+        width / 2 - center * scale,
+        height / 2 +
+          scale * ((0.445 + 0.31 * wide + bridgeFollow(g) * 4.26) * sin + (0.258 + 0.961 * west) * cos),
       );
       ctx.scale(scale, scale);
       ctx.drawImage(images.quay, -15, -18, 30, 36);
+      ctx.drawImage(images.west, 0, 0, 1854, 1728, -46.5, -18, 38.625, 36);
+      if (!openLane(g)) {
+        ctx.fillStyle = '#b7593b';
+        ctx.fillRect(-8.491, -2.36, 0.196, 2.127);
+        ctx.fillStyle = '#f0bd83';
+        ctx.fillRect(-8.476, -2.35, 0.104, 1.58);
+      }
+      if (g.timer !== null)
+        for (let i = 0; i < 3; i++) {
+          if (g.timer >= TICK * i) {
+            oval(YARD + (i - 1) * 0.467, -1.635, 0.231, 0.221, '#f99e3750');
+            oval(YARD + (i - 1) * 0.467, -1.635, 0.131, 0.121, '#fff993');
+          }
+        }
+      if (g.photo && photo) {
+        ctx.save();
+        ctx.translate(STATION + 0.192, -1.041);
+        ctx.rotate(0.106);
+        ctx.fillStyle = '#ffedda';
+        ctx.fillRect(-0.366, -0.41, 0.732, 0.82);
+        ctx.drawImage(photo, -0.322, -0.37, 0.645, 0.642);
+        ctx.restore();
+      }
       // Draw only a few flecks over the static water. Keep their positions
       // in world coordinates while following the last house up the bridge.
       for (let i = 0; i < 94; i++) {
@@ -99,6 +126,20 @@ export function createCanvasView(canvas, problem) {
         oval(x, y + wave * 0.117, 0.058 + 0.172 * wave, 0.023, i < 18 ? '#ffcf68' : '#c3efde');
       }
       ctx.globalAlpha = 1;
+      for (const q of g.tracks) {
+        ctx.save();
+        ctx.translate(q.x, q.z * sin);
+        ctx.scale(1, sin);
+        ctx.rotate(-q.yaw);
+        ctx.translate(q.side * 0.137, 0);
+        const s = 0.93 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
+        ctx.scale(s, s);
+        const color = q.white ? '#ffefdab0' : '#42283999';
+        oval(0, -0.041, 0.094, 0.084, color);
+        for (let i = 0; i < 4; i++)
+          oval((i - 1.5) * 0.064, 0.089 - Math.abs(i - 1.5) * 0.043, 0.028, 0.039, color);
+        ctx.restore();
+      }
       const spot = g.guide,
         dog = g.dog;
       if (spot && Math.hypot(dog.x - spot.x, dog.z - spot.z) > 0.96) {
@@ -140,6 +181,16 @@ export function createCanvasView(canvas, problem) {
       const draw = (u, v, w, h, x, y, anchor) => {
         ctx.drawImage(images.actors, u, v, w, h, x - w / 112, y - anchor / 56, w / 56, h / 56);
       };
+      const perch = g.timer === null ? 0 : smooth((g.timer - 0.238) / 1.871);
+      draw(
+        320 + 160 * (Math.floor(t * 5) % 2),
+        1504,
+        160,
+        160,
+        YARD - 1.6 + perch * 2.617 - 1.383 * Math.sin(Math.PI * perch),
+        -3.365 + perch * 4.295 - (g.time < g.shyUntil ? 1 : 0),
+        119,
+      );
       const actors = [...g.houses, dog];
       const calling = g.phase === 'call' || g.phase === 'return';
       if (calling) actors.push(g.baker);

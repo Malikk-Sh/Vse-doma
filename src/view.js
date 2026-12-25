@@ -1,3 +1,5 @@
+import { makeVillage } from './village.js';
+import { travelX, STATION } from './town.js';
 import * as T from 'three';
 import { coastline } from './coast.js';
 import { makeDog, makeBaker, gull } from './cast.js';
@@ -40,6 +42,8 @@ export function createView(canvas, capture = false) {
   const bounce = new T.DirectionalLight(0xffe6ca, 1.375);
   bounce.position.set(1, 1, 6);
   scene.add(bounce);
+  scene.add(sun.target);
+  const village = makeVillage(scene);
   const coast = coastline(scene),
     dog = makeDog(scene),
     baker = makeBaker(scene);
@@ -115,6 +119,45 @@ export function createView(canvas, capture = false) {
   const mark = prints.children[0];
   mark.material = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0xfff9d1 });
   mark.castShadow = false;
+  // One draw call for every wet or floury pawprint on the quay.
+  const pad = group(scene);
+  ell(pad, milk, 0, 0, -0.045, 0.187, 0.013, 0.162);
+  for (let i = 0; i < 4; i++)
+    ell(pad, milk, (i - 1.5) * 0.064, 0, 0.089 - Math.abs(i - 1.5) * 0.043, 0.056, 0.013, 0.078);
+  bake(pad);
+  scene.remove(pad);
+  const trail = new T.InstancedMesh(
+    pad.children[0].geometry,
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.63, depthWrite: false }),
+    26,
+  );
+  const stamp = new T.Object3D(),
+    wet = new T.Color(0x482f38),
+    flour = new T.Color(0xffefd1);
+  trail.frustumCulled = false;
+  scene.add(trail);
+  function tracks(g) {
+    trail.count = g.tracks.length;
+    trail.visible = trail.count > 0;
+    for (let i = 0; i < trail.count; i++) {
+      const q = g.tracks[i],
+        s = 0.93 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
+      stamp.position.set(
+        q.x + Math.cos(q.yaw) * q.side * 0.137,
+        0.093,
+        q.z - Math.sin(q.yaw) * q.side * 0.137,
+      );
+      stamp.rotation.y = q.yaw;
+      stamp.scale.setScalar(s);
+      stamp.updateMatrix();
+      trail.setMatrixAt(i, stamp.matrix);
+      trail.setColorAt(i, q.white ? flour : wet);
+    }
+    if (trail.visible) {
+      trail.instanceMatrix.needsUpdate = true;
+      trail.instanceColor.needsUpdate = true;
+    }
+  }
   let splash = 0,
     ripple = 0;
   let aspect, portrait, renderWidth, renderHeight;
@@ -166,9 +209,10 @@ export function createView(canvas, capture = false) {
       }
     }
   }
-  function render(g, title, t, zoom) {
+  function render(g, title, t, zoom, photo) {
     resize();
     const d = g.dog;
+    tracks(g);
     const spot = g.guide;
     prints.visible = !!spot && Math.hypot(d.x - spot.x, d.z - spot.z) > 0.96;
     if (prints.visible) {
@@ -178,7 +222,12 @@ export function createView(canvas, capture = false) {
     const win = g.phase === 'win' ? smooth(g.age / 2.1) : 0;
     const dusk = duskAmount(g);
     const follow = bridgeFollow(g);
-    sun.position.set(7.7 - dusk * 3, 9.18 - 2.85 * dusk, -3.27 - 3.77 * dusk);
+    const center = travelX(g);
+    const west = smooth(-center / 10.64);
+    village.update(g, t, center, photo);
+    const focus = mix(center, 0, win);
+    sun.target.position.set(focus, 0, 0);
+    sun.position.set(focus + 7.7 - dusk * 3, 9.18 - 2.85 * dusk, -3.27 - 3.77 * dusk);
     sun.intensity = 4.22 + 0.79 * dusk;
     bounce.color.setRGB(1, 0.79 - 0.19 * dusk, 0.663 - 0.221 * dusk);
     sky.intensity = 1.6 - 0.127 * dusk;
@@ -199,7 +248,7 @@ export function createView(canvas, capture = false) {
     coast.rope.visible = ['arrival', 'bath'].includes(g.phase);
     coast.rope.scale.x = g.phase === 'arrival' ? Math.max(0.001, smooth(g.age / 0.56)) : 1;
     const widening = g.phase === 'win' ? 1 : g.phase === 'bath' ? smooth(g.age / 0.64) : 0;
-    const viewHeight = Math.max(8.69 + 0.86 * widening, 13.47 / aspect);
+    const viewHeight = Math.max(8.69 + 0.86 * widening + 0.93 * west, (13.47 - west * 0.973) / aspect);
     const h = mix(
       portrait ? Math.max(9.4, 5.94 / aspect) : Math.max(5.48, 9.2 / aspect),
       mix(viewHeight, Math.max(8.91, 13.33 / aspect), win),
@@ -211,10 +260,11 @@ export function createView(canvas, capture = false) {
     camera.right = (h * aspect) / 2;
     const pitch = mix(portrait ? 0.341 : 0.286, 0.592, zoom) - 0.293 * win;
     scene.fog.far = mix(55, 121, zoom);
-    const yaw = 0.438 * (1 - zoom);
-    const targetX = mix(portrait ? -3.24 : -5.04, 0, zoom);
-    const targetZ = mix(2.83, -0.445, zoom) - 0.31 * widening - 4.26 * follow - 6.51 * win;
-    const targetY = mix(portrait ? 1.87 : 1.393, 0.258, zoom) + 0.942 * win;
+    const yaw = 0.385 * (1 - zoom);
+    const targetX = mix(STATION + (portrait ? -0.326 : -2.152), center, zoom);
+    const targetZ = mix(2.396, -0.445, zoom) - 0.31 * widening - 4.26 * follow - 6.51 * win;
+    const targetY = mix(portrait ? 1.727 : 1.279, 0.258 + 0.961 * west, zoom) + 0.942 * win;
+    coast.world.visible = coast.quay.visible = targetX > -20;
     const arm = Math.cos(pitch) * 34;
     camera.position.set(
       targetX + arm * Math.sin(yaw),
@@ -230,8 +280,8 @@ export function createView(canvas, capture = false) {
       zoom < 1
         ? {
             ...d,
-            x: mix(-3.406, d.x, zoom),
-            z: mix(3.19, d.z, zoom),
+            x: mix(STATION - 0.534, d.x, zoom),
+            z: mix(2.233, d.z, zoom),
             yaw: pose + turn * zoom,
           }
         : d,
@@ -324,6 +374,7 @@ export function createView(canvas, capture = false) {
     }
     renderer.render(scene, camera);
   }
-  if (capture) return { render, renderer, scene, camera, buildings, dog, baker, bird, puff };
+  if (capture)
+    return { render, renderer, scene, camera, buildings, dog, baker, bird, puff, village, coast, sun };
   return { render, onEvent };
 }

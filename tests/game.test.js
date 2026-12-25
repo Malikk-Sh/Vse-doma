@@ -6,7 +6,7 @@ function advance(game, frames, x = 0, z = 0) {
   for (let i = 0; i < frames; i++) game.tick(x, z);
 }
 function wokeUp() {
-  const game = new Harbour();
+  const game = new Harbour('quay');
   game.bark();
   assert.equal(game.phase, 'return');
   advance(game, 105);
@@ -30,7 +30,7 @@ function getToBath() {
 }
 
 test('A bark has a limited radius. Calling the baker unlocks both houses', () => {
-  const game = new Harbour();
+  const game = new Harbour('quay');
   advance(game, 110, 1);
   game.bark();
   assert.equal(game.phase, 'call');
@@ -142,7 +142,7 @@ test('Button bounce and late taps do not queue an unintended jump', () => {
   assert.equal(game.houses[2].mode, 'idle');
 });
 test('Diagonal input is normalized and the dog stays on the quay', () => {
-  const game = new Harbour(),
+  const game = new Harbour('quay'),
     { x, z } = game.dog;
   advance(game, 10, 1, 1);
   assert.ok(Math.abs(Math.hypot(game.dog.x - x, game.dog.z - z) - 4.75 * DT * 10) < 1e-8);
@@ -150,7 +150,7 @@ test('Diagonal input is normalized and the dog stays on the quay', () => {
   assert.equal(game.dog.x, 5.81);
   assert.equal(game.dog.z, 4.25);
   advance(game, 600, -1, -1);
-  assert.ok(game.dog.x >= -5.81 && game.dog.z >= -3.55);
+  assert.ok(game.dog.x >= -32.12 && game.dog.z >= -3.55);
 });
 
 test('After a pause paw prints give a valid starting point for just one house', () => {

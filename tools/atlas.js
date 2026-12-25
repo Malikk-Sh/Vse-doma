@@ -1,3 +1,4 @@
+import { memoryPortrait } from './memory.js';
 // Only bundled by render2d.cjs. Use the same meshes, lights and animations
 // as the live game to draw cover art, background plates and sprite sheets.
 import { createView } from '../src/view.js';
@@ -5,8 +6,9 @@ import { Harbour } from '../src/game.js';
 import { styles } from '../src/motion.js';
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
-const { render, renderer, camera, scene, dog, baker, bird, buildings, puff } = createView(canvas, true);
-let g = new Harbour();
+const { render, renderer, camera, scene, dog, baker, bird, buildings, puff, village, sun, coast } =
+  createView(canvas, true);
+let g = new Harbour('quay');
 const webp = (el, quality = 0.87) => el.toDataURL('image/webp', quality).split(',')[1];
 const frame = (w, h) => {
   canvas.style.width = w + 'px';
@@ -31,17 +33,42 @@ window.paintTitle = (w, h) => {
   return webp(canvas, 0.86);
 };
 window.paintQuay = () => {
-  g = new Harbour();
+  g = new Harbour('quay');
   frame(1440, 1728);
   render(g, false, 1, 1);
   const removed = [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff];
   removed.forEach((o) => (o.visible = false));
+  village.gate.visible = false;
+  village.gullModel.root.visible = false;
   setCam(1440, 1728, 864, 48);
   renderer.render(scene, camera);
   return webp(canvas, 0.8);
 };
-window.paintFinal = () => {
+window.paintWest = () => {
   g = new Harbour();
+  frame(960, 640);
+  render(g, false, 1, 1);
+  dog.root.visible = false;
+  baker.root.visible = false;
+  bird.root.visible = false;
+  buildings.forEach((h) => (h.root.visible = false));
+  puff.forEach((o) => (o.visible = false));
+  village.gate.visible = false;
+  village.gullModel.root.visible = false;
+  coast.world.visible = true;
+  coast.quay.visible = true;
+  const shift = -21.8 - sun.target.position.x;
+  sun.target.position.x += shift;
+  sun.position.x += shift;
+  setCam(2016, 1728, 864, 48);
+  camera.position.x = -25.5;
+  renderer.render(scene, camera);
+  village.gate.visible = true;
+  village.gullModel.root.visible = true;
+  return webp(canvas, 0.82);
+};
+window.paintFinal = () => {
+  g = new Harbour('quay');
   g.phase = 'win';
   g.age = 3;
   g.dog = { x: 0, z: -8.97, yaw: 0.35, gait: 0, speed: 0 };
@@ -59,7 +86,7 @@ window.paintFinal = () => {
   return webp(canvas, 0.82);
 };
 window.paintAtlas = () => {
-  g = new Harbour();
+  g = new Harbour('quay');
   g.houses.push({ ...g.houses[1], id: 'bath' });
   render(g, false, 1, 1);
   scene.background = null;
@@ -130,4 +157,62 @@ window.paintAtlas = () => {
     snap(320 + 160 * i, 1504);
   }
   return webp(sheet, 0.9);
+};
+
+window.paintPoses = () => {
+  // The lens looks back at the dog from the other side of the square.
+  // Alpha is preserved so both renderers can use the same print stock.
+  scene.children.forEach((o) => (o.visible = !!o.isLight));
+  scene.fog = null;
+  scene.background = null;
+  renderer.setClearColor(0, 0);
+  renderer.shadowMap.enabled = false;
+  const sheet = document.createElement('canvas');
+  const tile = 256;
+  sheet.width = tile * 8;
+  sheet.height = tile * 6;
+  const ctx = sheet.getContext('2d');
+  const frame = (col, row) => {
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, col * tile, row * tile);
+  };
+  sun.position.set(6, 10, 5);
+  sun.target.position.set(0, 0, 0);
+  setCam(tile, tile, 216, 98);
+  camera.position.set(0, 4.52, 33);
+  camera.lookAt(0, 0, 0);
+  dog.root.visible = true;
+  for (let row = 0; row < 4; row++)
+    for (let col = 0; col < 8; col++) {
+      dog.update(
+        {
+          x: 0,
+          z: 0,
+          gait: row === 1 ? 1.175 : 4.202,
+          speed: row === 1 || row === 2 ? 1 : 0,
+          yaw: (col * Math.PI) / 4,
+        },
+        0.202,
+        row === 3 ? 0.036 : 4,
+        row === 0 ? 0.97 : 0,
+      );
+      frame(col, row);
+    }
+  dog.root.visible = false;
+  bird.root.visible = true;
+  bird.root.position.set(0, 0, 0);
+  bird.root.scale.setScalar(1.71);
+  for (let i = 0; i < 4; i++) {
+    bird.root.rotation.y = -0.693 + 0.158 * i;
+    bird.flap(0.106 + i * 0.103, i !== 0);
+    frame(i, 4);
+  }
+  bird.root.visible = false;
+  dog.update({ x: 0, z: 0, gait: 0, speed: 0, yaw: 0 }, 0.2, 4, 0);
+  memoryPortrait(scene, dog);
+  setCam(512, 512, 256, 216);
+  camera.position.set(0, 0, 34);
+  camera.lookAt(0, 0, 0);
+  frame(4, 4);
+  return webp(sheet, 0.915);
 };

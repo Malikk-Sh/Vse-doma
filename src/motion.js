@@ -65,6 +65,7 @@ export function landing(h) {
 // Drift up the bridge only when no house is waiting for input. A second
 // crossing may overlap the first one, so track the last set of boots.
 export function bridgeFollow(g) {
+  if (g.phase === 'walk' || g.dog.x < -5.81) return 0;
   if (g.phase === 'arrival') return 1 - smooth(g.age / 1.35);
   if (g.phase === 'win') return 1;
   let t = 1;
@@ -77,6 +78,7 @@ export function bridgeFollow(g) {
 }
 
 export function duskAmount(g) {
+  if (g.phase === 'walk') return 0.764;
   if (g.phase === 'win') return 1;
   if (g.phase === 'bath') return 0.67 + 0.33 * smooth(g.age / 4);
   return g.phase === 'arrival' ? 0.67 * smooth(g.age / 1.35) : 0;

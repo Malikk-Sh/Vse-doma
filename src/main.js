@@ -1,3 +1,4 @@
+import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
 import { createCanvasView } from './canvas-view.js';
 import { createView } from './view.js';
@@ -6,6 +7,7 @@ import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const sound = audioBank();
+const photos = album();
 let canvas = $('world');
 let view;
 try {
@@ -49,6 +51,12 @@ function start(e) {
   document.activeElement?.blur();
 }
 for (const id of ['start', 'reset', 'again']) $(id).onclick = start;
+$('stroll').onclick = () => {
+  resetInput();
+  game.stroll();
+  document.body.className = 'running';
+  document.activeElement?.blur();
+};
 const settings = initSettings(sound, () => {
   resetInput();
   since = 0;
@@ -138,6 +146,7 @@ function frame(now) {
     for (const ev of game.events) {
       view.onEvent(ev, game.time);
       if (ev.type === 'bark') sound.play('bark', 0.94 + Math.random() * 0.17, 0.65);
+      else if (ev.type === 'click' || ev.type === 'shutter') sound.click(ev.type === 'shutter');
       else if (ev.type === 'foot') {
         const rate = ev.id === 'kiosk' ? 1.43 : ev.id === 'bath' ? 0.67 : 0.88;
         sound.play('boot', rate, ev.id === 'kiosk' ? 0.103 : 0.166);
@@ -151,7 +160,8 @@ function frame(now) {
       release();
     }
   }
-  view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom));
+  photos.update(game, title);
+  view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom), photos.print);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

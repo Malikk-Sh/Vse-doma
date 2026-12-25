@@ -374,6 +374,7 @@ export function makeDog(scene) {
   root.scale.setScalar(1.03);
   return {
     root,
+    head,
     update(d, t, since, pose) {
       root.position.set(d.x, 0, d.z);
       root.rotation.y = d.yaw;
