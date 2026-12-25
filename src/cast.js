@@ -375,7 +375,8 @@ export function makeDog(scene) {
   return {
     root,
     head,
-    update(d, t, since, pose) {
+    update(d, t, since, pose, acting = {}) {
+      const { rest = 0, nap = 0, flinch = 0, paw = 0 } = acting;
       root.position.set(d.x, 0, d.z);
       root.rotation.y = d.yaw;
       head.scale.setScalar(1.039);
@@ -387,30 +388,46 @@ export function makeDog(scene) {
       const listen = pose * smooth(alert / 0.42) * (1 - smooth((alert - 2.02) / 0.61));
       const inhale = Math.sin(3.1 * t);
       const lift = run * (0.044 * Math.abs(wave) - 0.006) + 0.009 * inhale + 0.043 * bark;
-      body.position.y = lift;
+      body.position.y = lift - 0.329 * rest;
       body.rotation.x = 0.032 * run - 0.131 * bark - 0.032 * listen;
       body.rotation.z = 0.034 * Math.sin(d.gait) * run + 0.041 * listen;
-      tail.rotation.y = Math.sin(t * 6.37) * (0.268 + 0.27 * run + 0.19 * listen);
+      tail.rotation.y =
+        -0.68 * rest + (1 - 0.84 * nap) * Math.sin(t * 6.37) * (0.268 + 0.27 * run + 0.19 * listen);
       tail.rotation.x = 0.092 * Math.sin(t * 3.1) - 0.474 * run + 0.134 * bark + 0.026 * inhale;
       head.rotation.x = -0.097 - (0.11 + 0.056 * Math.sin(2 * t)) * (1 - run) - 0.29 * bark - 0.114 * listen;
       head.rotation.y = pose * 0.1 + 0.136 * Math.sin(1.73 * t) * (1 - run) - listen * 0.112;
       head.rotation.z = listen * 0.144 + pose * Math.sin(t * 1.7) * 0.043;
-      head.position.y = 1.169 + 0.036 * bark + 0.012 * inhale;
+      head.position.y = 1.169 + 0.036 * bark + 0.012 * inhale - 0.292 * rest + 0.111 * flinch;
+      head.position.z = 0.564 + 0.122 * rest;
+      head.rotation.x += 0.299 * rest - 0.14 * flinch;
+      head.rotation.z -= 0.16 * rest;
       const twitch = Math.max(Math.cos(t * 2.7), 0) ** 12 * Math.sin(27 * t);
       flop.rotation.z = -0.131 + run * wave * 0.374 - bark * 0.56 + twitch * 0.128;
-      ear.rotation.z = 0.097 + wave * run * 0.119 + 0.166 * listen + twitch * 0.24;
+      ear.rotation.z =
+        0.097 + 0.52 * nap - 0.46 * flinch + wave * run * 0.119 + 0.166 * listen + twitch * 0.24;
       for (const leg of legs) {
         const { front, side, upper, lower, foot } = leg;
         const showPaw = front && side > 0 ? listen * (1 - run) : 0;
         const p = legPose(front, side, d.gait, run, showPaw, lift);
+        // Fold the rear hocks underneath him, with the forepaws stretched out on the rug.
+        if (rest) {
+          const raised = front ? Math.max(0, paw * side) : 0;
+          p.hipY -= rest * 0.33;
+          p.kneeY += (0.134 + raised * 0.094 - p.kneeY) * rest;
+          p.kneeZ += ((front ? 0.105 : 0.192) - p.kneeZ) * rest;
+          p.ankleY += 0.178 * raised * rest;
+          p.ankleZ += ((front ? 0.433 : -0.114) + side * 0.054 - p.ankleZ) * rest;
+          p.pitch += raised * 0.527;
+        }
         place(upper, p.hipY, 0, p.kneeY, p.kneeZ);
         place(lower, p.kneeY, p.kneeZ, p.ankleY, p.ankleZ);
         foot.position.set(0, p.ankleY, p.ankleZ);
         foot.rotation.x = p.pitch;
       }
       const blink = (t + 1.12) % 3.81;
-      for (const eye of eyes) eye.scale.y = 0.055 + 0.945 * smooth(Math.abs(blink - 0.079) / 0.078);
-      mouth.scale.y = 0.44 + bark * 1.16 + run * 0.48 + 0.09 * (inhale + 1);
+      for (const eye of eyes)
+        eye.scale.y = 0.055 + (1 - nap) * 0.945 * smooth(Math.abs(blink - 0.079) / 0.078);
+      mouth.scale.y = 0.44 - 0.32 * rest + bark * 1.16 + run * 0.48 + 0.09 * (inhale + 1);
       mouth.rotation.x = 0.16 + 0.18 * bark;
       shadow.scale.x = 0.369;
     },

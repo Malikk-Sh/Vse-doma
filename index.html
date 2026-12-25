@@ -538,6 +538,64 @@
         background: #1b4858;
         box-shadow: 0 0.23em 0 #092836;
       }
+      #cut {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: #132235;
+        opacity: 0;
+      }
+      #skip {
+        display: none;
+        position: absolute;
+        right: max(3.2vw, env(safe-area-inset-right));
+        bottom: max(5.5vh, env(safe-area-inset-bottom));
+        height: 42px;
+        padding: 0 16px;
+        background: #102e419c;
+        border: 1px solid #fff4d85c;
+        border-radius: 32px;
+        font-size: 14px;
+      }
+      .cinema #reset {
+        display: none;
+      }
+      .opening #skip {
+        display: flex;
+      }
+      #finalMark {
+        pointer-events: none;
+        position: absolute;
+        left: 4.7vw;
+        top: 17.2%;
+        width: min(26vw, 44vh);
+        transform: rotate(-4deg);
+        opacity: 0;
+        filter: drop-shadow(0 0.55vh 0 #302036c7);
+      }
+      #finalMark svg {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      body.finale main:before {
+        opacity: 1;
+        background: linear-gradient(90deg, #0f243caa, transparent 51%);
+      }
+      .won #end {
+        padding-top: 6vh;
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #finalMark {
+          width: min(59vw, 33vh);
+          left: 50%;
+          top: 17%;
+          transform: translate(-50%, -34%) rotate(-4deg);
+        }
+        body.finale main:before {
+          background: linear-gradient(#1b253bb5, transparent 38%, transparent 71%, #142b3fa5);
+        }
+      }
     </style>
   </head>
   <body class="title">
@@ -546,7 +604,10 @@
       aria-label="Рыбья коса. Веди пальцем для бега, коснись для лая. На клавиатуре — стрелки и пробел."
     ></canvas>
     <div id="veil"></div>
+    <div id="cut"></div>
     <main>
+      <button id="skip" type="button" aria-label="Пропустить вступление">Пропустить ›</button>
+      <div id="finalMark" aria-hidden="true"></div>
       <div id="place"></div>
       <div id="album">
         <button id="savePrint" type="button" aria-label="Сохранить фото в формате PNG">
@@ -624,7 +685,7 @@
       <div id="stick" hidden><div id="knob"></div></div>
       <div id="tip" role="status"></div>
       <div id="end">
-        <strong>Все три дома у маяка!</strong>
+        <span aria-label="Все до́ма" role="img"></span>
         <nav>
           <button class="play" id="stroll">К станции</button
           ><button class="play" id="again">Сыграть ещё</button>

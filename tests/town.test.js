@@ -15,7 +15,7 @@ function run(g, steps, x = 0, z = 0) {
 }
 
 function startBooth() {
-  const g = new Harbour();
+  const g = new Harbour('station');
   run(g, 167, 1);
   assert.equal(district(g), 'Двор за булочной');
   run(g, 26, 0, -1);
@@ -27,7 +27,7 @@ function startBooth() {
 }
 
 test('A direct run from the station reaches the baker. Detours are optional', () => {
-  const g = new Harbour();
+  const g = new Harbour('station');
   assert.equal(g.dog.x, STATION);
   assert.equal(travelX(g), STATION);
   run(g, 299, 1);
@@ -41,7 +41,7 @@ test('A direct run from the station reaches the baker. Detours are optional', ()
 });
 
 test('A bark on the rug opens the old print without calling the baker. A second tap dismisses it', () => {
-  const g = new Harbour();
+  const g = new Harbour('station');
   g.bark();
   run(g, 450);
   assert.equal(g.phase, 'call');
@@ -54,7 +54,7 @@ test('A bark on the rug opens the old print without calling the baker. A second 
 });
 
 test('Rails block water and the bakery opens the high path in both directions', () => {
-  const g = new Harbour();
+  const g = new Harbour('station');
   run(g, 50, 0, -1);
   run(g, 200, 1);
   assert.ok(g.dog.x < -22.04);
@@ -127,7 +127,7 @@ test('Barking before exposure changes the pose and scares off the gull. A retake
 });
 
 test('Flour clings to the paws for a few steps then fades away', () => {
-  const g = new Harbour();
+  const g = new Harbour('station');
   run(g, 120, 1);
   run(g, 25, 0, -1);
   run(g, 21, 1);
@@ -158,6 +158,14 @@ test('Both walks, photography and the original crossing can be played in a singl
   run(g, 12);
   g.bark();
   run(g, 470);
+  assert.equal(g.phase, 'lookout');
+  for (let i = 0; i < 420; i++) g.tick();
+  assert.equal(g.phase, 'homeward');
+  run(g, 340, -1);
+  g.bark();
+  assert.equal(g.phase, 'reply');
+  for (let i = 0; i < 216; i++) g.tick();
+  for (let i = 0; i < 685; i++) g.tick(0, -1);
   assert.equal(g.phase, 'win');
   assert.ok(g.houses.every((h) => h.mode === 'safe'));
   g.stroll();
@@ -170,5 +178,5 @@ test('Both walks, photography and the original crossing can be played in a singl
   g.bark();
   run(g, 300, 1);
   assert.equal(g.phase, 'walk');
-  assert.equal(new Harbour().photo, null);
+  assert.equal(new Harbour('station').photo, null);
 });

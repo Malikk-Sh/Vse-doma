@@ -95,7 +95,7 @@ test('Any last bark leads across the planks to the group, even from a corner', (
         assert.ok(Math.hypot(d.x - prev.x, d.z - prev.z) < 0.16);
         if (d.z < -4.25) assert.ok(Math.abs(d.x) < 0.998);
       }
-      assert.equal(g.phase, 'win');
+      assert.equal(g.phase, 'lookout');
       near(g.dog.x, 0);
       near(g.dog.z, -8.97);
       assert.ok(g.dog.speed < 0.01);

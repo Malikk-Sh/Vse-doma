@@ -195,9 +195,16 @@ export function coastline(scene) {
     -15.8,
   );
   light.rotation.x = -Math.PI * 0.5;
+  horizon.scale.set(2, 3, 1);
+  const sunset = horizon.material.map;
+  sunset.wrapS = sunset.wrapT = T.ClampToEdgeWrapping;
+  sunset.repeat.set(2, 3);
+  sunset.offset.x = -0.5;
   horizon.castShadow = light.castShadow = false;
   horizon.renderOrder = light.renderOrder = -2;
   const sea = shape(scene, new T.PlaneGeometry(200, 150), ocean, 0, -0.565, 0);
+  sea.scale.y = 3;
+  ocean.map.repeat.y *= 3;
   sea.rotation.x = -Math.PI * 0.5;
   sea.castShadow = false;
   function rock(x, z, r) {
@@ -436,9 +443,12 @@ export function coastline(scene) {
     ocean,
     horizon,
     light,
-    update(t, dusk) {
+    update(t, dusk, water = 0, inside = false) {
+      const rise = 0.513 * water;
+      sea.position.y = -0.565 + rise;
+      light.position.y = -0.517 + rise;
       wind(t);
-      surf(t, dusk);
+      surf(t, dusk, rise, inside);
     },
   };
 }

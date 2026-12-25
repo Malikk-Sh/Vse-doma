@@ -45,7 +45,8 @@ function strokes(scene, opacity) {
     geom.setAttribute('position', coords);
     geom.setAttribute('color', new T.Float32BufferAttribute(rgb, 3));
     geom.setIndex(index);
-    return (t, alpha = 1) => {
+    return (t, alpha = 1, rise = 0) => {
+      mesh.position.y = rise;
       mesh.visible = alpha > 0.002;
       if (!mesh.visible) return;
       mesh.material.opacity = opacity * alpha;
@@ -177,13 +178,26 @@ export function tide(scene, rocks) {
       1,
     ]);
   }
+  for (const x of [-27, -13.8]) {
+    for (let i = 0; i < 34; i++) {
+      const left = x - 5.73 + rand() * 11.344,
+        depth = 5.162 + rand() * 0.32;
+      foam.add(i % 3 ? 0xffddb9 : 0xe9f9f8, -0.491, 0.024 + rand() * 0.048, 6, 0.138, (u) => [
+        left + u * (0.21 + rand() * 0.517),
+        depth + rand() * 0.048,
+        0,
+        1,
+      ]);
+    }
+  }
   const boat = skiff(scene);
   const wash = foam.finish(),
     shimmer = lights.finish();
-  return (time, dusk) => {
-    wash(time, 1 - 0.28 * dusk);
-    shimmer(time, 0.36 + 0.64 * dusk);
-    boat.position.y = -0.523 + 0.071 * Math.sin(time * 1.58);
+  return (time, dusk, rise = 0, inside = false) => {
+    boat.visible = !inside;
+    wash(time, inside ? 0 : 1 - 0.28 * dusk, rise);
+    shimmer(time, inside ? 0 : 0.36 + 0.64 * dusk, rise);
+    boat.position.y = rise - 0.523 + 0.071 * Math.sin(time * 1.58);
     boat.rotation.set(
       0.058 * Math.sin(time * 1.116),
       -0.209 + 0.065 * Math.sin(time * 0.728),

@@ -203,12 +203,13 @@ export function album() {
   const flash = document.getElementById('flash');
   function update(g, title) {
     const scene = district(g);
-    if (place !== scene || g.time < entered || title) {
+    if (place !== scene || g.time < entered || title || g.phase === 'wake' || g.phase === 'back') {
       entered = g.time;
       badge.textContent = scene;
       place = scene;
     }
-    const visible = !title && !['win', 'arrival'].includes(g.phase) && !g.card && g.timer === null;
+    const visible =
+      !title && ['call', 'walk', 'herd', 'bath', 'homeward'].includes(g.phase) && !g.card && g.timer === null;
     const a = g.time - entered;
     badge.style.opacity = visible ? String(smooth(a / 0.263) * (1 - smooth((a - 1.693) / 0.527))) : '0';
     if (!loaded) return;

@@ -1,3 +1,5 @@
+import { boards, cellW, cellH } from '../src/storyboard.js';
+import { STATION } from '../src/town.js';
 import { memoryPortrait } from './memory.js';
 // Only bundled by render2d.cjs. Use the same meshes, lights and animations
 // as the live game to draw cover art, background plates and sprite sheets.
@@ -27,7 +29,7 @@ const setCam = (w, h, anchor, scale) => {
   camera.updateProjectionMatrix();
 };
 window.paintTitle = (w, h) => {
-  g = new Harbour();
+  g = new Harbour('station');
   frame(w, h);
   render(g, true, 0.33, 0);
   return webp(canvas, 0.86);
@@ -45,7 +47,7 @@ window.paintQuay = () => {
   return webp(canvas, 0.8);
 };
 window.paintWest = () => {
-  g = new Harbour();
+  g = new Harbour('station');
   frame(960, 640);
   render(g, false, 1, 1);
   dog.root.visible = false;
@@ -69,7 +71,7 @@ window.paintWest = () => {
 };
 window.paintFinal = () => {
   g = new Harbour('quay');
-  g.phase = 'win';
+  g.phase = 'lookout';
   g.age = 3;
   g.dog = { x: 0, z: -8.97, yaw: 0.35, gait: 0, speed: 0 };
   g.houses.push({ ...g.houses[1], id: 'bath' });
@@ -215,4 +217,49 @@ window.paintPoses = () => {
   camera.lookAt(0, 0, 0);
   frame(4, 4);
   return webp(sheet, 0.915);
+};
+
+window.paintSequence = (name) => {
+  const frames = boards[name],
+    sheet = document.createElement('canvas'),
+    ctx = sheet.getContext('2d');
+  sheet.width = cellW * 2;
+  sheet.height = cellH * Math.ceil(frames.length / 2);
+  frame(cellW, cellH);
+  for (const [index, age] of frames.entries()) {
+    const phase = { doorstep: 'reply', boarding: 'board', room: 'win' }[name] || name;
+    g = phase === 'wake' ? new Harbour() : new Harbour('station');
+    if (phase !== 'wake') {
+      g.houses.push({ ...g.houses[1], id: 'bath' });
+      g.houses.forEach((h, i) => Object.assign(h, { x: [-2.95, -0.7, 1.48][i], z: -10.65, mode: 'safe' }));
+      g.water = 1;
+      g.enter(phase);
+      Object.assign(g.dog, { x: STATION, z: phase === 'board' ? -0.947 : 2.35, yaw: Math.PI });
+      if (phase === 'win') Object.assign(g.dog, { x: STATION + 0.765, z: -2.23, yaw: -0.91 });
+      g.from = { ...g.dog };
+    }
+    for (let i = 0; i < Math.round(age * 60); i++) g.tick();
+    // Use a single fixed projection for the interactive cut at the door.
+    if (phase === 'reply') g.phase = 'threshold';
+    render(g, false, age, 1);
+    if (phase === 'reply') {
+      g.phase = 'reply';
+      village.home.update(g, age);
+      dog.root.visible = false;
+      renderer.render(scene, camera);
+    }
+    ctx.drawImage(canvas, (index % 2) * cellW, Math.floor(index / 2) * cellH);
+  }
+  if (name === 'doorstep') {
+    // Same scale and pitch as the west plate. Only the empty porch changes.
+    g.enter('homeward');
+    g.water = 0;
+    render(g, false, 0.5, 1);
+    dog.root.visible = false;
+    setCam(cellW, cellH, cellH / 2, 48);
+    camera.position.x = STATION;
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, cellW, cellH * 2);
+  }
+  return webp(sheet, 0.818);
 };

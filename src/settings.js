@@ -76,6 +76,7 @@ export function initSettings(sound, reset) {
       ? 'Продолжить'
       : 'Готово';
     dialog.showModal();
+    sound.pause(true);
   }
   opener.onclick = openSettings;
   // After a fast drag on the canvas Chrome can deliver touchend on the
@@ -93,6 +94,7 @@ export function initSettings(sound, reset) {
   );
   document.getElementById('done').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
+    sound.pause(false);
     reset();
     if (document.body.classList.contains('running') || !opener.matches(':focus-visible')) opener.blur();
   });

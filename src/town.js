@@ -48,7 +48,8 @@ export function confine(g, prevX, prevZ) {
 
 export function travelX(g) {
   const x = g.dog.x;
-  if (g.trail || g.phase === 'win') return 0;
+  if (g.trail || g.phase === 'lookout') return 0;
+  if (['reply', 'threshold', 'board', 'voyage', 'win'].includes(g.phase)) return STATION;
   if (x < YARD) return mix(STATION, YARD, smooth((x - STATION - 1.42) / (YARD - STATION - 2.84)));
   return mix(YARD, 0, smooth((x - YARD - 1.65) / (-YARD - 6.1)));
 }
@@ -75,7 +76,7 @@ export function townHint(g) {
     if (
       onPorch(d) &&
       (!g.viewed || (g.photo && !g.delivered)) &&
-      (g.time > 4.5 || g.photo || d.z < 1.88 || g.phase === 'walk')
+      (g.age > 4.5 || g.photo || d.z < 1.88 || g.phase === 'walk')
     )
       return g.keyboard ? 'Пробел — гавкнуть у двери' : 'Коснись, чтобы гавкнуть у двери';
     if (d.z < 0.83 && d.x > -23.22) return 'Чуть ниже — мостки к булочной';

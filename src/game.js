@@ -1,3 +1,4 @@
+import { locked, stepStory, storyHint, callStation, highWater } from './story.js';
 import { STATION, confine, exploreBark, townHint, tickPhoto, isWest, leaveTracks } from './town.js';
 import { clamp, mix } from './math.js';
 import { beat, smooth as ease } from './motion.js';
@@ -27,14 +28,15 @@ function change(h, mode) {
 }
 
 export class Harbour {
-  constructor(start = 'station') {
-    this.phase = 'call';
+  constructor(start = 'story') {
+    this.phase = start === 'story' ? 'wake' : 'call';
+    this.water = 0;
     this.age = 0;
     this.time = 0;
     this.dog = {
-      x: start === 'station' ? STATION : -3.36,
-      z: 2.55,
-      yaw: start === 'station' ? 1.06 : 2.18,
+      x: start === 'quay' ? -3.36 : STATION,
+      z: start === 'story' ? 0.93 : 2.55,
+      yaw: start === 'quay' ? 2.18 : start === 'story' ? -0.924 : 1.06,
       gait: 0,
       speed: 0,
     };
@@ -59,6 +61,7 @@ export class Harbour {
     if (this.phase !== 'win') return;
     this.enter('walk');
     this.viewed = false;
+    this.water = 0.36;
     this.trail = null;
     Object.assign(this.dog, { x: STATION, z: 1.55, yaw: 3.1, speed: 0 });
     this.lastBark = -10;
@@ -97,7 +100,7 @@ export class Harbour {
   }
 
   get message() {
-    const town = townHint(this);
+    const town = storyHint(this) ?? townHint(this);
     if (town !== null) return town;
     if (this.hintTime > 0) return this.hint;
     if (this.phase === 'call') {
@@ -129,7 +132,13 @@ export class Harbour {
   }
 
   bark() {
-    if (this.trail || this.time - this.lastBark < 0.09 || ['win', 'arrival'].includes(this.phase)) return;
+    if (this.trail || this.time - this.lastBark < 0.09 || locked(this) || this.phase === 'arrival') return;
+    if (callStation(this)) return;
+    if (this.phase === 'threshold') {
+      this.lastBark = this.time;
+      this.emit('bark', this.dog);
+      return;
+    }
     if (exploreBark(this)) return;
     this.lastBark = this.time;
     this.emit('bark', this.dog);
@@ -326,10 +335,8 @@ export class Harbour {
     this.time += DT;
     this.age += DT;
     this.hintTime -= DT;
-    if (this.phase === 'win') {
-      this.followHome();
-      return;
-    }
+    this.water += clamp(highWater(this) - this.water, -DT * 0.24, DT * 0.24);
+    if (stepStory(this, x, z, DT)) return;
     if (this.phase === 'call') {
       this.baker.x = -1.52 + Math.sin(this.time * 2.6) * 0.32;
     }
@@ -361,7 +368,7 @@ export class Harbour {
       if (this.phase === 'herd') {
         this.enter('arrival');
         this.houses.push({ ...house('bath', 0, 'arrival'), z: 4.5 });
-      } else if (this.phase === 'bath') this.enter('win');
+      } else if (this.phase === 'bath') this.enter('lookout');
     }
   }
 }

@@ -67,7 +67,9 @@ export function landing(h) {
 export function bridgeFollow(g) {
   if (g.phase === 'walk' || g.dog.x < -5.81) return 0;
   if (g.phase === 'arrival') return 1 - smooth(g.age / 1.35);
-  if (g.phase === 'win') return 1;
+  if (g.phase === 'lookout') return 1;
+  if (g.phase === 'back') return 1 - smooth(g.age / 2.5);
+  if (['homeward', 'wake', 'reply', 'threshold', 'board', 'voyage', 'win'].includes(g.phase)) return 0;
   let t = 1;
   for (const h of g.houses) {
     if (h.mode === 'safe') continue;
@@ -79,7 +81,8 @@ export function bridgeFollow(g) {
 
 export function duskAmount(g) {
   if (g.phase === 'walk') return 0.764;
-  if (g.phase === 'win') return 1;
+  if (['lookout', 'back', 'homeward', 'reply', 'threshold', 'board', 'voyage', 'win'].includes(g.phase))
+    return 1;
   if (g.phase === 'bath') return 0.67 + 0.33 * smooth(g.age / 4);
   return g.phase === 'arrival' ? 0.67 * smooth(g.age / 1.35) : 0;
 }

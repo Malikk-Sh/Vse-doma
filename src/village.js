@@ -1,3 +1,5 @@
+import { zina } from './zina.js';
+import { afterBridge, doorPose } from './story.js';
 import * as T from 'three';
 import {
   group,
@@ -259,29 +261,54 @@ function waypost(p, x, z, s, icon) {
 function rescueStation(root) {
   const p = group(root);
   pier(p, true);
-  const cabin = group(p, 0, 0, -0.643);
-  box(cabin, blue, 0, 1.424, -1.745, 7.63, 2.833, 3.407);
-  for (let i = 0; i < 15; i++)
-    box(cabin, [0x2d6783, 0x275972, 0x34677d][i % 3], 0, 0.104 + i * 0.192, -0.016, 7.589, 0.184, 0.076);
+  const house = group(root),
+    shell = group(house),
+    cabin = group(shell, 0, 0, -0.643);
+  // Real opening: the dog, light and mat have to pass the same sill.
+  for (const s of pair) {
+    box(cabin, blue, s * 3.732, 1.42, -1.751, 0.163, 2.833, 3.407);
+    for (let i = 0; i < 15; i++)
+      box(
+        cabin,
+        [0x2d6783, 0x275972, 0x34677d][i % 3],
+        s * 2.412,
+        0.104 + i * 0.192,
+        -0.016,
+        2.768,
+        0.184,
+        0.131,
+      );
+  }
+  box(cabin, blue, 0, 2.685, -0.016, 2.114, 0.378, 0.132);
   roof(cabin, 0, 2.86, -1.482, 8.246, 1.558, 3.994, blue);
   for (const x of [-3.759, -1.273, 1.273, 3.759]) box(cabin, trim, x, 1.416, 0.056, 0.139, 2.819, 0.135);
   box(cabin, trim, 0, 2.821, 0.048, 7.75, 0.156, 0.118);
-  box(cabin, timber, 0, 1.301, 0.084, 2.206, 2.602, 0.132);
+  for (const s of pair) box(cabin, timber, 1.055 * s, 1.269, 0.084, 0.144, 2.565, 0.135);
+  box(cabin, timber, 0, 2.543, 0.083, 2.247, 0.157, 0.155);
+  const hinge = group(shell, 1.011, 0, -0.446);
+  const door = group(hinge, -1.011, 0, -0.197);
   for (let i = -4; i <= 4; i++)
-    box(cabin, i % 2 ? 0x255272 : 0x2c5e74, i * 0.217, 1.26, 0.158, 0.211, 2.398, 0.086);
-  glass(cabin, 0, 1.944, 0.223, 1.45, 0.703);
-  face(cabin, brass, -0.733, 0.896, 0.239, 0.094, 0.148);
-  for (const y of [0.365, 1.258]) box(cabin, ink, 0.87, y, 0.228, 0.366, 0.076, 0.082);
-  // The rug stays outside for this chapter. The red repair is also in the old portrait.
-  box(p, 0x723f34, 0, 0.016, 0.773, 2.578, 0.039, 1.713);
+    box(door, i % 2 ? 0x255272 : 0x2c5e74, i * 0.217, 1.26, 0.158, 0.211, 2.398, 0.086);
+  glass(door, 0, 1.944, 0.223, 1.45, 0.703);
+  face(door, brass, -0.733, 0.896, 0.239, 0.094, 0.148);
+  for (const y of [0.365, 1.258]) box(door, ink, 0.87, y, 0.228, 0.366, 0.076, 0.082);
+  bake(door);
+  const rug = group(house),
+    step = group(house);
+  box(step, 0x542e26, 0, 0.053, -0.179, 2.199, 0.099, 0.654, 0.044);
+  box(step, 0xc17a40, 0, 0.122, -0.179, 2.155, 0.069, 0.616, 0.026);
+  for (const s of pair) box(step, 0xffdb91, s * 0.894, 0.163, -0.184, 0.101, 0.027, 0.591);
+  bake(step);
+  box(rug, 0x723f34, 0, 0.016, 0.773, 2.578, 0.039, 1.713);
   for (let i = -4; i <= 4; i++)
-    box(p, i % 2 ? 0xf9df9e : 0xd19242, i * 0.276, 0.041, 0.777, 0.275, 0.032, 1.578);
-  for (let i = -12; i <= 12; i++) box(p, 0xffdca1, i * 0.099, 0.044, 1.605, 0.052, 0.017, 0.155);
-  const patch = group(p, 0.672, 0.071, 1.059);
+    box(rug, i % 2 ? 0xf9df9e : 0xd19242, i * 0.276, 0.041, 0.777, 0.275, 0.032, 1.578);
+  for (let i = -12; i <= 12; i++) box(rug, 0xffdca1, i * 0.099, 0.044, 1.605, 0.052, 0.017, 0.155);
+  const patch = group(rug, 0.672, 0.071, 1.059);
   patch.rotation.y = 0.173;
   box(patch, red, 0, 0, 0, 0.511, 0.022, 0.406);
   for (let i = 0; i < 5; i++)
     for (const s of pair) box(patch, milk, (i - 2) * 0.091, 0.02, s * 0.156, 0.046, 0.017, 0.021);
+  bake(rug);
   // A round gable window, signal lamp, oars and a real flotation ring.
   ring(cabin, trim, 0, 3.429, 0.334, 0.392, 0.078);
   face(cabin, 0xffca53, 0, 3.429, 0.308, 0.389);
@@ -289,7 +316,17 @@ function rescueStation(root) {
   box(cabin, timber, 0, 3.429, 0.382, 0.731, 0.054, 0.051);
   box(cabin, timber, -1.359, 2.644, 0.269, 0.139, 0.114, 0.61);
   cyl(cabin, ink, -1.359, 2.393, 0.523, 0.024, 0.024, 0.401);
-  cyl(cabin, gold, -1.359, 2.088, 0.523, 0.139, 0.168, 0.381, 7);
+  const bulb = cyl(
+    shell,
+    new T.MeshBasicMaterial({ color: 0x493c3c }),
+    -1.359,
+    2.088,
+    -0.12,
+    0.139,
+    0.168,
+    0.381,
+    7,
+  );
   cyl(cabin, dark, -1.359, 2.322, 0.523, 0.094, 0.253, 0.163, 7);
   cyl(cabin, ink, -1.359, 1.861, 0.523, 0.188, 0.18, 0.077, 7);
   const life = group(cabin, -2.62, 1.884, 0.194);
@@ -325,10 +362,119 @@ function rescueStation(root) {
   for (let i = 0; i < 5; i++) bollard(p, -5.529, 0, 4.736 - i * 1.43);
   waypost(p, 4.96, 0.21, 1, 'bread');
   bake(p);
-  glow(root, -1.35, 2.061, 0.186, 2.21);
-  glow(root, 0, 3.428, -0.201, 1.451);
-  glow(root, 2.539, 1.855, -0.246, 2.214);
+  shell.remove(hinge, bulb);
+  bake(shell);
+  shell.add(hinge, bulb);
+  const halo = glow(shell, -1.35, 2.061, 0.186, 2.53);
+  glow(shell, 0, 3.428, -0.201, 1.451);
+  glow(shell, 2.539, 1.855, -0.246, 2.214);
+  const room = cabinInterior(house),
+    person = zina(house);
+  const boots = stationBoots(house);
+  const gradient = document.createElement('canvas');
+  gradient.width = gradient.height = 128;
+  const paint = gradient.getContext('2d');
+  const beam = paint.createLinearGradient(0, 0, 0, 128);
+  beam.addColorStop(0, '#ffb255');
+  beam.addColorStop(0.59, '#ffb255b0');
+  beam.addColorStop(1, '#ffb25500');
+  paint.fillStyle = beam;
+  paint.beginPath();
+  paint.moveTo(29, 0);
+  paint.lineTo(99, 0);
+  paint.lineTo(128, 128);
+  paint.lineTo(0, 128);
+  paint.fill();
+  const spill = shape(
+    house,
+    new T.PlaneGeometry(3.622, 3.396),
+    new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(gradient),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+    0,
+    0.083,
+    1.235,
+  );
+  spill.rotation.x = -Math.PI * 0.5;
+  spill.castShadow = false;
+  const light = new T.PointLight(0xffbd66, 0, 5.9, 1.65);
+  light.position.set(0.56, 2.004, -2.14);
+  house.add(light);
+  return {
+    house,
+    hinge,
+    person,
+    room,
+    step,
+    rug,
+    update(g, t) {
+      const { open, lit, lift, beat } = doorPose(g);
+      const final = g.phase === 'win',
+        onWay = g.phase === 'voyage',
+        a = g.age;
+      p.visible = !final;
+      shell.visible = !final;
+      room.visible = final || open > 0;
+      room.userData.floor.visible = final;
+      step.visible = !final;
+      step.position.y = beat * 0.279 + lift * 0.16;
+      step.rotation.x = beat * 0.443 + lift * 1.472;
+      step.position.z = -lift * 0.22;
+      hinge.rotation.y = -1.51 * open;
+      rug.position.set(
+        final ? 0.58 : 0,
+        afterBridge(g) ? 0.058 : 0,
+        final ? -2.91 : afterBridge(g) ? -2.013 : 0,
+      );
+      rug.rotation.y = final ? -0.17 : 0;
+      bulb.material.color.setHex(lit > 0.04 ? 0xfff2af : 0x433239);
+      halo.material.opacity = lit;
+      spill.material.opacity = 0.424 * open;
+      light.intensity = final ? 3.4 : open * 5.36;
+      person.update(g, t);
+      if (g.phase === 'board' && a > 2.066) person.root.visible = false;
+      const side = onWay && a >= 3.06;
+      const run = onWay ? Math.max(0, a - 0.342) : 0;
+      const stride = ((a - 0.68) * Math.PI) / 0.796;
+      const shift = onWay ? Math.sin(stride) * smooth(a / 0.32) : 0;
+      house.position.set(
+        side ? 12.42 + (a - 3.06) * 1.954 : 0,
+        1.046 * lift + 0.113 * shift * shift - (side ? 0.204 : 0),
+        side ? -8.26 : -run * 1.93,
+      );
+      house.rotation.set(0, side ? 1.077 : run * 0.146, -0.046 * shift);
+      house.scale.setScalar(side ? 0.777 : 1);
+      boots.forEach(({ boot, side, front, foam }) => {
+        const phase = stride + (side === front ? 0 : Math.PI);
+        const swing = onWay ? Math.sin(phase) * smooth(a / 0.32) : 0;
+        boot.visible = lift > 0.002;
+        boot.position.set(
+          side * 2.827,
+          -1.067 * lift + 0.56 * Math.max(0, swing) ** 2,
+          -2.321 +
+            front * 1.249 +
+            (onWay ? (a < 3.06 ? 1 : -1) * 0.798 * Math.cos(phase) * smooth(a / 0.32) : 0),
+        );
+        boot.rotation.x = -0.257 * swing;
+        // The boot stops at the waterline. The crown of spray spreads
+        // along the surface after the heel strike, even as the heel lifts.
+        const cycle = (((phase + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        foam.visible =
+          onWay && a > 1 && cycle < 2.32 && (a > 3.06 || house.position.z + boot.position.z < -4.46);
+        if (foam.visible) {
+          const u = cycle / 2.32;
+          foam.position.set(boot.position.x, -1.052 + 0.046 * shift * boot.position.x, boot.position.z);
+          foam.scale.set(0.63 + u, Math.sin(Math.PI * u) * (0.876 - 0.66 * u) + 0.015, 0.82 + u);
+        }
+      });
+    },
+  };
 }
+
 function cameraBooth(p) {
   const o = group(p, 0, 0, -0.771);
   box(o, 0x96422b, 0, 1.175, 0, 2.733, 2.365, 1.086, 0.066);
@@ -502,7 +648,7 @@ export function makeVillage(scene) {
   const west = group(scene),
     station = group(west, STATION, 0, 0),
     yard = group(west, YARD, 0, 0);
-  rescueStation(station);
+  const home = rescueStation(station);
   const lamps = bakeryCourt(yard);
   const rig = bunting(yard);
   const roads = group(west);
@@ -558,7 +704,7 @@ export function makeVillage(scene) {
   const map = new T.CanvasTexture(board);
   map.colorSpace = T.SRGBColorSpace;
   shape(label, new T.PlaneGeometry(2.68, 0.677), new T.MeshBasicMaterial({ map }));
-  const card = group(station, 0.192, 1.053, -0.27);
+  const card = group(home.hinge, -0.819, 1.053, 0.176);
   card.rotation.z = -0.106;
   box(card, milk, 0, 0, 0, 0.728, 0.829, 0.029);
   const paper = new T.MeshBasicMaterial({ color: 0xffffff });
@@ -568,6 +714,7 @@ export function makeVillage(scene) {
   let lastPrint;
   return {
     west,
+    home,
     card,
     gate,
     lamps,
@@ -576,7 +723,23 @@ export function makeVillage(scene) {
       west.visible = true;
 
       station.visible = offset < -9;
-      yard.visible = offset < 1;
+      if (station.visible) home.update(g, t);
+      const wide = g.phase === 'voyage' && g.age >= 3.06;
+      roads.visible = gate.visible = !wide;
+      anchored.visible = g.phase !== 'win';
+      if (wide) station.visible = true;
+      if (g.phase === 'win') {
+        home.room.add(card);
+        card.position.set(1.54, 1.551, -3.825);
+        card.scale.setScalar(1.36);
+      } else if (card.parent !== home.hinge) {
+        home.hinge.add(card);
+        card.position.set(-0.819, 1.053, 0.176);
+        card.scale.setScalar(1);
+      }
+      roofBird.root.visible = !['voyage', 'win'].includes(g.phase);
+
+      yard.visible = offset < 1 && !wide;
       rig.rotation.x = 0.021 * Math.sin(t * 2.62);
       gate.scale.y = openLane(g)
         ? 0.002
@@ -619,4 +782,90 @@ export function makeVillage(scene) {
       }
     },
   };
+}
+
+// The two close-ups look through a real doorway. At the end we remove
+// the front wall and reveal the same room from the other side of the sill.
+function cabinInterior(parent) {
+  const room = group(parent),
+    wooden = group(room),
+    floor = group(room);
+  room.userData.floor = floor;
+  for (let j = 0; j < 38; j++) {
+    box(
+      wooden,
+      [0x803c2b, 0x96462d, 0x9b4e34, 0xbd6540][j % 4],
+      0,
+      0.109 + j * 0.223,
+      -4.034,
+      24,
+      0.217,
+      0.138,
+    );
+    box(floor, [0xb46238, 0xc5824f, 0xbb6f3a][j % 3], 0, -0.045, -3.93 + j * 0.308, 24, 0.177, 0.305);
+  }
+  box(floor, 0x743c2e, 0, -0.061, 32, 28, 0.148, 56);
+  for (const x of [-3.47, -1.996, 0.78, 2.377, 3.54])
+    box(wooden, 0x653021, x, 1.634, -3.873, 0.164, 3.583, 0.188);
+  for (const y of [0.143, 2.63, 3.32]) box(wooden, 0x693424, 0, y, -3.811, 24, 0.184, 0.198);
+  const window = group(wooden, -0.556, 1.749, -3.788);
+  face(window, 0xff9836, 0, 0, 0, 0.891);
+  ring(window, 0x522d36, 0, 0, 0.055, 0.864, 0.119);
+  ring(window, brass, 0, 0, 0.141, 0.857, 0.055);
+  for (let i = 0; i < 12; i++)
+    ell(
+      window,
+      0xffcd6b,
+      Math.sin((i * Math.PI) / 6) * 0.871,
+      Math.cos((i * Math.PI) / 6) * 0.871,
+      0.173,
+      0.077,
+      0.077,
+      0.061,
+    );
+  for (const r of [0, Math.PI / 2]) box(window, timber, 0, 0, 0.172, 0.074, 1.739, 0.065).rotation.z = r;
+  for (let i = 0; i < 4; i++) box(wooden, 0x552d2b, 2.236, 0.273 + i * 0.107, -3.49, 2.58, 0.071, 0.556);
+  box(wooden, 0xa45631, 2.21, 0.723, -3.434, 2.813, 0.147, 0.808, 0.038);
+  for (const x of [1.124, 3.277]) box(wooden, timber, x, 0.384, -3.29, 0.138, 0.562, 0.142);
+  for (let i = 0; i < 5; i++)
+    ring(wooden, trim, 2.052, 0.842 + 0.068 * i, -3.32, 0.224, 0.042).rotation.x = Math.PI / 2;
+  const lamp = group(wooden, 2.79, 1.284, -3.377);
+  cyl(lamp, 0xffe399, 0, 0, 0, 0.17, 0.225, 0.621, 10);
+  for (const s of [-1, 1]) cyl(lamp, dark, 0, s * 0.318, 0, 0.158, 0.266, 0.149, 10);
+  ring(lamp, ink, 0, 0.289, 0, 0.264, 0.021);
+  cyl(wooden, blue, -2.337, 0.615, -3.311, 0.52, 0.509, 1.144, 12);
+  for (const y of [0.184, 0.916]) cyl(wooden, ink, -2.337, y, -3.311, 0.532, 0.532, 0.088);
+  buoy(wooden, -2.513, 1.959, -3.643);
+  bake(floor);
+  bake(wooden);
+  glow(room, -0.61, 1.872, -3.367, 3.831);
+  glow(room, 2.79, 1.291, -3.072, 2.722);
+  return room;
+}
+function stationBoots(house) {
+  const boots = [];
+  for (const side of pair)
+    for (const front of pair) {
+      const boot = group(house);
+      cyl(boot, 0x233d58, 0, 0.882, 0, 0.336, 0.292, 1.071, 10);
+      cyl(boot, brass, 0, 0.539, 0, 0.419, 0.406, 0.63, 10);
+      cyl(boot, 0xd35825, 0, 0.792, 0, 0.438, 0.453, 0.184, 10);
+      box(boot, gold, 0, 0.287, 0.179, 0.823, 0.488, 1.224, 0.162);
+      box(boot, dark, 0, 0.096, 0.192, 0.868, 0.188, 1.272, 0.079);
+      bake(boot);
+      const foam = group(house);
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * i) / 9;
+        const x = Math.sin(angle) * 0.72,
+          z = Math.cos(angle) * 0.834;
+        ell(foam, i % 3 ? 0xffdda7 : 0xfffbe0, x, 0.031, z, 0.268, 0.108, 0.238);
+        if (i % 2)
+          ell(foam, milk, x * 1.12, 0.267 + Math.cos(i) * 0.138, z * 1.13, 0.094, 0.268, 0.132).rotation.z =
+            -x;
+      }
+      bake(foam);
+      foam.children[0].castShadow = false;
+      boots.push({ boot, side, front, foam });
+    }
+  return boots;
 }

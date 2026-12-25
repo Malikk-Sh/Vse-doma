@@ -19,6 +19,11 @@ async function bakeAssets() {
       quay: () => window.paintQuay(),
       west: () => window.paintWest(),
       island: () => window.paintFinal(),
+      wake: () => window.paintSequence('wake'),
+      doorstep: () => window.paintSequence('doorstep'),
+      boarding: () => window.paintSequence('boarding'),
+      voyage: () => window.paintSequence('voyage'),
+      room: () => window.paintSequence('room'),
       actors: () => window.paintAtlas(),
       poses: () => window.paintPoses(),
     })) {

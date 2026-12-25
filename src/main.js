@@ -1,3 +1,6 @@
+import { locked, startDay } from './story.js';
+import { cameraMask } from './direction.js';
+import { smooth } from './motion.js';
 import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
 import { createCanvasView } from './canvas-view.js';
@@ -20,7 +23,7 @@ try {
   view = createCanvasView(canvas, $('problem'));
 }
 const keys = new Set();
-let game = new Harbour(),
+let game = new Harbour('station'),
   title = true,
   elapsed = 0,
   zoom = 0,
@@ -38,6 +41,49 @@ function resetInput() {
   keys.clear();
   release();
 }
+// Reuse the hand-lettered title. The same accent lifts off the last
+// syllable and lands on the first, even with sound disabled.
+const mark = $('mark').cloneNode(true);
+mark.removeAttribute('id');
+mark.removeAttribute('aria-label');
+mark.setAttribute('viewBox', '0 -21 342 229');
+mark.querySelector('g').setAttribute('transform', 'translate(85 -12)');
+$('finalMark').appendChild(mark);
+const accent = mark.lastElementChild;
+function skipIntro() {
+  if (game.phase !== 'wake' || title || settings.open) return;
+  resetInput();
+  startDay(game);
+  document.activeElement?.blur();
+}
+$('skip').onclick = skipIntro;
+function stage() {
+  const ending = game.phase === 'win',
+    a = game.age;
+  const next = ending
+    ? a > 4.24
+      ? 'won finale'
+      : 'running cinema finale'
+    : game.phase === 'wake'
+      ? 'running cinema opening'
+      : locked(game)
+        ? 'running cinema'
+        : 'running';
+  if (document.body.className !== next) {
+    if (locked(game)) release();
+    document.body.className = next;
+  }
+  $('cut').style.opacity = String(cameraMask(game));
+  $('finalMark').style.opacity = ending ? String(smooth((a - 0.34) / 0.721)) : 0;
+  if (ending) {
+    const u = smooth((a - 1.42) / 0.847);
+    const bounce = Math.sin(Math.PI * u);
+    accent.setAttribute(
+      'transform',
+      'translate(' + -183 * u + ' ' + (-52 * bounce + 4 * Math.sin(u * Math.PI * 4)) + ')',
+    );
+  }
+}
 function start(e) {
   if (view.loading) return;
   sound.enable();
@@ -45,8 +91,9 @@ function start(e) {
   game = new Harbour();
   game.keyboard = e?.type === 'keydown';
   lag = 0;
+  zoom = 1;
   title = false;
-  document.body.className = 'running';
+  stage();
   $('tip').textContent = '';
   document.activeElement?.blur();
 }
@@ -54,6 +101,7 @@ for (const id of ['start', 'reset', 'again']) $(id).onclick = start;
 $('stroll').onclick = () => {
   resetInput();
   game.stroll();
+  stage();
   document.body.className = 'running';
   document.activeElement?.blur();
 };
@@ -63,7 +111,7 @@ const settings = initSettings(sound, () => {
 });
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (settings.open || title || pointer || e.button !== 0 || game.phase === 'win') return;
+  if (settings.open || title || pointer || e.button !== 0 || locked(game)) return;
   game.keyboard = false;
   canvas.setPointerCapture(e.pointerId);
   pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
@@ -118,6 +166,7 @@ window.addEventListener('keydown', (e) => {
   )
     return start(e);
   if (title) return;
+  if (game.phase === 'wake' && ['Enter', 'Space'].includes(e.code)) return skipIntro();
   game.keyboard = true;
   keys.add(e.code);
   if (e.code === 'Space') game.bark();
@@ -147,6 +196,7 @@ function frame(now) {
       view.onEvent(ev, game.time);
       if (ev.type === 'bark') sound.play('bark', 0.94 + Math.random() * 0.17, 0.65);
       else if (ev.type === 'click' || ev.type === 'shutter') sound.click(ev.type === 'shutter');
+      else if (sound.story(ev.type)) continue;
       else if (ev.type === 'foot') {
         const rate = ev.id === 'kiosk' ? 1.43 : ev.id === 'bath' ? 0.67 : 0.88;
         sound.play('boot', rate, ev.id === 'kiosk' ? 0.103 : 0.166);
@@ -155,10 +205,7 @@ function frame(now) {
     game.events.length = 0;
     const message = zoom === 1 ? game.message : '';
     if ($('tip').textContent !== message) $('tip').textContent = message;
-    if (game.phase === 'win' && game.age > 2.18 && !document.body.classList.contains('won')) {
-      document.body.className = 'won';
-      release();
-    }
+    stage();
   }
   photos.update(game, title);
   view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom), photos.print);

@@ -1,3 +1,6 @@
+import { paintScene } from './canvas-story.js';
+import { cellW, cellH, boards } from './storyboard.js';
+import { answer } from './direction.js';
 import { STATION, YARD, travelX, TICK, openLane } from './town.js';
 import { beat, bridgeFollow, duskAmount, landing, smooth, styles, walking } from './motion.js';
 import { clamp, RANGE } from './game.js';
@@ -26,7 +29,7 @@ export function createCanvasView(canvas, problem) {
       img.src = './' + name + '.webp';
     });
   }
-  Promise.all([order[0], 'quay', 'west', 'actors', 'island', order[1]].map(load))
+  Promise.all([order[0], 'quay', 'west', 'actors', 'island', order[1], ...Object.keys(boards)].map(load))
     .then(() => {
       ready = true;
       start.disabled = false;
@@ -75,7 +78,7 @@ export function createCanvasView(canvas, problem) {
       ctx.globalAlpha = 1;
     };
     if (!title) {
-      const bath = ['arrival', 'bath', 'win'].includes(g.phase);
+      const bath = ['arrival', 'bath', 'lookout'].includes(g.phase);
       const wide = bath ? (g.phase === 'arrival' ? smooth(g.age / 1.35) : 1) : 0;
       const center = travelX(g),
         west = smooth(-center / 10.64);
@@ -90,6 +93,44 @@ export function createCanvasView(canvas, problem) {
       ctx.scale(scale, scale);
       ctx.drawImage(images.quay, -15, -18, 30, 36);
       ctx.drawImage(images.west, 0, 0, 1854, 1728, -46.5, -18, 38.625, 36);
+      // The return plate removes Zina and the rug from the pier.
+      if (g.phase === 'homeward' || g.phase === 'reply') {
+        ctx.drawImage(
+          images.doorstep,
+          cellW + (cellW - 432) / 2,
+          cellH * 2 + cellH / 2 - 185,
+          432,
+          270,
+          STATION - 4.5,
+          -185 / 48,
+          9,
+          270 / 48,
+        );
+      }
+      if (g.water > 0.01) {
+        ctx.lineWidth = 0.034;
+        for (const [x, z, r] of [
+          [0, 5.318, 6.795],
+          [STATION, 5.137, 5.785],
+          [YARD, 5.137, 5.785],
+        ]) {
+          const y = z * sin + 0.45 - 0.462 * g.water;
+          ctx.fillStyle = 'rgba(65,132,165,' + 0.436 * g.water + ')';
+          ctx.fillRect(x - r, y, 2 * r, 0.452 * g.water);
+          for (let i = 0; i < 20; i++) {
+            const phase = t * 1.656 + i * 3.617;
+            ctx.globalAlpha = g.water * (0.532 + 0.371 * Math.sin(phase));
+            oval(
+              x - r + (0.5 + i) * r * 0.1,
+              y + 0.056 * Math.cos(phase),
+              0.169 + 0.108 * Math.sin(phase * 3),
+              0.023,
+              '#ffecdb',
+            );
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
       if (!openLane(g)) {
         ctx.fillStyle = '#b7593b';
         ctx.fillRect(-8.491, -2.36, 0.196, 2.127);
@@ -257,8 +298,8 @@ export function createCanvasView(canvas, problem) {
         ctx.fillRect(0, 0, width, height);
         ctx.globalAlpha = 1;
       }
-      if (g.phase === 'win') {
-        const a = clamp((g.age - 0.18) / 1.28, 0, 1);
+      if (g.phase === 'lookout' || g.phase === 'back') {
+        const a = g.phase === 'back' ? 1 - smooth(g.age / 0.864) : clamp((g.age - 0.18) / 1.28, 0, 1);
         // Same orthographic crop as the final WebGL shot, from an
         // overscanned plate of 24 by 30 world units.
         const ratio = Math.max(
@@ -267,8 +308,23 @@ export function createCanvasView(canvas, problem) {
           (Math.min(width / 13.33, height / 8.91) * 24) / images.island.width,
         );
         fit(images.island, ratio, a);
+        for (const age of answer(g)) {
+          const size = (images.island.width * ratio) / 24;
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 1 - smooth(age / 0.73);
+          oval(
+            width / 2 - (3 - age * 2.7) * size,
+            height / 2 + 1.692 * size,
+            (0.23 + age * 2.5) * size,
+            (0.092 + age * 0.75) * size,
+            '#ffe7a9',
+            true,
+          );
+        }
+        ctx.globalAlpha = 1;
       }
     }
+    if (!title) paintScene(ctx, images, g, photo, width, height);
     if (title || zoom < 1) {
       const cover = portrait() ? images.portrait : images.cover;
       fit(cover, Math.max(width / cover.width, height / cover.height), title ? 1 : 1 - zoom);

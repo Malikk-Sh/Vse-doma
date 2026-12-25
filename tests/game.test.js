@@ -112,7 +112,7 @@ test('A single bark stops the bathhouse at the rope, a second attempt can still 
   advance(game, 10);
   game.bark();
   advance(game, 310);
-  assert.equal(game.phase, 'win');
+  assert.equal(game.phase, 'lookout');
 });
 test('A double tap inside the windup jumps over the rope. The ending runs only once', () => {
   const game = getToBath();
@@ -122,13 +122,14 @@ test('A double tap inside the windup jumps over the rope. The ending runs only o
   advance(game, 30);
   assert.ok(game.houses[2].height > 1);
   advance(game, 300);
-  assert.equal(game.phase, 'win');
+  assert.equal(game.phase, 'lookout');
   assert.ok(game.houses.every((h) => h.mode === 'safe'));
   assert.equal(game.events.filter((e) => e.type === 'safe').length, 3);
-  const eventCount = game.events.length;
+  const eventCount = game.events.filter((e) => e.type === 'bark').length;
   game.bark();
   advance(game, 90, 1);
-  assert.equal(game.events.length, eventCount);
+  assert.equal(game.events.filter((e) => e.type === 'bark').length, eventCount);
+  assert.equal(game.events.filter((e) => e.type === 'safe').length, 3);
 });
 test('Button bounce and late taps do not queue an unintended jump', () => {
   const game = getToBath();
