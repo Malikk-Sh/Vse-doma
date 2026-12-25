@@ -1,3 +1,5 @@
+import { clamp, mix } from './math.js';
+import { beat, smooth as ease } from './motion.js';
 // The ground plane is X/Z in metres. -Z points towards the lighthouse.
 // Simulation uses fixed 60 Hz ticks; no rendering, audio or DOM dependencies.
 export const DT = 1 / 60;
@@ -5,9 +7,7 @@ export const RANGE = 3.3;
 export const LINE = -1.55;
 export const STRIDE = 2.2;
 export const WINDUP = 0.39;
-export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-export const mix = (a, b, t) => a + (b - a) * t;
-const ease = (t) => t * t * (3 - 2 * t);
+export { clamp, mix } from './math.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const footprints = { bakery: 1.17, kiosk: 0.87, bath: 1.06 };
 
@@ -103,7 +103,7 @@ export class Harbour {
   }
 
   bark() {
-    if (this.time - this.lastBark < 0.09 || ['win', 'arrival'].includes(this.phase)) return;
+    if (this.trail || this.time - this.lastBark < 0.09 || ['win', 'arrival'].includes(this.phase)) return;
     this.lastBark = this.time;
     this.emit('bark', this.dog);
     const targets =
@@ -161,6 +161,7 @@ export class Harbour {
   land(h) {
     h.x = h.tx;
     h.z = h.tz;
+    h.landed = 0;
     this.emit('land', h);
     if (h.blocked) this.say('Гавкни дважды, пока баня приседает');
     else if (h.tz > h.oz + 0.1) this.say('Зайди с другой стороны дома');
@@ -180,6 +181,7 @@ export class Harbour {
 
   updateHouse(h) {
     h.age += DT;
+    if (Number.isFinite(h.landed)) h.landed += DT;
     const a = h.age;
     switch (h.mode) {
       case 'wind':
@@ -215,6 +217,7 @@ export class Harbour {
         const dest = { bakery: -2.95, kiosk: -0.7, bath: 1.48 }[h.id];
         h.x = mix(0, dest, ease(clamp((t - 0.52) / 0.48, 0, 1)));
         if (t === 1) {
+          h.landed = 0;
           change(h, 'safe');
           this.emit('safe', h);
         }
@@ -235,6 +238,7 @@ export class Harbour {
         h.gait += DT * 13;
         if (a >= 1.35) {
           change(h, 'idle');
+          h.landed = 0;
           this.enter('bath');
         }
         break;
@@ -271,11 +275,33 @@ export class Harbour {
     d.z = clamp(d.z, -3.55, 4.25);
   }
 
+  // The last house frees the bridge. Run to its entrance first, so that
+  // even a bark from the far corner of the quay doesn't take the dog over water.
+  followHome() {
+    const d = this.dog;
+    const run = (this.trail ??= { x: d.x, z: d.z, time: 0 });
+    const t = (run.time += DT);
+    const progress = ease(Math.min(1, t / 1.76));
+    const across = ease(clamp((t - 1.42) / 1.86, 0, 1));
+    const x = mix(run.x, 0, progress),
+      z = mix(run.z, -3.66, progress) - across * 5.31;
+    const distance = Math.hypot(x - d.x, z - d.z);
+    const heading = t > 3.18 ? 0.35 : distance > 0.0001 ? Math.atan2(x - d.x, z - d.z) : Math.PI;
+    d.yaw += Math.atan2(Math.sin(heading - d.yaw), Math.cos(heading - d.yaw)) * 0.17;
+    d.speed += (Math.min(distance / DT / 3.5, 1) - d.speed) * 0.23;
+    d.gait += distance * 3.23;
+    d.x = x;
+    d.z = z;
+  }
+
   tick(x = 0, z = 0) {
     this.time += DT;
     this.age += DT;
     this.hintTime -= DT;
-    if (this.phase === 'win') return;
+    if (this.phase === 'win') {
+      this.followHome();
+      return;
+    }
     if (this.phase === 'call') {
       this.baker.x = -1.52 + Math.sin(this.time * 2.6) * 0.32;
     }
@@ -290,8 +316,15 @@ export class Harbour {
         }
       }
     }
-    for (const h of this.houses) this.updateHouse(h);
-    this.move(x, z);
+    for (const h of this.houses) {
+      // Only a grounded heel strike makes a footfall. A jump has one separate landing.
+      const lastHeel = Math.floor(beat(h) / Math.PI);
+      this.updateHouse(h);
+      if (['approach', 'cross', 'arrival'].includes(h.mode) && Math.floor(beat(h) / Math.PI) !== lastHeel)
+        this.events.push({ type: 'foot', id: h.id, x: h.x, z: h.z });
+    }
+    if (this.trail || this.houses[2]?.mode === 'cross') this.followHome();
+    else this.move(x, z);
     if (this.houses.every((h) => h.mode === 'safe')) {
       if (this.phase === 'herd') {
         this.enter('arrival');

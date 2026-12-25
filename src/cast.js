@@ -1,5 +1,21 @@
+import { legPose, smooth } from './motion.js';
 import * as T from 'three';
-import { ink, black, milk, gold, group, ell, cyl, box, prism, ring, shade, bake, shape } from './shapes.js';
+import {
+  ink,
+  black,
+  milk,
+  gold,
+  group,
+  ell,
+  cyl,
+  box,
+  prism,
+  ring,
+  tube,
+  shade,
+  bake,
+  shape,
+} from './shapes.js';
 
 // Tapered cross-sections along the local forward axis; visible facets carry the paint.
 function loft(p, c, sections, n = 9) {
@@ -25,9 +41,9 @@ export function makeDog(scene) {
   const root = group(scene),
     body = group(root),
     belly = group(body);
-  const fur = 0x343338,
-    cream = 0xffecc9,
-    vest = 0xed4824;
+  const fur = 0x30313e,
+    cream = 0xfff0ce,
+    vest = 0xde4323;
   loft(belly, fur, [
     [-0.64, 0.58, 0, 0],
     [-0.508, 0.65, 0.25, 0.24],
@@ -85,40 +101,148 @@ export function makeDog(scene) {
     12,
   );
   ring(belly, gold, 0, 1.08, -0.061, 0.069, 0.021).rotation.y = Math.PI / 2;
+  // Leather edging, the lifting handle and the brass attachment for the lead.
+  for (const z of [-0.365, 0.355]) {
+    const rim = z < 0 ? 0x923022 : 0x9f3921;
+    loft(
+      belly,
+      rim,
+      [
+        [z - 0.024, 0.705, 0.313, 0.316],
+        [z + 0.023, 0.705, 0.315, 0.32],
+      ],
+      12,
+    );
+  }
+  for (const sign of [-1, 1]) {
+    box(belly, 0x4a2d32, sign * 0.313, 0.65, 0.002, 0.052, 0.176, 0.172, 0.028);
+    box(belly, 0xf5bd5f, sign * 0.34, 0.65, 0.002, 0.022, 0.107, 0.099, 0.009);
+    box(belly, 0x752f23, sign * 0.355, 0.653, 0.002, 0.009, 0.057, 0.063);
+    for (let i = 0; i < 5; i++)
+      box(belly, 0xff9451, sign * 0.307, 0.776, -0.292 + i * 0.047, 0.016, 0.013, 0.024);
+    tube(
+      belly,
+      0xf1713a,
+      [
+        [sign * 0.26, 0.83, -0.35],
+        [sign * 0.287, 0.842, 0],
+        [sign * 0.255, 0.845, 0.354],
+      ],
+      0.012,
+    );
+  }
+  tube(
+    belly,
+    0x712929,
+    [
+      [0, 0.991, -0.294],
+      [0, 1.08, -0.24],
+      [0, 1.09, -0.09],
+      [0, 1.024, -0.032],
+    ],
+    0.027,
+  );
+  // Wedges on the neck and flank break up the silhouette.
+  ell(belly, fur, 0, 0.98, 0.44, 0.468, 0.626, 0.482);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const hair = cyl(
+        belly,
+        i === 1 ? 0x3e3a40 : fur,
+        s * (0.184 + 0.021 * i),
+        0.704 + 0.089 * i,
+        0.48,
+        0.097,
+        0,
+        0.342,
+        5,
+      );
+      hair.rotation.x = 0.45;
+      hair.rotation.z = s * 0.48;
+    }
+  }
   bake(belly);
-  const tail = group(body, 0, 0.674, -0.485);
-  tail.scale.set(1.05, 1.22, 1.46);
+  const tail = group(body, 0, 0.653, -0.465);
+
+  // A fan of tapering locks instead of a sphere on the end of the tail.
   loft(tail, fur, [
-    [-0.497, 0.367, 0.09, 0.11],
-    [-0.429, 0.228, 0.153, 0.197],
-    [-0.314, 0.14, 0.164, 0.19],
-    [-0.155, 0.044, 0.116, 0.118],
-    [0.05, 0, 0.07, 0.07],
+    [-0.823, 0.405, 0.047, 0.067],
+    [-0.752, 0.365, 0.124, 0.163],
+    [-0.605, 0.244, 0.191, 0.221],
+    [-0.475, 0.131, 0.171, 0.189],
+    [-0.289, 0.046, 0.128, 0.139],
+    [-0.074, 0.042, 0.087, 0.109],
+    [0.07, 0.009, 0.126, 0.112],
   ]);
+  for (let k = 0; k < 6; k++) {
+    const s = k % 2 ? 1 : -1,
+      u = Math.floor(k / 2);
+    const tuft = cyl(
+      tail,
+      k < 2 ? 0x403944 : fur,
+      s * (0.087 + u * 0.021),
+      0.09 + 0.055 * u,
+      -0.375 - 0.092 * u,
+      0,
+      0.116,
+      0.341,
+      4,
+    );
+    tuft.rotation.x = -1.98 + 0.38 * u;
+    tuft.rotation.z = -s * 0.28;
+  }
   loft(tail, cream, [
-    [-0.569, 0.388, 0, 0],
-    [-0.521, 0.422, 0.112, 0.137],
-    [-0.446, 0.454, 0.136, 0.14],
-    [-0.359, 0.519, 0.102, 0.107],
-    [-0.23, 0.62, 0, 0],
+    [-0.846, 0.501, 0, 0],
+    [-0.812, 0.526, 0.082, 0.135],
+    [-0.73, 0.516, 0.145, 0.186],
+    [-0.592, 0.594, 0.132, 0.153],
+    [-0.46, 0.699, 0.067, 0.078],
+    [-0.388, 0.76, 0, 0],
   ]);
-  for (let i = 0; i < 3; i++) {
-    const tuft = cyl(tail, cream, 0, 0.5 - i * 0.029, -0.49 + i * 0.043, 0, 0.075, 0.246, 5);
-    tuft.rotation.x = 0.73;
-    tuft.rotation.z = (i - 1) * 0.349;
+  for (let k = 0; k < 6; k++) {
+    const s = k % 2 ? 1 : -1,
+      u = Math.floor(k / 2);
+    const tuft = cyl(
+      tail,
+      k === 4 ? 0xffdda9 : cream,
+      s * (0.061 + 0.028 * u),
+      0.573 + 0.024 * u,
+      -0.726 + 0.034 * u,
+      0,
+      0.078,
+      0.33 + 0.028 * u,
+      4,
+    );
+    tuft.rotation.x = 0.36 + 0.282 * u;
+    tuft.rotation.z = -s * 0.19;
   }
   bake(tail);
   const legs = [];
-  for (const z of [-0.36, 0.355])
-    for (const x of [-0.159, 0.159]) {
-      const leg = group(body, x, 0.593, z);
-      ell(leg, fur, 0, -0.077, 0, 0.198, 0.374, z < 0 ? 0.298 : 0.206);
-      cyl(leg, fur, 0, -0.224, 0, 0.088, 0.062, 0.27, 7).rotation.x = z < 0 ? 0.28 : 0;
-      cyl(leg, cream, 0, -0.395, z < 0 ? -0.029 : 0, 0.076, 0.084, 0.257, 8).rotation.x = z < 0 ? -0.27 : 0;
-      ell(leg, cream, 0, -0.513, 0.044, 0.192, 0.172, 0.252);
-      legs.push(bake(leg));
+  for (const front of [false, true])
+    for (const side of [-1, 1]) {
+      const hip = group(root, side * 0.163, 0, front ? 0.36 : -0.37);
+      const upper = group(hip),
+        lower = group(hip),
+        foot = group(hip);
+      cyl(upper, fur, 0, -0.17, 0, front ? 0.1 : 0.139, front ? 0.069 : 0.082, 0.364, 8);
+      ell(upper, fur, 0, -0.056, 0, front ? 0.209 : 0.254, 0.352, front ? 0.217 : 0.363);
+      cyl(upper, fur, 0, -0.262, -0.06, 0.08, 0, 0.217, 4).rotation.x = 0.64;
+      cyl(lower, fur, 0, -0.046, 0, 0.076, 0.068, 0.142, 7);
+      cyl(lower, cream, 0, -0.206, 0, 0.068, 0.074, 0.263, 8);
+      cyl(lower, cream, 0, -0.105, 0.043, 0, 0.036, 0.153, 5).rotation.x = 0.31;
+      ell(foot, cream, 0, 0, 0.032, 0.192, 0.177, 0.235);
+      for (let k = -1; k <= 1; k++)
+        ell(foot, cream, k * 0.054, -0.031, 0.109 - 0.019 * Math.abs(k), 0.081, 0.115, 0.126);
+      legs.push({ front, side, upper: bake(upper), lower: bake(lower), foot: bake(foot) });
     }
-  const head = group(body, 0, 1.061, 0.546),
+  // The bones point down their local Y axis.
+  function place(bone, y, z, toY, toZ) {
+    bone.position.y = y;
+    bone.position.z = z;
+    bone.rotation.x = Math.atan2(z - toZ, y - toY);
+    bone.scale.y = Math.hypot(toY - y, toZ - z) / 0.34;
+  }
+  const head = group(body, 0, 1.176, 0.564),
     skull = group(head);
   loft(
     skull,
@@ -141,27 +265,52 @@ export function makeDog(scene) {
       [0.046, -0.108, 0, 0],
       [0.125, -0.109, 0.206, 0.143],
       [0.225, -0.113, 0.193, 0.142],
-      [0.392, -0.075, 0.125, 0.099],
-      [0.488, -0.041, 0.083, 0.071],
-      [0.509, -0.037, 0, 0],
+      [0.409, -0.072, 0.125, 0.104],
+      [0.53, -0.039, 0.083, 0.076],
+      [0.553, -0.037, 0, 0],
     ],
     10,
   );
-  ell(skull, 0x211e21, 0, 0.007, 0.475, 0.165, 0.135, 0.145);
-  ell(skull, 0xffead3, -0.022, 0.051, 0.523, 0.05, 0.024, 0.036);
+  ell(skull, 0x211e21, 0, 0.007, 0.528, 0.165, 0.135, 0.145);
+  ell(skull, 0xffead3, -0.022, 0.051, 0.576, 0.05, 0.024, 0.036);
   for (const s of [-1, 1]) {
     const tuft = cyl(skull, fur, s * 0.207, -0.047, -0.095, 0, 0.101, 0.34, 4);
     tuft.rotation.x = -1.85;
     tuft.rotation.z = -s * 0.66;
   }
+  // A narrow white blaze continues up the bridge of the nose.
+  loft(skull, cream, [
+    [0.114, 0.264, 0, 0],
+    [0.18, 0.187, 0.041, 0.039],
+    [0.243, 0.108, 0.032, 0.056],
+    [0.31, 0.048, 0.042, 0.05],
+    [0.427, -0.003, 0.061, 0.041],
+    [0.49, 0, 0, 0],
+  ]);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      ell(
+        skull,
+        0x785040,
+        s * (0.152 - 0.013 * i),
+        -0.078 - (i % 2) * 0.027,
+        0.325 + 0.035 * i,
+        0.021,
+        0.022,
+        0.022,
+      );
+    }
+    const brow = ell(skull, 0xcba376, s * 0.173, 0.156, 0.145, 0.087, 0.031, 0.051);
+    brow.rotation.z = -s * 0.236;
+  }
   bake(skull);
   const eyes = [];
   for (const s of [-1, 1]) {
-    const eye = group(head, s * 0.162, 0.086, 0.205);
-    eye.rotation.y = s * 0.48;
-    ell(eye, 0xffe6bc, 0, 0, 0, 0.148, 0.137, 0.075);
-    ell(eye, 0x231e21, -0.013 * s, 0.003, 0.041, 0.09, 0.111, 0.048);
-    ell(eye, 0xffffff, -0.013 * s + 0.009, 0.032, 0.063, 0.043, 0.039, 0.024);
+    const eye = group(head, s * 0.163, 0.071, 0.193);
+    eye.rotation.y = s * 0.55;
+    ell(eye, 0xffe6bc, 0, 0, 0, 0.127, 0.139, 0.069);
+    ell(eye, 0x231e21, -0.013 * s, 0.003, 0.041, 0.084, 0.106, 0.046);
+    ell(eye, 0xffffff, -0.013 * s + 0.009, 0.032, 0.063, 0.031, 0.034, 0.022);
     eyes.push(bake(eye));
   }
   const ear = group(head, -0.155, 0.171, 0),
@@ -202,9 +351,9 @@ export function makeDog(scene) {
     fur,
     [
       [-0.077, -0.054],
-      [0.023, 0.113],
-      [0.17, 0.085],
-      [0.266, -0.117],
+      [0.048, 0.161],
+      [0.164, 0.128],
+      [0.235, -0.104],
       [0.21, -0.195],
       [0.084, -0.139],
     ],
@@ -214,11 +363,12 @@ export function makeDog(scene) {
     0.097,
     0.022,
   );
-  flop.rotation.y = 0.35;
+  flop.rotation.y = 0.95;
   bake(flop);
-  const mouth = group(head, 0, -0.184, 0.312);
+  const mouth = group(head, 0, -0.174, 0.315);
   ell(mouth, 0x411c26, 0, 0, 0, 0.232, 0.124, 0.23);
   ell(mouth, 0xed8069, 0, -0.036, 0.078, 0.117, 0.086, 0.173);
+  ell(mouth, cream, 0, -0.061, 0.014, 0.206, 0.054, 0.244);
   bake(mouth);
   const shadow = shade(root, 0.779, 1.286);
   root.scale.setScalar(1.03);
@@ -227,25 +377,40 @@ export function makeDog(scene) {
     update(d, t, since, pose) {
       root.position.set(d.x, 0, d.z);
       root.rotation.y = d.yaw;
-      head.scale.setScalar(1.085);
+      head.scale.setScalar(1.039);
       const run = d.speed,
         wave = Math.sin(d.gait),
         bark = Math.max(0, 1 - since / 0.34);
-      body.position.y = run * Math.abs(wave) * 0.071 + Math.sin(4 * t) * 0.009;
-      body.rotation.x = run * 0.062 - bark * 0.094;
-      tail.rotation.y = Math.sin(t * 7) * 0.441;
-      tail.rotation.x = 0.153 * Math.sin(t * 5.7);
-      head.rotation.x = -0.06 - (0.18 + Math.sin(t * 2.7) * 0.057) * (1 - run) - bark * 0.39;
-      head.rotation.y = pose * 0.26 + Math.sin(t * 2.1) * 0.165 * (1 - run);
-      head.rotation.z = pose * Math.sin(t * 1.7) * 0.071;
-      head.position.y = 1.061 + bark * 0.065;
-      flop.rotation.z = -0.109 + run * wave * 0.34 - bark * 0.46;
-      ear.rotation.z = 0.116 + wave * run * 0.1;
-      legs.forEach((v, i) => {
-        v.rotation.x = wave * (i === 0 || i === 3 ? 1 : -1) * run * 0.61;
-      });
-      for (const eye of eyes) eye.scale.y = (t + 1.12) % 3.81 < 0.11 ? 0.05 : 1;
-      mouth.scale.y = 0.35 + bark * 1.25 + run * 0.48;
+
+      const alert = (t + 0.91) % 5.8;
+      const listen = pose * smooth(alert / 0.42) * (1 - smooth((alert - 2.02) / 0.61));
+      const inhale = Math.sin(3.1 * t);
+      const lift = run * (0.044 * Math.abs(wave) - 0.006) + 0.009 * inhale + 0.043 * bark;
+      body.position.y = lift;
+      body.rotation.x = 0.032 * run - 0.131 * bark - 0.032 * listen;
+      body.rotation.z = 0.034 * Math.sin(d.gait) * run + 0.041 * listen;
+      tail.rotation.y = Math.sin(t * 6.37) * (0.268 + 0.27 * run + 0.19 * listen);
+      tail.rotation.x = 0.092 * Math.sin(t * 3.1) - 0.474 * run + 0.134 * bark + 0.026 * inhale;
+      head.rotation.x = -0.097 - (0.11 + 0.056 * Math.sin(2 * t)) * (1 - run) - 0.29 * bark - 0.114 * listen;
+      head.rotation.y = pose * 0.1 + 0.136 * Math.sin(1.73 * t) * (1 - run) - listen * 0.112;
+      head.rotation.z = listen * 0.144 + pose * Math.sin(t * 1.7) * 0.043;
+      head.position.y = 1.169 + 0.036 * bark + 0.012 * inhale;
+      const twitch = Math.max(Math.cos(t * 2.7), 0) ** 12 * Math.sin(27 * t);
+      flop.rotation.z = -0.131 + run * wave * 0.374 - bark * 0.56 + twitch * 0.128;
+      ear.rotation.z = 0.097 + wave * run * 0.119 + 0.166 * listen + twitch * 0.24;
+      for (const leg of legs) {
+        const { front, side, upper, lower, foot } = leg;
+        const showPaw = front && side > 0 ? listen * (1 - run) : 0;
+        const p = legPose(front, side, d.gait, run, showPaw, lift);
+        place(upper, p.hipY, 0, p.kneeY, p.kneeZ);
+        place(lower, p.kneeY, p.kneeZ, p.ankleY, p.ankleZ);
+        foot.position.set(0, p.ankleY, p.ankleZ);
+        foot.rotation.x = p.pitch;
+      }
+      const blink = (t + 1.12) % 3.81;
+      for (const eye of eyes) eye.scale.y = 0.055 + 0.945 * smooth(Math.abs(blink - 0.079) / 0.078);
+      mouth.scale.y = 0.44 + bark * 1.16 + run * 0.48 + 0.09 * (inhale + 1);
+      mouth.rotation.x = 0.16 + 0.18 * bark;
       shadow.scale.x = 0.369;
     },
   };
@@ -288,7 +453,12 @@ export function makeBaker(scene) {
       const returning = g.phase === 'return';
       root.visible = returning || g.phase === 'call';
       root.position.set(g.baker.x, 0, g.baker.z);
-      root.rotation.y = returning ? Math.PI : 1.04 + Math.cos(t * 2.6) * 0.16;
+      const surprise = returning ? Math.sin(Math.PI * smooth(g.age / 0.41)) : 0;
+      const yaw = 1.04 + Math.cos(t * 2.6) * 0.16;
+      root.rotation.y = yaw + (Math.PI - yaw) * (returning ? smooth((g.age - 0.12) / 0.4) : 0);
+      root.position.y = surprise * 0.218;
+      torso.rotation.z = Math.sin(t * 8) * 0.047 - surprise * 0.18;
+      torso.rotation.x = -0.266 * surprise;
       torso.position.y = Math.abs(Math.sin(t * 8)) * 0.068;
       shoes[0].rotation.x = Math.sin(t * 8) * 0.62;
       shoes[1].rotation.x = -shoes[0].rotation.x;

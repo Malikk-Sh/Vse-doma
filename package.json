@@ -1,9 +1,10 @@
 {
   "name": "vse-doma",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "render:2d": "node tools/render2d.cjs",
     "build": "node tools/build.mjs",
     "start": "node tools/build.mjs --serve",
     "test": "node --test tests/*.test.js"

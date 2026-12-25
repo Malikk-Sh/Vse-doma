@@ -5,31 +5,30 @@ import { makeHouse } from './houses.js';
 import { milk, ell, group, shape, glow, bake } from './shapes.js';
 import { RANGE, clamp, mix } from './game.js';
 
-const smooth = (v) => {
-  v = clamp(v, 0, 1);
-  return v * v * (3 - 2 * v);
-};
+import { bridgeFollow, duskAmount, landing, smooth } from './motion.js';
 const seaDay = new T.Color(0xffffff),
-  seaDusk = new T.Color(0xc0a1c9);
-const sunDay = new T.Color(0xffdeae),
-  sunDusk = new T.Color(0xffa464);
-const fillDay = new T.Color(0xb1c3e8),
-  fillDusk = new T.Color(0xc4b2eb);
+  seaDusk = new T.Color(0xaaa1da);
+const sunDay = new T.Color(0xffdeaa),
+  sunDusk = new T.Color(0xffad6a);
+const fillDay = new T.Color(0xb6cff7),
+  fillDusk = new T.Color(0xbfa7ec);
 
-export function createView(canvas) {
+export function createView(canvas, capture = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
-    alpha: false,
+    alpha: capture,
+    preserveDrawingBuffer: capture,
     powerPreference: 'high-performance',
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-8, 8, 4.5, -4.5, 0.1, 95);
-  scene.background = new T.Color(0x839bb0);
+  scene.background = new T.Color(0x65577f);
+  scene.fog = new T.Fog(0x86a2b7, 33.2, 51);
   const sun = new T.DirectionalLight(0xffefd7, 3.8);
-  sun.position.set(7, 10, 1.7);
+  sun.position.set(7.7, 9.18, -3.27);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = 0.018;
@@ -38,7 +37,7 @@ export function createView(canvas) {
   sun.shadow.camera.updateProjectionMatrix();
   const sky = new T.HemisphereLight(0xfffaff, 0xe4c6de, 1.69);
   scene.add(sun, sky);
-  const bounce = new T.DirectionalLight(0xffdfad, 1.4);
+  const bounce = new T.DirectionalLight(0xffe6ca, 1.375);
   bounce.position.set(1, 1, 6);
   scene.add(bounce);
   const coast = coastline(scene),
@@ -46,15 +45,42 @@ export function createView(canvas) {
     baker = makeBaker(scene);
   const bird = gull(scene, true),
     observer = gull(scene),
-    perch = new T.Vector3(-4.8, 0.805, -4.25);
+    ridge = new T.Vector3(),
+    perch = new T.Vector3(-5.71, 0.642, -2.668);
   observer.root.position.set(4.861, 0.793, 4.831);
   const buildings = ['bakery', 'kiosk', 'bath'].map((id) => makeHouse(scene, id));
-  const beacon = glow(scene, 3.8, 3.92, -11.67, 3.85);
+  const beacon = glow(scene, 3.8, 3.86, -11.44, 4.03);
+  // A soft revolving shaft cut from the lamp, without costly volumetric fog.
+  const lantern = group(scene, 3.8, 3.74, -12.355);
+  const beamGeo = new T.CylinderGeometry(0.13, 1.26, 12.4, 12, 1, true);
+  const beamColor = [];
+  const point = beamGeo.attributes.position;
+  for (let i = 0; i < point.count; i++) {
+    const q = (point.getY(i) + 6.2) / 12.4;
+    beamColor.push(q, 0.765 * q, 0.378 * q);
+  }
+  beamGeo.setAttribute('color', new T.Float32BufferAttribute(beamColor, 3));
+  const beam = shape(
+    lantern,
+    beamGeo,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+    0,
+    -0.496,
+    6.18,
+  );
+  beam.rotation.x = -Math.PI * 0.5 + 0.08;
+  beam.castShadow = false;
   for (const s of [-1, 1]) {
     glow(scene, s * 1.994, 1.42, -3.56, 1.42);
     glow(scene, s * 1.934, 1.42, -8.593, 1.42);
   }
-  const puff = Array.from({ length: 5 }, () => ell(scene, 0xffefd6, 0, 0, 0, 0.298, 0.292, 0.301));
+  const puff = Array.from({ length: 7 }, () => shape(scene, new T.DodecahedronGeometry(1), 0xfff0d7));
   puff.forEach((m) => {
     m.castShadow = false;
   });
@@ -93,16 +119,16 @@ export function createView(canvas) {
     ripple = 0;
   let aspect, portrait, renderWidth, renderHeight;
   const barkMarks = group(scene);
-  for (const s of [-1, 1]) {
+  for (const s of [-1, 0, 1]) {
     const ray = shape(
       barkMarks,
-      new T.ConeGeometry(0.053, 0.277, 5),
+      new T.ConeGeometry(0.047, s ? 0.25 : 0.334, 5),
       new T.MeshBasicMaterial({ color: 0xfff2c6 }),
-      0.118,
-      s * 0.089,
+      s ? 0.126 : 0.186,
+      s * 0.136,
       0,
     );
-    ray.rotation.z = Math.PI / 2 + s * 0.36;
+    ray.rotation.z = Math.PI / 2 + s * 0.49;
     ray.castShadow = false;
   }
   function resize() {
@@ -112,7 +138,7 @@ export function createView(canvas) {
     renderWidth = w;
     renderHeight = h;
     aspect = w / h;
-    portrait = aspect < 1.04;
+    portrait = aspect <= 1;
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2300000 / (w * h)));
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -150,15 +176,17 @@ export function createView(canvas) {
       mark.material.opacity = 0.68 + 0.28 * Math.sin(t * 4);
     }
     const win = g.phase === 'win' ? smooth(g.age / 2.1) : 0;
-    const dusk =
-      g.phase === 'win'
-        ? 1
-        : g.phase === 'bath'
-          ? 0.67 + 0.33 * smooth(g.age / 4)
-          : g.phase === 'arrival'
-            ? 0.67 * smooth(g.age / 1.35)
-            : 0;
-    beacon.material.opacity = 0.52 + 0.28 * dusk + 0.2 * Math.cos(t * 2.7);
+    const dusk = duskAmount(g);
+    const follow = bridgeFollow(g);
+    sun.position.set(7.7 - dusk * 3, 9.18 - 2.85 * dusk, -3.27 - 3.77 * dusk);
+    sun.intensity = 4.22 + 0.79 * dusk;
+    bounce.color.setRGB(1, 0.79 - 0.19 * dusk, 0.663 - 0.221 * dusk);
+    sky.intensity = 1.6 - 0.127 * dusk;
+    lantern.rotation.y = t * 0.853;
+    const beamFacing = Math.cos(lantern.rotation.y);
+    beam.visible = dusk > 0;
+    beam.material.opacity = 0.145 * dusk * (1 - 0.66 * beamFacing ** 8);
+    beacon.material.opacity = 0.46 + 0.227 * dusk + 0.882 * dusk * Math.max(0, beamFacing) ** 14;
     coast.horizon.visible = coast.light.visible = dusk > 0;
     coast.horizon.material.opacity = dusk;
     coast.light.material.opacity = dusk;
@@ -166,14 +194,14 @@ export function createView(canvas) {
     coast.ocean.color.copy(seaDay).lerp(seaDusk, dusk);
     sun.color.copy(sunDay).lerp(sunDusk, dusk);
     sky.color.copy(fillDay).lerp(fillDusk, dusk);
-    coast.water.position.x = Math.sin(t * 0.68) * 0.136;
+    coast.update(t, dusk);
     coast.ocean.map.offset.set(-t * 0.006, Math.sin(0.36 * t) * 0.007);
     coast.rope.visible = ['arrival', 'bath'].includes(g.phase);
     coast.rope.scale.x = g.phase === 'arrival' ? Math.max(0.001, smooth(g.age / 0.56)) : 1;
-    const widening = g.phase === 'bath' ? smooth(g.age / 0.64) : 0;
+    const widening = g.phase === 'win' ? 1 : g.phase === 'bath' ? smooth(g.age / 0.64) : 0;
     const viewHeight = Math.max(8.69 + 0.86 * widening, 13.47 / aspect);
     const h = mix(
-      portrait ? Math.max(9.4, 8.52 / aspect) : Math.max(5.52, 9.72 / aspect),
+      portrait ? Math.max(9.4, 5.94 / aspect) : Math.max(5.48, 9.2 / aspect),
       mix(viewHeight, Math.max(8.91, 13.33 / aspect), win),
       zoom,
     );
@@ -181,28 +209,35 @@ export function createView(canvas) {
     camera.bottom = -h / 2;
     camera.left = (-h * aspect) / 2;
     camera.right = (h * aspect) / 2;
-    const pitch = mix(0.36, 0.592, zoom) - 0.297 * win;
-    const targetX = mix(portrait ? -2.29 : -4.76, 0, zoom);
-    const targetZ = mix(1.82, -0.445, zoom) - 11.08 * win - 0.31 * widening;
-    const targetY = mix(portrait ? 1.55 : 1.14, 0.258, zoom) + 1.236 * win;
-    camera.position.set(targetX, targetY + Math.sin(pitch) * 34, targetZ + Math.cos(pitch) * 34);
+    const pitch = mix(portrait ? 0.341 : 0.286, 0.592, zoom) - 0.293 * win;
+    scene.fog.far = mix(55, 121, zoom);
+    const yaw = 0.438 * (1 - zoom);
+    const targetX = mix(portrait ? -3.24 : -5.04, 0, zoom);
+    const targetZ = mix(2.83, -0.445, zoom) - 0.31 * widening - 4.26 * follow - 6.51 * win;
+    const targetY = mix(portrait ? 1.87 : 1.393, 0.258, zoom) + 0.942 * win;
+    const arm = Math.cos(pitch) * 34;
+    camera.position.set(
+      targetX + arm * Math.sin(yaw),
+      targetY + Math.sin(pitch) * 34,
+      targetZ + arm * Math.cos(yaw),
+    );
     camera.lookAt(targetX, targetY, targetZ);
     camera.updateProjectionMatrix();
-    dog.root.scale.setScalar(mix(1.377, 1.038, zoom));
-    const pose = -1.137 + Math.sin(t * 0.82) * 0.095;
+    dog.root.scale.setScalar(mix(portrait ? 1.8 : 1.61, 1.038, zoom));
+    const pose = -0.71 + Math.sin(t * 0.82) * 0.095;
     const turn = Math.atan2(Math.sin(d.yaw - pose), Math.cos(d.yaw - pose));
     dog.update(
       zoom < 1
         ? {
             ...d,
-            x: mix(portrait ? -2.8 : -3.514, d.x, zoom),
-            z: mix(3.26, d.z, zoom),
+            x: mix(-3.406, d.x, zoom),
+            z: mix(3.19, d.z, zoom),
             yaw: pose + turn * zoom,
           }
         : d,
       t,
       g.time - g.lastBark,
-      1 - zoom,
+      1 - zoom + win,
     );
     baker.update(g, t);
     if (title) baker.root.visible = false;
@@ -211,33 +246,46 @@ export function createView(canvas) {
       v.update(h, t, g.phase, g.age);
       if (!h) return;
       const hidden =
-        !title && !win && h.z > d.z && h.z - d.z < 3.03 && Math.abs(h.x - d.x) < (i === 1 ? 1.14 : 1.41);
+        !title &&
+        !win &&
+        g.phase !== 'arrival' &&
+        h.z > d.z &&
+        h.z - d.z < 3.03 &&
+        Math.abs(h.x - d.x) < (i === 1 ? 1.14 : 1.41);
       v.shell.material.opacity = hidden ? 0.34 : 1;
     });
     const b = g.houses[0],
       flap = g.phase === 'call' || g.phase === 'return';
-    const high = flap ? (g.phase === 'return' ? smooth(g.age / 1.15) : 0) : 1;
+    const high = g.phase === 'call' ? 0 : g.phase === 'return' ? smooth(g.age / 1.15) : 1;
+    buildings[0].peak.getWorldPosition(ridge);
+    const hop =
+      Math.max(0, landing(b)) * 0.589 +
+      (b.mode === 'bump' ? 0.26 * Math.sin(Math.PI * smooth(b.age / 0.84)) : 0);
     bird.root.position.set(
-      mix(-0.31 + Math.sin(t * 2.6) * 0.34, b.x, high),
-      mix(
-        1.6 + 0.113 * Math.cos(t * 4.3),
-        b.height + 2.625 + (b.mode === 'waiting' ? 0 : Math.min(g.age / 0.51, 1) * 0.706),
-        high,
-      ),
-      mix(1.24 + 0.268 * Math.sin(t * 2), b.z + 0.1, high),
+      -0.31 + Math.sin(t * 2.6) * 0.34,
+      1.6 + 0.113 * Math.cos(t * 4.3) + Math.sin(Math.PI * high) * 1.01,
+      1.24 + 0.268 * Math.sin(t * 2),
     );
-    bird.root.rotation.y = -0.63;
-    bird.flap(t, flap && !title);
+    bird.root.position.lerp(ridge, high);
+    bird.root.position.y += hop;
+    bird.root.rotation.y = -0.63 + 0.151 * Math.sin(t * 2.91);
+    bird.flap(t, (flap && !title) || hop > 0.064);
     bird.root.position.lerp(perch, 1 - zoom);
     observer.flap(t, false);
     observer.root.rotation.y = -0.741 + 0.34 * Math.sin(1.94 * t);
     const smoking = g.houses[2] ? buildings[2] : buildings[0];
     const origin = smoking.stack.getWorldPosition(chimney);
     puff.forEach((m, i) => {
-      const v = (t * 0.48 + i * 0.2) % 1;
-      m.position.set(origin.x - 0.88 * v, origin.y + v * 1.05, origin.z - 0.18 * v);
-      const size = 0.185 * Math.sin(Math.PI * Math.pow(v, 0.85));
-      m.scale.set(size * 1.28, size * 0.91, size);
+      const v = (t * 0.535 + i / 7) % 1;
+      const drift = 0.98 * v * v + 0.25 * v;
+      m.position.set(
+        origin.x - drift,
+        origin.y + 0.83 * v + 0.061 * v * Math.sin(t * 4.46 + v * 5),
+        origin.z - 0.14 * v,
+      );
+      m.rotation.z = v * 1.912 + 0.253 * Math.sin(t * 1.66 + i * 7);
+      const size = 0.19 * Math.sin(Math.PI * Math.pow(v, 0.826));
+      m.scale.set(size * 1.44, size * 0.897, size);
     });
     const barkAge = g.time - g.lastBark;
     barkMarks.visible = barkAge < 0.41;
@@ -245,7 +293,8 @@ export function createView(canvas) {
       let side = Math.sin(d.yaw) >= 0 ? 1 : -1;
       barkMarks.position.set(d.x + side * 0.68, 1.49, d.z + 0.08);
       barkMarks.quaternion.copy(camera.quaternion);
-      barkMarks.scale.set(side * 1.14, 1.18, 1);
+      const burst = 1.36 * smooth(barkAge / 0.065) * (1 - smooth((barkAge - 0.239) / 0.171));
+      barkMarks.scale.set(side * burst, burst, 1);
     }
     for (const m of waves) {
       if (!m.visible) continue;
@@ -275,5 +324,6 @@ export function createView(canvas) {
     }
     renderer.render(scene, camera);
   }
+  if (capture) return { render, renderer, scene, camera, buildings, dog, baker, bird, puff };
   return { render, onEvent };
 }

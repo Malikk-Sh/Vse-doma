@@ -138,7 +138,10 @@ function frame(now) {
     for (const ev of game.events) {
       view.onEvent(ev, game.time);
       if (ev.type === 'bark') sound.play('bark', 0.94 + Math.random() * 0.17, 0.65);
-      else sound.play('boot', ev.type === 'safe' ? 1.31 : 0.87, ev.type === 'safe' ? 0.32 : 0.52);
+      else if (ev.type === 'foot') {
+        const rate = ev.id === 'kiosk' ? 1.43 : ev.id === 'bath' ? 0.67 : 0.88;
+        sound.play('boot', rate, ev.id === 'kiosk' ? 0.103 : 0.166);
+      } else sound.play('boot', ev.type === 'safe' ? 1.31 : 0.87, ev.type === 'safe' ? 0.32 : 0.52);
     }
     game.events.length = 0;
     const message = zoom === 1 ? game.message : '';

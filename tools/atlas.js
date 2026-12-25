@@ -1,0 +1,133 @@
+// Only bundled by render2d.cjs. Use the same meshes, lights and animations
+// as the live game to draw cover art, background plates and sprite sheets.
+import { createView } from '../src/view.js';
+import { Harbour } from '../src/game.js';
+import { styles } from '../src/motion.js';
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+const { render, renderer, camera, scene, dog, baker, bird, buildings, puff } = createView(canvas, true);
+let g = new Harbour();
+const webp = (el, quality = 0.87) => el.toDataURL('image/webp', quality).split(',')[1];
+const frame = (w, h) => {
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+};
+const setCam = (w, h, anchor, scale) => {
+  renderer.setSize(w, h, false);
+  camera.position.set(0, 34 * Math.sin(0.592), 34 * Math.cos(0.592));
+  camera.lookAt(0, 0, 0);
+  Object.assign(camera, {
+    left: -w / 2 / scale,
+    right: w / 2 / scale,
+    top: anchor / scale,
+    bottom: (anchor - h) / scale,
+  });
+  camera.updateProjectionMatrix();
+};
+window.paintTitle = (w, h) => {
+  g = new Harbour();
+  frame(w, h);
+  render(g, true, 0.33, 0);
+  return webp(canvas, 0.86);
+};
+window.paintQuay = () => {
+  g = new Harbour();
+  frame(1440, 1728);
+  render(g, false, 1, 1);
+  const removed = [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff];
+  removed.forEach((o) => (o.visible = false));
+  setCam(1440, 1728, 864, 48);
+  renderer.render(scene, camera);
+  return webp(canvas, 0.8);
+};
+window.paintFinal = () => {
+  g = new Harbour();
+  g.phase = 'win';
+  g.age = 3;
+  g.dog = { x: 0, z: -8.97, yaw: 0.35, gait: 0, speed: 0 };
+  g.houses.push({ ...g.houses[1], id: 'bath' });
+  g.houses.forEach((h, i) => Object.assign(h, { x: [-2.95, -0.7, 1.48][i], z: -10.65, mode: 'safe' }));
+  dog.root.visible = bird.root.visible = true;
+  puff.forEach((o) => (o.visible = true));
+  frame(960, 640);
+  render(g, false, 15, 1);
+  // Overscan both axes for the narrowest portrait and widest landscape crops.
+  renderer.setSize(1536, 1920, false);
+  Object.assign(camera, { left: -12, right: 12, top: 15, bottom: -15 });
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  return webp(canvas, 0.82);
+};
+window.paintAtlas = () => {
+  g = new Harbour();
+  g.houses.push({ ...g.houses[1], id: 'bath' });
+  render(g, false, 1, 1);
+  scene.background = null;
+  scene.fog = null;
+  renderer.setClearColor(0, 0);
+  scene.children.forEach((o) => (o.visible = !!o.isLight));
+  renderer.shadowMap.enabled = false;
+  const sheet = document.createElement('canvas');
+  sheet.width = 1792;
+  sheet.height = 1664;
+  const ctx = sheet.getContext('2d');
+  const snap = (x, y) => {
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, x, y);
+  };
+  setCam(256, 288, 228, 56);
+  buildings.forEach((b, i) => {
+    const house = g.houses[i];
+    for (let n = 0; n < (i === 2 ? 7 : 5); n++) {
+      const mode = ['idle', 'step', 'step', 'waiting', i === 2 ? 'safe' : 'bump', 'approach', 'approach'][n];
+      Object.assign(house, {
+        mode,
+        x: 0,
+        z: 0,
+        height: 0,
+        age: 0.84,
+        gait: (n === 1 || n === 5 ? 1.08 : 4.22) / styles[house.id].cadence,
+      });
+      b.update(house, 2, 'herd', 2);
+      bird.root.visible = i === 0 && n !== 3;
+      b.peak.getWorldPosition(bird.root.position);
+      bird.flap(1, false);
+      snap(256 * n, 288 * i);
+    }
+    b.root.visible = false;
+    bird.root.visible = false;
+  });
+  dog.root.visible = true;
+  setCam(160, 160, 119, 56);
+  for (let j = 0; j < 4; j++)
+    for (let k = 0; k < 8; k++) {
+      dog.update(
+        {
+          x: 0,
+          z: 0,
+          yaw: (k * Math.PI) / 4,
+          gait: j === 1 ? 1.113 : 4.255,
+          speed: j === 1 || j === 2 ? 1 : 0,
+        },
+        1.42,
+        j === 3 ? 0.052 : 3,
+        0,
+      );
+      snap(160 * k, 864 + j * 160);
+    }
+  dog.root.visible = false;
+  g.phase = 'call';
+  g.baker.x = g.baker.z = 0;
+  for (let i = 0; i < 2; i++) {
+    baker.update(g, 0.2 + i * 0.4);
+    snap(160 * i, 1504);
+  }
+  baker.root.visible = false;
+  bird.root.visible = true;
+  bird.root.position.set(0, 0, 0);
+  for (let i = 0; i < 2; i++) {
+    bird.flap(0.112 + 0.22 * i, true);
+    snap(320 + 160 * i, 1504);
+  }
+  return webp(sheet, 0.9);
+};

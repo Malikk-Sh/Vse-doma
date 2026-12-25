@@ -1,3 +1,4 @@
+import { beat, bridgeFollow, duskAmount, landing, smooth, styles, walking } from './motion.js';
 import { clamp, RANGE } from './game.js';
 
 // These images were rendered from our Three.js scene. Only browsers without
@@ -14,7 +15,7 @@ export function createCanvasView(canvas, problem) {
   const start = document.getElementById('start');
   start.disabled = true;
   const images = {};
-  const portrait = () => canvas.clientWidth < canvas.clientHeight;
+  const portrait = () => canvas.clientWidth <= canvas.clientHeight;
   const order = portrait() ? ['portrait', 'cover'] : ['cover', 'portrait'];
   function load(name) {
     return new Promise((resolve, reject) => {
@@ -74,11 +75,30 @@ export function createCanvasView(canvas, problem) {
     };
     if (!title) {
       const bath = ['arrival', 'bath', 'win'].includes(g.phase);
-      const scale = Math.min(width / 13.47, height / (bath ? 9.55 : 8.69));
+      const wide = bath ? (g.phase === 'arrival' ? smooth(g.age / 1.35) : 1) : 0;
+      const scale = Math.min(width / 13.47, height / (8.69 + 0.86 * wide));
+      const dusk = duskAmount(g);
       ctx.save();
-      ctx.translate(width / 2, height / 2 + scale * ((bath ? 0.755 : 0.445) * sin + 0.258 * cos));
+      ctx.translate(
+        width / 2,
+        height / 2 + scale * ((0.445 + 0.31 * wide + bridgeFollow(g) * 4.26) * sin + 0.258 * cos),
+      );
       ctx.scale(scale, scale);
       ctx.drawImage(images.quay, -15, -18, 30, 36);
+      // Draw only a few flecks over the static water. Keep their positions
+      // in world coordinates while following the last house up the bridge.
+      for (let i = 0; i < 94; i++) {
+        const s = i % 2 ? 1 : -1,
+          z = ((i * 3.93) % 23) - 12;
+        let x = s * (7.21 + Math.abs(Math.cos(i * 11)) * 5);
+        if (z > 6.36 || z < -9) x = 8.23 * Math.sin(i * 11);
+        if (i < 18) x = s * (1.93 + 0.26 * Math.cos(i));
+        const y = i < 18 ? -2.182 - i * 0.111 : z;
+        const wave = 0.5 + 0.5 * Math.sin(1.829 * t + i * 5.77);
+        ctx.globalAlpha = 0.72 * wave;
+        oval(x, y + wave * 0.117, 0.058 + 0.172 * wave, 0.023, i < 18 ? '#ffcf68' : '#c3efde');
+      }
+      ctx.globalAlpha = 1;
       const spot = g.guide,
         dog = g.dog;
       if (spot && Math.hypot(dog.x - spot.x, dog.z - spot.z) > 0.96) {
@@ -135,18 +155,35 @@ export function createCanvasView(canvas, problem) {
         } else {
           const index = g.houses.indexOf(actor),
             mode = actor.mode;
-          const walking = ['step', 'approach', 'cross', 'arrival'].includes(mode);
-          let frame = walking ? stepFrame(actor.gait) : 0;
+          const cycle = beat(actor);
+          const stride = walking(mode) ? Math.sin(cycle) : 0;
+          let frame = walking(mode) ? stepFrame(cycle) : 0;
           if (mode === 'waiting') frame = 3;
           if (mode === 'bump' && actor.age > 0.52 && actor.age < 1.38) frame = 4;
-          if (index === 2 && ['approach', 'cross', 'safe'].includes(mode)) frame = 4;
-          const behind = z > dog.z && z - dog.z < 3.03 && Math.abs(x - dog.x) < (index === 1 ? 1.14 : 1.41);
+          if (index === 2 && ['approach', 'cross', 'safe'].includes(mode)) frame += 4;
+          const behind =
+            g.phase !== 'arrival' &&
+            z > dog.z &&
+            z - dog.z < 3.03 &&
+            Math.abs(x - dog.x) < (index === 1 ? 1.14 : 1.41);
           oval(x - 0.36, y - 0.05, index === 1 ? 0.92 : 1.21, 0.39, '#1c203440');
           ctx.save();
           if (behind) ctx.globalAlpha = 0.4;
-          ctx.translate(x, y - cos * actor.height);
-          ctx.scale(1 + actor.squash * 0.35, 1 - actor.squash);
+          const style = styles[actor.id];
+          const crouch = actor.squash * style.squash * (actor.jump ? 1.39 : 1) + landing(actor) * 0.139;
+          const hop = style.bounce * stride * stride;
+          ctx.translate(x, y - cos * actor.height - hop);
+          ctx.rotate(style.roll * stride * 0.353);
+          ctx.scale(1 + crouch * 0.294, 1 - crouch * 0.612);
           draw(frame * 256, index * 288, 256, 288, 0, 0, 228);
+          if ((index === 0 && g.houses.length === 2) || index === 2) {
+            const ay = (index === 2 ? -2.9 : -3.052) + (mode === 'waiting' ? 0.617 : 0);
+            for (let i = 0; i < 6; i++) {
+              const u = (t * 0.535 + i / 6) % 1,
+                r = 0.188 * Math.sin(Math.PI * u);
+              oval((index === 2 ? 0.512 : -0.762) - u * u, ay - u * 0.687, r * 1.29, r * 0.782, '#ffefd4c7');
+            }
+          }
           ctx.restore();
         }
       }
@@ -163,20 +200,21 @@ export function createCanvasView(canvas, problem) {
         );
       }
       ctx.restore();
+      if (dusk > 0) {
+        ctx.globalAlpha = 0.166 * dusk;
+        ctx.fillStyle = '#be5035';
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = 1;
+      }
       if (g.phase === 'win') {
         const a = clamp((g.age - 0.18) / 1.28, 0, 1);
+        // Same orthographic crop as the final WebGL shot, from an
+        // overscanned plate of 24 by 30 world units.
         const ratio = Math.max(
           width / images.island.width,
-          Math.min(height / images.island.height, width / 960),
+          height / images.island.height,
+          (Math.min(width / 13.33, height / 8.91) * 24) / images.island.width,
         );
-        if (height > images.island.height * ratio) {
-          ctx.globalAlpha = a;
-          const backdrop = ctx.createLinearGradient(0, 0, 0, height);
-          backdrop.addColorStop(0, '#d58a70');
-          backdrop.addColorStop(1, '#122e42');
-          ctx.fillStyle = backdrop;
-          ctx.fillRect(0, 0, width, height);
-        }
         fit(images.island, ratio, a);
       }
     }

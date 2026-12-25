@@ -90,8 +90,8 @@ export function paintQuay() {
   const w = 1536,
     h = 1088;
   const { ground, r, mark, path, pick, finish } = brush(w, h, 782);
-  ground('#717783');
-  const slabs = ['#97969b', '#989caa', '#9395a0', '#90929d', '#a29d99', '#9193a0', '#a4a0a0', '#989fa6'];
+  ground('#535d74');
+  const slabs = ['#858696', '#898da3', '#8889a0', '#848598', '#938e96', '#82869c', '#9e969a', '#8691a3'];
   for (let row = 0; row < 14; row++) {
     const y = row * 80;
     let x = -r() * 130;
@@ -141,7 +141,7 @@ export function paintQuay() {
       1 + r() * 12,
       -0.64 + r() * 0.59,
       pick(['#fee0bc', '#615e77', '#627a91', '#e99759']),
-      r() * 0.13,
+      r() * 0.187,
     );
   for (let i = 0; i < 41; i++) {
     const x = r() * w,
@@ -154,7 +154,7 @@ export function paintQuay() {
         1 + r() * 12,
         -0.06 + r() * 0.14,
         pick(['#49637e', '#4c516b', '#fcdda4', '#65758f']),
-        r() * 0.24,
+        r() * 0.312,
       );
   }
   // Fragmented lamplight, broken by the uneven paving.
@@ -169,7 +169,7 @@ export function paintQuay() {
         2 + r() * 17,
         -0.18 + r() * 0.24,
         pick(['#fff1c4', '#ffb74c', '#ffbe7b']),
-        (0.25 + r() * 0.46) * (1 - d),
+        (0.31 + r() * 0.59) * (1 - d),
       );
     }
   }
@@ -179,13 +179,13 @@ export function paintQuay() {
 export function paintSea() {
   const { r, ground, pick, mark, finish } = brush(1024, 1024, 636);
   ground('#225d75');
-  const colors = ['#154260', '#287087', '#529994', '#507e93', '#25657f', '#133f5c'];
+  const colors = ['#154260', '#298397', '#5aaba7', '#50869e', '#25657f', '#113951'];
   for (let i = 0; i < 9700; i++) {
     const a = i < 870 ? 1 : 0.35;
     const color = pick(colors),
       x = r() * 1024,
       y = r() * 1024;
-    const args = [a * (45 + r() * 205), a * (7 + r() * 40), -0.43 + r() * 0.42, color, 0.07 + r() * 0.31];
+    const args = [a * (45 + r() * 205), a * (7 + r() * 40), -0.43 + r() * 0.42, color, 0.07 + r() * 0.488];
     mark(x, y, ...args);
     if (x > 770) mark(x - 1024, y, ...args);
     if (y < 120) mark(x, y + 1024, ...args);

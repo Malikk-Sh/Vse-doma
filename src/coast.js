@@ -1,3 +1,4 @@
+import { tide } from './tide.js';
 import * as T from 'three';
 import { ink, milk, red, gold, group, ell, cyl, box, shape, ring, tube, bake } from './shapes.js';
 
@@ -99,13 +100,79 @@ function tower(p) {
   cyl(root, ink, 0, 4.307, 0, 0.087, 0.871, 0.542);
   cyl(root, ink, 0, 4.765, 0, 0.033, 0.033, 0.518);
   for (const i of [-1, 1]) box(root, 0x284362, i * 0.49, 3.702, 0.241, 0.077, 0.736, 0.094);
-  box(root, 0x21425c, 0, 0.612, 0.924, 0.695, 1.17, 0.109, 0.04);
+  box(root, 0x21425c, 0, 0.597, 0.955, 0.738, 1.21, 0.161, 0.037);
+  for (let i = -2; i <= 2; i++)
+    box(root, i % 2 ? 0x395b65 : 0x446876, i * 0.125, 0.591, 1.041, 0.118, 1.132, 0.051);
+  box(root, 0xd18c58, 0, 1.201, 0.983, 0.912, 0.101, 0.277);
+  ell(root, gold, 0.191, 0.565, 1.115, 0.091, 0.094, 0.084);
+  for (const height of [3.39, 3.813]) ring(root, ink, 0, height, 0, 0.815, 0.027).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 10; i++) {
+    const a = (2 * Math.PI * i) / 10;
+    cyl(root, ink, Math.cos(a) * 0.815, 3.611, Math.sin(a) * 0.815, 0.024, 0.024, 0.411, 6);
+  }
+  for (const i of [-1, 1]) {
+    const slit = group(root, i * 0.659, 1.39, 0.621);
+    slit.rotation.y = i * 0.844;
+    box(slit, ink, 0, 0, 0, 0.176, 0.327, 0.062);
+    box(slit, 0xffbb4e, 0, 0, 0.039, 0.096, 0.244, 0.034);
+  }
+  ring(root, 0xe29d4d, 0, 2.117, 0.841, 0.191, 0.046);
+  ell(root, 0xffd877, 0, 2.117, 0.846, 0.318, 0.314, 0.065);
   ell(root, ink, 0, 2.119, 0.808, 0.333, 0.432, 0.091);
 }
 
+function bunting(world, scene) {
+  const flags = group(scene);
+  for (const s of [-1, 1]) {
+    cyl(world, 0x805039, s * 6.442, 1.249, -4.25, 0.04, 0.063, 1.338);
+    ell(world, 0xf6b44d, 6.442 * s, 1.938, -4.25, 0.143, 0.122, 0.143);
+    const line = (u) => [s * (1.53 + 4.912 * u), 1.793 + 0.081 * u - 1.727 * u * (1 - u), -3.8 - 0.45 * u];
+    tube(
+      world,
+      0x663e35,
+      Array.from({ length: 7 }, (_, i) => line(i / 6)),
+      0.017,
+      11,
+    );
+    for (let i = 1; i < 9; i++) {
+      const u = (i + 0.17) / 9.82,
+        [x, y, z] = line(u);
+      const pennant = group(flags, x, y, z);
+      pennant.rotation.z = (s * (-1.649 + 3.45 * u)) / 4.912;
+      const fabric = [0xf1ad37, 0x1e8c89, 0xe9482c, milk][(i + (s > 0 ? 1 : 0)) % 4];
+      const triangle = new T.BufferGeometry();
+      triangle.setAttribute(
+        'position',
+        new T.Float32BufferAttribute([-0.143, 0, 0, -0.139, -0.358, 0.034, 0.143, 0, 0], 3),
+      );
+      triangle.computeVertexNormals();
+      shape(pennant, triangle, fabric);
+    }
+  }
+  bake(flags);
+  const mesh = flags.children[0],
+    attr = mesh.geometry.attributes.position,
+    rest = attr.array.slice();
+  mesh.castShadow = false;
+  return (t) => {
+    for (let i = 1; i < attr.count; i += 3) {
+      const x = rest[i * 3],
+        phase = t * 4.141 + x * 1.713;
+      const wind = 0.061 * Math.cos(phase) + 0.087 * Math.sin(0.53 * phase);
+      attr.setXYZ(
+        i,
+        x + wind,
+        rest[i * 3 + 1] + 0.045 * Math.sin(phase),
+        rest[i * 3 + 2] + 0.167 * Math.sin(phase + 2.25),
+      );
+    }
+    attr.needsUpdate = true;
+  };
+}
+
 export function coastline(scene) {
-  const world = group(scene),
-    water = group(scene);
+  const world = group(scene);
+  const rocks = [];
   let seed = 2983;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const choice = (a) => a[Math.floor(rand() * a.length)];
@@ -113,7 +180,7 @@ export function coastline(scene) {
   const ocean = new T.MeshBasicMaterial({ map: paintSea() });
   const horizon = shape(
     scene,
-    new T.PlaneGeometry(32, 16),
+    new T.PlaneGeometry(36, 16),
     new T.MeshBasicMaterial({ map: paintSunset(), transparent: true, depthWrite: false }),
     0,
     7.44,
@@ -133,30 +200,10 @@ export function coastline(scene) {
   const sea = shape(scene, new T.PlaneGeometry(200, 150), ocean, 0, -0.565, 0);
   sea.rotation.x = -Math.PI * 0.5;
   sea.castShadow = false;
-  for (let i = 0; i < 25; i++) {
-    const x = rand() * 50 - 25,
-      z = rand() * 44 - 27;
-    ell(water, choice([0x286681, 0x285368, 0x2d687e]), x, -0.575, z, 2 + rand() * 6, 0.054, rand() * 3 + 1);
-  }
-  for (let i = 0; i < 173; i++) {
-    const x = rand() * 41 - 20,
-      z = rand() * 31 - 21,
-      r = 0.21 + rand() * 0.65;
-    if (Math.abs(x) < 6 && z > -4 && z < 4) continue;
-    tube(
-      water,
-      choice([0x90b9be, 0xa9d2cf, 0x6daaa5]),
-      [
-        [x, -0.497, z],
-        [x + r * 0.5, -0.499, z + 0.07],
-        [x + r, -0.497, z],
-      ],
-      0.013 + rand() * 0.014,
-      4,
-    );
-  }
   function rock(x, z, r) {
-    ell(world, 0x7db0b2, x, -0.538, z, r * 2.39, 0.082, r * 2.18);
+    if (x < -6.8 && x > -9.3 && z > 0.194 && z < 5.344) return;
+    rocks.push({ x, z, r });
+    ell(world, 0x407991, x, -0.526, z, r * 2.35, 0.064, r * 2.228);
     const o = shape(
       world,
       new T.DodecahedronGeometry(r, 0),
@@ -167,6 +214,19 @@ export function coastline(scene) {
     );
     o.scale.y = 0.61;
     o.rotation.y = rand() * 6;
+    if (r > 0.76) {
+      const lichen = shape(
+        world,
+        new T.DodecahedronGeometry(r * 0.63),
+        0xa08d52,
+        x - 0.06,
+        -0.47 + r * 0.446,
+        z + 0.039,
+      );
+      lichen.scale.y = 0.238;
+      lichen.rotation.y = o.rotation.y;
+      lichen.rotation.z = 0.137;
+    }
   }
   for (let i = 0; i < 43; i++) {
     const x = (rand() - 0.5) * 34,
@@ -196,7 +256,29 @@ export function coastline(scene) {
   trap(world, -4.966, -3.499, -0.79);
   trap(world, 5.986, 2.875, 0.439);
   const end = group(world, 0, 0, -11.64);
-  box(end, 0x796c85, 0, -0.737, 0, 13.44, 1.25, 6.418, 0.42);
+  box(end, 0x635876, 0, -0.737, -0.18, 13.44, 1.25, 6.418, 0.42);
+  // Broken basalt escarpment, starting below the turf on both sides of the bridge.
+  for (const s of [-1, 1])
+    for (let i = 0; i < 9; i++) {
+      const x = s * (1.627 + i * 0.593);
+      const z = 2.921 + 0.126 * Math.sin(i * 2.1);
+      const face = cyl(
+        end,
+        [0x716681, 0x525872, 0x7d7184, 0x4e5e71][i % 4],
+        x,
+        -0.418,
+        z,
+        0.412,
+        0.764,
+        0.862,
+        6,
+      );
+      face.rotation.z = s * 0.275 * Math.cos(i);
+      face.rotation.y = i;
+      const tuft = cyl(end, i % 2 ? 0x9faa55 : 0xb6ab54, x, 0.022, z, 0.39, 0.453, 0.103, 6);
+      tuft.rotation.y = i;
+      if (i > 4 && i % 2) rock(x + 0.196 * s, z - 10.882, 0.37 + 0.12 * Math.cos(x));
+    }
   box(end, 0x9c9b43, 0, -0.17, 0, 13.22, 0.338, 6.221, 0.221);
   box(end, 0xca9e73, 0, -0.099, 0.774, 8.48, 0.21, 4.771, 0.061);
   for (let i = 0; i < 23; i++) {
@@ -204,6 +286,31 @@ export function coastline(scene) {
     const z = Math.abs(x) > 4.78 ? rand() * 4 - 2 : -1.7 - rand();
     const r = rand() * 0.726 + 0.465;
     ell(end, choice([0x617553, 0xad9631, 0x416962]), x, 0.198, z, r * 1.57, r * 1.779, r * 1.6);
+  }
+  for (const [x, z, height] of [
+    [-5.31, -13.21, 2.77],
+    [-4.67, -12.735, 2.114],
+    [-5.936, -12.97, 1.48],
+    [5.41, -12.828, 1.993],
+    [6, -13.657, 2.48],
+  ]) {
+    const fir = group(world, x, 0.035, z);
+    fir.rotation.z = 0.133 + 0.096 * Math.sin(13 * x);
+    cyl(fir, 0x633e38, 0, height * 0.22, 0, 0.064, 0.104, height * 0.441, 6);
+    for (let i = 0; i < 3; i++) {
+      const crown = cyl(
+        fir,
+        [0x235157, 0x34615c, 0x447268][i],
+        0,
+        height * (0.487 + 0.16 * i),
+        0,
+        0.012,
+        (0.255 - 0.042 * i) * height,
+        height * 0.501,
+        7,
+      );
+      crown.rotation.y = i * 3;
+    }
   }
   tower(world);
   for (const s of [-1, 1]) {
@@ -261,7 +368,7 @@ export function coastline(scene) {
   for (const s of [-1, 1]) {
     barrier(world, 3.2 * s, -4.25, 1.62 * s, 0, 2);
     barrier(world, 6.45 * s, -4.25, 0, 1.77, 5);
-    barrier(world, 6.45 * s, 4.831, -1.58 * s, 0, 2);
+    barrier(world, 6.45 * s, 4.831, -(s < 0 ? 1.983 : 1.58) * s, 0, 2);
     if (s > 0) market(world, s);
     lamp(world, s * 1.53, -3.8);
     lamp(world, s * 1.47, -8.833);
@@ -296,9 +403,9 @@ export function coastline(scene) {
     );
     tuft.rotation.z = rand() - 0.5;
   }
+  const wind = bunting(world, scene);
+  const surf = tide(scene, rocks);
   bake(world);
-  bake(water);
-  water.children[0].castShadow = false;
   const rope = group(scene);
   tube(
     rope,
@@ -316,5 +423,14 @@ export function coastline(scene) {
   for (let i = -17; i <= 17; i++)
     box(rope, 0xffdb90, i * 0.341, 0.127, -1.429, 0.088, 0.129, 0.15, 0.02).rotation.z = -0.42;
   bake(rope);
-  return { rope, water, ocean, horizon, light };
+  return {
+    rope,
+    ocean,
+    horizon,
+    light,
+    update(t, dusk) {
+      wind(t);
+      surf(t, dusk);
+    },
+  };
 }
