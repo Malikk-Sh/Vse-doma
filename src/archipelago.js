@@ -564,7 +564,7 @@ export function archipelago(scene) {
   const flock = Array.from({ length: 3 }, () => gull(moving));
   const mum = gull(moving);
   mum.root.position.set(nest.x, 0.42, nest.z);
-  mum.root.scale.setScalar(1.748);
+  mum.root.scale.setScalar(1.145);
   const flying = Array.from({ length: 4 }, () => gull(moving));
   const shadeSpots = flock.map(() => shade(moving, 0.74, 0.5, 0.058));
   bake(back);
@@ -625,7 +625,7 @@ export function archipelago(scene) {
       const bird = flock[i],
         jump = Math.max(0, Math.sin((c.walk ? 12 : 3.58) * t + i * 2.17));
       bird.root.position.set(c.x, (c.walk ? 0.295 : 0.186) * jump, c.z);
-      bird.root.scale.setScalar(p.finished[3] ? 1.04 : 1.239);
+      bird.root.scale.setScalar(p.finished[3] ? 0.686 : 0.788);
       bird.root.rotation.y = c.yaw ?? 0.68 * Math.cos(t + i);
       bird.flap(t + i, c.walk || jump > 0.59);
       shadeSpots[i].position.set(c.x, 0.03, c.z);

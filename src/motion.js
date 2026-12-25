@@ -1,5 +1,9 @@
 import { clamp, mix } from './math.js';
 
+// One unit is about one metre. The ears sit just below the baker's belt.
+export const DOG_SCALE = 0.534;
+export const KEEPER_SCALE = 1.09;
+export const TOWER_HEIGHT = 1.57;
 export const tau = 2 * Math.PI;
 export function smooth(t) {
   t = clamp(t, 0, 1);

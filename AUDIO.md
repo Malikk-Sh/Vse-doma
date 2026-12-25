@@ -1,6 +1,6 @@
 # Все дома́ · Звуковая партитура
 
-В версии 0.5.0 все эффекты звучат из записей. В каталоге `src/audio` лежат короткие фрагменты, которые встраиваются в игру при сборке. Прибой и рояль из `public` загружаются с того же сайта после нажатия «Играть». В самой игре нет обращений к YouTube, Freesound или Wikimedia Commons.
+В версии 0.6.0 все эффекты звучат из записей. В каталоге `src/audio` лежат короткие фрагменты, которые встраиваются в игру при сборке. Прибой, дождь и рояль из `public` загружаются с того же сайта после нажатия «Играть». В самой игре нет обращений к YouTube, Freesound или Wikimedia Commons.
 
 ## Музыка
 
@@ -20,6 +20,7 @@
 | Файл | Автор и источник | В игре |
 | --- | --- | --- |
 | `sea.mp3` | felix.blume · [Waves and seagulls on the beach close to Lisbon](https://freesound.org/people/felix.blume/sounds/468452/) | Прибой с чайками |
+| `rain.mp3` | soundrecorder7 · [Light Rain](https://freesound.org/people/soundrecorder7/sounds/167034/) | Дождь над переправой. Фрагмент с 0,62 с длиной 25 с, плавный вход и выход |
 | `bark.mp3` | kwahmah_02 · [Single Dog Bark](https://freesound.org/people/kwahmah_02/sounds/277058/) | Лай Буксира |
 | `answer.mp3` | JovianSounds · [Single Dog Bark (King Charles Spaniel)](https://freesound.org/people/JovianSounds/sounds/502655/) | Другой оттенок лая и ответ у порога |
 | `boot.mp3`, `deck.mp3` | Vrymaa · [Footsteps Boots – Hardwood, walk](https://freesound.org/people/Vrymaa/sounds/734600/) | Чередование сапог при ходьбе домов |

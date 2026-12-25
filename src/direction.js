@@ -22,11 +22,34 @@ export function direct(g, aspect, base) {
     return base;
   }
   if (isPort(g)) return eastCamera(g, aspect, base);
-  const low = shot(STATION - 0.34, 1.107, 0.688, 0.292, 0.147, 4.94, 3.907);
+  const upright = smooth((1.21 - aspect) / 0.52);
+  const low = shot(
+    STATION - 0.34 - upright * 0.145,
+    1.107,
+    0.688,
+    0.292,
+    0.147,
+    4.94 + upright * 0.512,
+    3.907,
+  );
   if (p === 'wake') {
     const dollyOut = smooth((a - 3.68) / (WAKE - 3.68));
-    low.x -= 0.207 * (1 - smooth(a / 2.5));
+    const reveal = 1 - smooth((a - 0.08) / 2.69);
+    low.x += (0.168 - upright * 0.112) * reveal;
+    low.z += 0.259 * reveal;
+    low.y -= 0.638 * reveal;
+    low.yaw += 0.247 * reveal;
+    low.pitch -= 0.126 * reveal;
+    low.h *= 1 - 0.568 * reveal;
     return dolly(low, 1 - dollyOut);
+  }
+  if (p === 'homeward' && g.folk.cat === 4 && g.dog.x < -24) {
+    const shotAge = g.time - g.folk.last;
+    if (shotAge < 2.61)
+      return dolly(
+        shot(STATION + 0.57, 0.99, 1.986, 0.317, -0.344, 6.1, 4.35),
+        Math.sin((Math.PI * shotAge) / 2.61) ** 2,
+      );
   }
   if (p === 'lookout') {
     const listen = smooth((a - 1.812) / 1.021);
@@ -71,9 +94,41 @@ export function direct(g, aspect, base) {
   }
   if (p === 'win') {
     const rock = 0.039 * Math.sin(a * 2.503);
-    return shot(STATION - (aspect > 1 ? 0.99 : 0), 1.136 + rock, -2.14, 0.161, 0.08, 4.472, 4.26);
+    // The title lives at the left of wide screens. On tall screens it
+    // moves above the group, leaving room for the barrel and the photo.
+    const inset = smooth((aspect - 1.25) / 0.45);
+    return shot(STATION - mix(0.318, 0.99, inset), 1.136 + rock, -2.14, 0.161, 0.08, 5.742, 4.26);
   }
   return base;
+}
+
+// Slide along the street at the dog's pace. Pull back before both houses
+// move and leave room for the line they must reach.
+export function streetLens(g, aspect, center, west, follow, widening) {
+  const busy = g.phase === 'herd' || g.phase === 'bath' || g.phase === 'arrival';
+  const close = (1 - follow) * (busy ? 0.22 : 0.63);
+  const vertical = smooth((1.29 - aspect) / 0.63);
+  const track = close * (0.45 + 0.55 * vertical);
+  let x = mix(center, g.dog.x, track);
+  if (g.phase === 'homeward' && g.folk.cat > 0) {
+    const gap = Math.abs(g.dog.x - g.folk.kit.x);
+    const focus = smooth((7.81 - gap) / 2.11) * smooth((gap - 1.07) / 2.43);
+    x = mix(x, (g.dog.x + g.folk.kit.x) / 2, focus * (0.54 + 0.46 * vertical));
+  }
+  return {
+    x,
+    h: Math.max(
+      (busy ? 8.36 : 7.77) + 0.35 * west + 0.68 * widening + 1.33 * follow,
+      (13.47 - (busy ? 1.52 : 3.99) * vertical + follow * 1.5) / aspect,
+    ),
+    y: 0.43 + 0.42 * west + 0.091 * vertical,
+    z:
+      mix(-0.48 + 0.92 * west, g.dog.z, (busy ? 0.153 : 0.395) * (1 - follow)) -
+      0.38 * widening -
+      4.26 * follow,
+    pitch: 0.579 + 0.042 * (busy ? 1 : 0) - 0.083 * west - 0.043 * vertical,
+    yaw: west * 0.071 + 0.037 * (1 - west) * (1 - follow),
+  };
 }
 function blendShots(from, to, t) {
   for (const axis in from) from[axis] = mix(from[axis], to[axis], t);
@@ -174,8 +229,32 @@ export function eastCamera(g, aspect, base) {
       return blendShots(normal, look, q);
     }
   }
+  // A slight dolly keeps the small silhouette readable on a phone.
+  const tall = smooth((1.31 - aspect) / 0.65);
+  const tower = sector(d) === 3;
+  const weight = tower ? 0.227 : 0.41;
+  normal.h = Math.max(10.47, (15.09 - 3.12 * tall) / aspect);
+  normal.x = mix(normal.x, d.x, weight * (0.35 + 0.65 * tall));
+  normal.z = mix(normal.z, d.z - 0.56, 0.257);
+  normal.pitch = 0.603 + 0.061 * tall;
+  normal.yaw = 0.034 * Math.sin(0.146 * normal.x);
+  if (g.phase === 'port' && g.folk.letter) {
+    const f = g.folk;
+    const edge =
+      smooth((d.x - 18.7) / 3.2) *
+      (1 - smooth((d.x - 32.25) / 3)) *
+      (1 - smooth((Math.abs(d.z - 1.6) - 1.22) / 2));
+    const active = f.letter < 5 ? 1 : 1 - smooth((g.time - f.mark - 2.52) / 1.446);
+    const k = edge * active * smooth((g.time - f.mark + (f.letter === 1 ? 0 : 1)) / 0.811);
+    if (k > 0) {
+      const catchLetter = f.letter === 5 ? smooth((g.time - f.mark) / 1.297) : 0;
+      const tracking = frame(d.x, 0.526, 0.743, 0.485, -0.17, 8.29, 5.388);
+      const handoff = frame(mix(d.x, 33.071, 0.61), 0.759, 1.316, 0.257, -0.192, 5.91, 4.077);
+      return blendShots(normal, blendShots(tracking, handoff, catchLetter), k);
+    }
+  }
   if (d.x < 8) {
-    return blendShots(frame(0, 0.258, -0.445, 0.592, 0, 13.47, 8.69), normal, smooth((d.x - 2) / 6));
+    return blendShots(streetLens(g, aspect, 0, 0, 0, 0), normal, smooth(d.x / 8));
   }
   return normal;
 }

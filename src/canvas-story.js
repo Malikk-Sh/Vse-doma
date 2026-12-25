@@ -1,3 +1,5 @@
+import { catPose } from './neighbours.js';
+import { localSprite } from './canvas-neighbours.js';
 import { boards, cellW, cellH } from './storyboard.js';
 import { answer } from './direction.js';
 import { smooth } from './motion.js';
@@ -73,6 +75,14 @@ export function paintScene(ctx, images, g, photo, width, height) {
     cellW,
     cellH,
   );
+  if (name === 'room' && g.folk.cat === 4)
+    localSprite(ctx, images, 4, 5, 205, 225 + 4 * Math.sin(time * 2.503), 116);
+  if (name === 'voyage' && g.folk.letter === 5 && index >= 4) {
+    for (let i = 0; i < 6; i++) {
+      const anchor = 22 + i * 34 + 70 * (a - 3.06);
+      localSprite(ctx, images, 5, (i + index) % 6, anchor, 390 + 16 * Math.sin(i * 1.53 + time), 31);
+    }
+  }
   if (g.photo && photo) {
     if (name === 'room') mount(ctx, photo, 630, 159, 89);
     if (name === 'doorstep' && index === 0) mount(ctx, photo, 437, 221, 81);
@@ -97,8 +107,18 @@ export function paintScene(ctx, images, g, photo, width, height) {
     const x = 352 + 127 * (dx * 0.989 - dz * 0.1465);
     const y =
       248 + 127 * (1.107 * 0.958 + (dx * 0.1465 + dz * 0.989) * 0.288) - 16 * smooth((0.729 - d.z) / 0.61);
+    if (g.phase === 'reply' && g.folk.cat === 4 && time < 3.07) {
+      const k = catPose(g),
+        kx = k.x - STATION + 0.34,
+        kz = k.z - 0.688;
+      const cy = 248 + 127 * ((1.107 - k.y) * 0.958 + (kx * 0.1465 + kz * 0.989) * 0.288);
+      ctx.save();
+      ctx.globalAlpha *= 1 - smooth((time - 2.66) / 0.41);
+      localSprite(ctx, images, 4, Math.floor(k.pace) % 5, 352 + 127 * (kx * 0.989 - kz * 0.1465), cy, 127);
+      ctx.restore();
+    }
     const dir = ((Math.round((d.yaw * 4) / Math.PI) % 8) + 8) % 8;
-    const frame = g.time - g.lastBark < 0.31 ? 3 : d.speed < 0.12 ? 0 : Math.sin(d.gait) > 0 ? 1 : 2;
+    const frame = g.time - g.lastBark < 0.31 ? 3 : d.speed < 0.12 ? 0 : Math.sin(d.gait * 1.396) > 0 ? 1 : 2;
     if (g.time - g.lastBark < 0.48)
       ring(ctx, x, y, 43 + 420 * (g.time - g.lastBark), 1 - (g.time - g.lastBark) / 0.48);
     ctx.drawImage(images.actors, dir * 160, 864 + frame * 160, 160, 160, x - 158, y - 234, 316, 316);

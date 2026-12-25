@@ -1,3 +1,4 @@
+import { seaWeather } from './neighbours.js';
 import bark from './audio/bark.mp3';
 import answer from './audio/answer.mp3';
 import boot from './audio/boot.mp3';
@@ -45,7 +46,7 @@ const cues = {
   gull: 0.22,
 };
 const sample = { hinge: 'creak' };
-const volumes = { sea: 0.196, port: 0.64, aria: 0.79 };
+const volumes = { sea: 0.196, rain: 0.566, port: 0.64, aria: 0.79 };
 
 // The long takes stream separately. All three media elements are unlocked
 // by the Play button, including the piano that will only be heard later.
@@ -162,8 +163,9 @@ export function audioBank() {
       barkIndex = 0;
       previous = g;
     }
-    if (g.dog.speed > 0.38 && g.time - lastStep > 0.192 && !g.card) {
-      play('board', 0.265, 0, heel++ % 2 ? 1.07 : 1);
+    if (g.dog.speed > 0.38 && g.time - lastStep > 0.161 && !g.card) {
+      play('board', 0.197, 0, heel++ % 2 ? 1.182 : 1.066);
+      if (g.phase === 'homeward' && heel % 3 === 0) play('splash', 0.082, 0, 1.22);
       lastStep = g.time;
     }
     if (g.time - lastGull > 26 && ['call', 'herd', 'port', 'walk'].includes(g.phase) && !g.card) {
@@ -173,10 +175,8 @@ export function audioBank() {
     const quiet = g.card || ['signal', 'threshold', 'reply', 'lookout'].includes(g.phase);
     const musicOn = music && !quiet;
     const home = ['back', 'homeward', 'board', 'voyage', 'win'].includes(g.phase);
-    mix(
-      'sea',
-      g.phase === 'win' ? 0.13 : quiet ? 0.45 : g.phase === 'voyage' || g.phase === 'sail' ? 1.33 : 1,
-    );
+    mix('sea', g.phase === 'win' ? 0.13 : quiet ? 0.45 : 1 + seaWeather(g) * 0.95);
+    mix('rain', Math.max(0, seaWeather(g) - 0.18));
     mix(
       'port',
       musicOn && ['herd', 'port', 'walk', 'sail', 'rescue', 'arrival', 'bath'].includes(g.phase)

@@ -1,3 +1,4 @@
+import { drawLocals } from './canvas-neighbours.js';
 import { Z, cart, cargoPose, bells, ferry, vanes, mooring, nodes, onBoard, nest } from './port.js';
 import { eastCamera } from './direction.js';
 import { smooth, tau, duskAmount } from './motion.js';
@@ -89,7 +90,18 @@ export function canvasPort(ctx, images, g, w, h, t) {
     ctx.fillRect(x - k, v - k, 2 * k, 2 * k);
   };
   const sprite = (u, v, W, H, x, bottom, anchor) => {
-    ctx.drawImage(images.actors, u, v, W, H, x - W / 112, bottom - anchor / 56, W / 56, H / 56);
+    const density = W === 256 ? 50 : 56;
+    ctx.drawImage(
+      images.actors,
+      u,
+      v,
+      W,
+      H,
+      x - W / (2 * density),
+      bottom - anchor / density,
+      W / density,
+      H / density,
+    );
   };
   if (g.phase === 'walk') {
     for (let i = 0; i < 26; i++) {
@@ -176,7 +188,7 @@ export function canvasPort(ctx, images, g, w, h, t) {
   p.chicks.forEach((b, i) => {
     const bounce = Math.max(0, Math.sin(t * (b.walk ? 12 : 3.58) + i * 2.17));
     ring(b.x, y(b.z), 0.378, 0.56, '#40192469', true);
-    draw(5, b.x, y(b.z, bounce * (b.walk ? 0.323 : 0.16)), 0.137 * Math.cos(t * 6 + i), 1.24);
+    draw(5, b.x, y(b.z, bounce * (b.walk ? 0.323 : 0.16)), 0.137 * Math.cos(t * 6 + i));
   });
   for (const [i, done] of p.finished.entries()) if (done) flash(40.519 + 0.874 * i, y(Z - 2.38, 3.219), 1.02);
   if (g.phase === 'port' && p.finished.every(Boolean)) flash(mooring.x, y(Z - 1.21, 1.3), 1.639);
@@ -187,6 +199,7 @@ export function canvasPort(ctx, images, g, w, h, t) {
     sprite(frame * 256, 576, 256, 288, b.x, y(b.z, b.height), 228);
     ctx.globalAlpha = 1;
   }
+  drawLocals(ctx, images, g, t, true);
   const age = g.time - g.lastBark;
   if (age < 0.53) {
     ctx.lineWidth = 0.061;
@@ -195,7 +208,7 @@ export function canvasPort(ctx, images, g, w, h, t) {
     ctx.globalAlpha = 1;
   }
   const direction = ((Math.round((d.yaw * 8) / tau) % 8) + 8) % 8;
-  const frame = age < 0.3 ? 3 : d.speed > 0.12 ? step(d.gait) : 0;
+  const frame = age < 0.3 ? 3 : d.speed > 0.12 ? step(d.gait * 1.396) : 0;
   sprite(direction * 160, 864 + frame * 160, 160, 160, d.x, y(d.z, d.height || 0), 119);
   ctx.restore();
   ctx.fillStyle = 'rgba(232,94,59,' + duskAmount(g) * 0.112 + ')';

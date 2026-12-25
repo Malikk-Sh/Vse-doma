@@ -1,6 +1,9 @@
+import { harbourLife } from './harbour-life.js';
+import { seaWeather, letterPose, maya, ledge } from './neighbours.js';
+import { surge } from './surge.js';
 import { isPort, cart } from './port.js';
 import { archipelago } from './archipelago.js';
-import { direct, answer } from './direction.js';
+import { direct, answer, streetLens } from './direction.js';
 import { acting, doorway } from './story.js';
 import { makeVillage } from './village.js';
 import { travelX, STATION } from './town.js';
@@ -11,13 +14,14 @@ import { makeHouse } from './houses.js';
 import { milk, ell, group, shape, glow, bake } from './shapes.js';
 import { RANGE, clamp, mix } from './game.js';
 
-import { bridgeFollow, duskAmount, landing, smooth } from './motion.js';
+import { TOWER_HEIGHT, bridgeFollow, duskAmount, landing, smooth } from './motion.js';
 const seaDay = new T.Color(0xffffff),
   seaDusk = new T.Color(0xaaa1da);
 const sunDay = new T.Color(0xffdeaa),
   sunDusk = new T.Color(0xffad6a);
 const fillDay = new T.Color(0xb6cff7),
-  fillDusk = new T.Color(0xbfa7ec);
+  fillDusk = new T.Color(0xbfa7ec),
+  rainFill = new T.Color(0x9db6ed);
 
 export function createView(canvas, capture = false) {
   const renderer = new T.WebGLRenderer({
@@ -29,8 +33,10 @@ export function createView(canvas, capture = false) {
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-8, 8, 4.5, -4.5, 0.1, 95);
+  const scene = new T.Scene();
+  const camera = capture
+    ? new T.OrthographicCamera(-8, 8, 4.5, -4.5, 0.1, 95)
+    : new T.PerspectiveCamera(36, 1, 0.1, 150);
   scene.background = new T.Color(0x65577f);
   scene.fog = new T.Fog(0x86a2b7, 33.2, 51);
   const sun = new T.DirectionalLight(0xffefd7, 3.8);
@@ -48,6 +54,8 @@ export function createView(canvas, capture = false) {
   scene.add(bounce);
   scene.add(sun.target);
   const village = makeVillage(scene);
+  const life = harbourLife(scene);
+  const rising = surge(scene);
   let east;
   const coast = coastline(scene),
     dog = makeDog(scene),
@@ -58,9 +66,9 @@ export function createView(canvas, capture = false) {
     perch = new T.Vector3(-5.71, 0.642, -2.668);
   observer.root.position.set(4.861, 0.793, 4.831);
   const buildings = ['bakery', 'kiosk', 'bath'].map((id) => makeHouse(scene, id));
-  const beacon = glow(scene, 3.8, 3.86, -11.44, 4.03);
+  const beacon = glow(scene, 3.8, 3.79 * TOWER_HEIGHT, -11.44, 4.03);
   // A soft revolving shaft cut from the lamp, without costly volumetric fog.
-  const lantern = group(scene, 3.8, 3.74, -12.355);
+  const lantern = group(scene, 3.8, 3.74 * TOWER_HEIGHT, -12.355);
   const beamGeo = new T.CylinderGeometry(0.13, 1.26, 12.4, 12, 1, true);
   const beamColor = [];
   const point = beamGeo.attributes.position;
@@ -156,11 +164,11 @@ export function createView(canvas, capture = false) {
     trail.visible = trail.count > 0;
     for (let i = 0; i < trail.count; i++) {
       const q = g.tracks[i],
-        s = 0.93 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
+        s = 0.67 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
       stamp.position.set(
-        q.x + Math.cos(q.yaw) * q.side * 0.137,
+        q.x + Math.cos(q.yaw) * q.side * 0.086,
         0.093,
-        q.z - Math.sin(q.yaw) * q.side * 0.137,
+        q.z - Math.sin(q.yaw) * q.side * 0.086,
       );
       stamp.rotation.y = q.yaw;
       stamp.scale.setScalar(s);
@@ -273,23 +281,37 @@ export function createView(canvas, capture = false) {
     coast.rope.visible = ['arrival', 'bath'].includes(g.phase);
     coast.rope.scale.x = g.phase === 'arrival' ? Math.max(0.001, smooth(g.age / 0.56)) : 1;
     const widening = g.phase === 'lookout' ? 1 : g.phase === 'bath' ? smooth(g.age / 0.64) : 0;
-    const viewHeight = Math.max(8.69 + 0.86 * widening + 0.93 * west, (13.47 - west * 0.973) / aspect);
-    const height = mix(
-      portrait ? Math.max(9.4, 5.94 / aspect) : Math.max(5.48, 9.2 / aspect),
-      mix(viewHeight, Math.max(8.91, 13.33 / aspect), win),
-      zoom,
-    );
-    const shot = {
-      h: height,
-      pitch: mix(portrait ? 0.341 : 0.286, 0.592, zoom) - 0.293 * win,
-      yaw: 0.385 * (1 - zoom),
-      x: mix(STATION + (portrait ? -0.326 : -2.152), center, zoom),
-      z: mix(2.396, -0.445, zoom) - 0.31 * widening - 4.26 * follow - 6.51 * win,
-      y: mix(portrait ? 1.727 : 1.279, 0.258 + 0.961 * west, zoom) + 0.942 * win,
+    const street = streetLens(g, aspect, center, west, follow, widening);
+    if (win > 0) {
+      street.x = mix(street.x, 0, win);
+      street.y = mix(street.y, 1.23, win);
+      street.z = mix(street.z, -11.18, win);
+      street.h = mix(street.h, Math.max(9.4, 14.18 / aspect), win);
+      street.pitch = mix(street.pitch, 0.278, win);
+    }
+    const cover = {
+      x: STATION + (portrait ? -0.75 : -1.43),
+      y: portrait ? 0.962 : 0.81,
+      z: 2.239,
+      pitch: portrait ? 0.221 : 0.186,
+      yaw: 0.362 + 0.035 * Math.sin(t * 0.326),
+      h: portrait ? Math.max(4.44, 2.95 / aspect) : Math.max(2.94, 5.19 / aspect),
     };
-    const { x: targetX, y: targetY, z: targetZ, pitch, yaw, h } = title ? shot : direct(g, aspect, shot);
-
+    const shot = title ? cover : direct(g, aspect, street);
+    // The fallback room plate has fixed anchors for the photo and barrel.
+    if (capture && inside) shot.x = STATION - 0.99;
+    const { x: targetX, y: targetY, z: targetZ, pitch, yaw, h } = shot;
     const port = isPort(g);
+    const rain = title ? 0 : seaWeather(g);
+    const shelter = inside ? 0 : rain;
+    sun.intensity *= 1 - 0.386 * shelter;
+    sky.intensity += shelter * 0.22;
+    sky.color.lerp(rainFill, shelter * 0.6);
+    coast.ocean.color.multiplyScalar(1 - 0.247 * shelter);
+    scene.fog.color.setHex(inside ? 0xde8f4c : rain > 0.55 ? 0x687b97 : 0x879db5);
+    scene.background.setHex(dusk > 0.411 ? 0x996c82 : 0x9db6c1);
+    life.update(g, t, targetX, targetZ, h * aspect, title);
+    rising(g, t, targetX, targetZ);
     if (port || targetX > -6 || capture) {
       east ??= archipelago(scene);
       east.root.visible = true;
@@ -301,18 +323,29 @@ export function createView(canvas, capture = false) {
       coast.horizon.position.x = targetX;
       coast.light.position.x = targetX - 1;
     }
-    coast.horizon.position.z = targetX > 7 ? -34 : -20.3;
+    coast.horizon.position.z = targetX > 7 ? -38 : -34;
     coast.light.position.z = targetX > 7 ? -29 : -15.8;
-    camera.top = h / 2;
-    camera.bottom = -h / 2;
-    camera.left = (-h * aspect) / 2;
-    camera.right = (h * aspect) / 2;
-    // At low angles a portrait crop can see a long way along the
-    // foreground water. Back the orthographic rig up without changing size.
-    const distance = Math.max(34, 2 + (h * 0.5 - targetY) / Math.tan(pitch));
-    camera.far = distance + 82;
-    scene.fog.near = distance - 0.8;
-    scene.fog.far = distance + mix(21, 87, zoom);
+    // The atlas uses parallel projection. Live shots share its focal plane
+    // but give near objects parallax against the town and the far shore.
+    const distance = capture
+      ? Math.max(34, 2 + (h * 0.5 - targetY) / Math.tan(pitch))
+      : inside
+        ? 25
+        : title
+          ? 7.3
+          : Math.max(9, h * 1.33 + 5.73);
+    if (capture) {
+      camera.top = h / 2;
+      camera.bottom = -h / 2;
+      camera.left = (-h * aspect) / 2;
+      camera.right = (h * aspect) / 2;
+    } else {
+      camera.aspect = aspect;
+      camera.fov = (2 * Math.atan(h / (2 * distance)) * 180) / Math.PI;
+    }
+    camera.far = distance + 118;
+    scene.fog.near = distance + 2.9;
+    scene.fog.far = distance + (title ? 23 : Math.max(43, h * 1.45));
     coast.world.visible = coast.quay.visible = targetX > -20 && targetX < 16 + (h * aspect) / 2;
     const arm = Math.cos(pitch) * distance;
     camera.position.set(
@@ -323,14 +356,22 @@ export function createView(canvas, capture = false) {
     camera.lookAt(targetX, targetY, targetZ);
     camera.updateProjectionMatrix();
     dog.root.visible = g.phase !== 'voyage' && !(g.phase === 'board' && g.age > 2.066);
-    dog.root.scale.setScalar(intro || inside ? 1.081 : mix(portrait ? 1.8 : 1.61, 1.038, zoom));
+
     const pose = -0.71 + Math.sin(t * 0.82) * 0.095;
     const turn = Math.atan2(Math.sin(d.yaw - pose), Math.cos(d.yaw - pose));
+    // Follow the sail or glance back at the kitten without steering the player.
+    let interest;
+    if (g.phase === 'call') interest = g.baker;
+    if (g.phase === 'port') interest = g.folk.letter ? letterPose(g) : maya;
+    if (g.phase === 'homeward') interest = g.folk.cat ? g.folk.kit : ledge;
+    const distanceToFriend = interest ? Math.hypot(d.x - interest.x, d.z - interest.z) : Infinity;
+    const attention = title ? 0 : 1 - smooth((distanceToFriend - 1.6) / 2.86);
+    const bearing = attention ? Math.atan2(interest.x - d.x, interest.z - d.z) - d.yaw : 0;
     dog.update(
       zoom < 1 && !intro
         ? {
             ...d,
-            x: mix(STATION - 0.534, d.x, zoom),
+            x: mix(STATION - 0.474, d.x, zoom),
             z: mix(2.233, d.z, zoom),
             yaw: pose + turn * zoom,
           }
@@ -338,7 +379,11 @@ export function createView(canvas, capture = false) {
       t,
       g.time - g.lastBark,
       intro ? 0 : 1 - zoom + win,
-      acting(g),
+      {
+        ...acting(g),
+        notice: g.phase === 'threshold' ? 0.87 : attention * (g.phase === 'homeward' ? 0.18 : 0.77),
+        glance: attention * Math.sin(bearing) * 0.71,
+      },
     );
     if (port) dog.root.position.y = d.height || 0;
     if (intro || inside) dog.root.position.y = inside ? 0.127 : 0.052;
@@ -410,9 +455,9 @@ export function createView(canvas, capture = false) {
     barkMarks.visible = barkAge < 0.41;
     if (barkMarks.visible) {
       let side = Math.sin(d.yaw) >= 0 ? 1 : -1;
-      barkMarks.position.set(d.x + side * 0.68, 1.49, d.z + 0.08);
+      barkMarks.position.set(d.x + side * 0.397, 0.845 + (d.height || 0), d.z + 0.08);
       barkMarks.quaternion.copy(camera.quaternion);
-      const burst = 1.36 * smooth(barkAge / 0.065) * (1 - smooth((barkAge - 0.239) / 0.171));
+      const burst = 0.86 * smooth(barkAge / 0.065) * (1 - smooth((barkAge - 0.239) / 0.171));
       barkMarks.scale.set(side * burst, burst, 1);
     }
     for (const m of waves) {
@@ -458,6 +503,7 @@ export function createView(canvas, capture = false) {
       village,
       coast,
       sun,
+      life,
       get east() {
         return east;
       },

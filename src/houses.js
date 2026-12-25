@@ -219,6 +219,7 @@ export function makeHouse(scene, id) {
   const root = group(scene),
     upper = group(root),
     geometry = group(upper);
+  root.scale.set(1.065, 1.14, 1.065);
   const z = d / 2;
   box(geometry, wall, 0, h / 2, 0, w, h, d, 0.045);
   prism(

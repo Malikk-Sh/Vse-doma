@@ -1,3 +1,4 @@
+import { TOWER_HEIGHT } from './motion.js';
 import { tide } from './tide.js';
 import * as T from 'three';
 import { ink, milk, red, gold, group, ell, cyl, box, shape, ring, tube, bake } from './shapes.js';
@@ -93,6 +94,13 @@ function market(p, sign) {
 }
 function tower(p) {
   const root = group(p, 3.8, 0, -12.355);
+  root.scale.set(1.231, TOWER_HEIGHT, 1.231);
+  for (let i = 0; i < 5; i++) {
+    const a = group(root);
+    a.rotation.y = -1.52 + i * 0.277;
+    box(a, ink, 0, 1.3 + i * 0.357, 0.864 - 0.041 * i, 0.17, 0.252, 0.063);
+    box(a, gold, 0, 1.3 + i * 0.357, 0.888 - 0.041 * i, 0.108, 0.186, 0.047);
+  }
   for (let i = 0; i < 4; i++)
     cyl(root, i % 2 ? red : milk, 0, i * 0.8 + 0.4, 0, 0.915 - i * 0.099, 1.014 - i * 0.099, 0.8, 14);
   cyl(root, ink, 0, 3.284, 0, 0.864, 0.773, 0.18);

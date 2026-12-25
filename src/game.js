@@ -1,3 +1,4 @@
+import { neighbours, neighboursTick, help, neighbourHint } from './neighbours.js';
 import { createPort, isPort, portHint, portTick, portBark } from './port.js';
 import { locked, stepStory, storyHint, callStation, highWater } from './story.js';
 import { STATION, confine, exploreBark, townHint, tickPhoto, isWest, leaveTracks } from './town.js';
@@ -33,6 +34,7 @@ export class Harbour {
     this.phase = start === 'story' ? 'wake' : 'call';
     this.water = 0;
     this.port = createPort();
+    this.folk = neighbours();
     this.age = 0;
     this.time = 0;
     this.dog = {
@@ -62,6 +64,11 @@ export class Harbour {
   stroll() {
     if (this.phase !== 'win') return;
     this.enter('walk');
+    if (this.folk.cat < 4) {
+      this.folk.cat = 0;
+      this.folk.kit = neighbours().kit;
+    }
+    if (this.folk.letter < 5) this.folk.letter = 0;
     this.viewed = false;
     this.water = 0.36;
     this.trail = null;
@@ -102,7 +109,7 @@ export class Harbour {
   }
 
   get message() {
-    const town = portHint(this) ?? storyHint(this) ?? townHint(this);
+    const town = neighbourHint(this) ?? portHint(this) ?? storyHint(this) ?? townHint(this);
     if (town !== null) return town;
     if (this.hintTime > 0) return this.hint;
     if (this.phase === 'call') {
@@ -135,6 +142,7 @@ export class Harbour {
 
   bark() {
     if (this.trail || this.time - this.lastBark < 0.09 || locked(this) || this.phase === 'arrival') return;
+    if (help(this)) return;
     if (isPort(this)) return portBark(this);
     if (callStation(this)) return;
     if (this.phase === 'threshold') {
@@ -343,6 +351,7 @@ export class Harbour {
     this.time += DT;
     this.age += DT;
     this.hintTime -= DT;
+    neighboursTick(this, DT);
     this.water += clamp(highWater(this) - this.water, -DT * 0.24, DT * 0.24);
     if (stepStory(this, x, z, DT)) return;
     if (portTick(this, x, z, DT)) {

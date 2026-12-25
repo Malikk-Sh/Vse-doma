@@ -38,7 +38,14 @@ window.paintQuay = () => {
   g = new Harbour('quay');
   frame(1440, 1728);
   render(g, false, 1, 1);
-  const removed = [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff];
+  const removed = [
+    view.life.moving,
+    dog.root,
+    baker.root,
+    bird.root,
+    ...buildings.map((h) => h.root),
+    ...puff,
+  ];
   removed.forEach((o) => (o.visible = false));
   village.gate.visible = false;
   village.gullModel.root.visible = false;
@@ -50,6 +57,7 @@ window.paintWest = () => {
   g = new Harbour('station');
   frame(960, 640);
   render(g, false, 1, 1);
+  view.life.moving.visible = false;
   dog.root.visible = false;
   baker.root.visible = false;
   bird.root.visible = false;
@@ -94,6 +102,7 @@ window.paintPort = (x) => {
   g.water = 0.656;
   frame(960, 640);
   render(g, false, 1, 1);
+  view.life.moving.visible = false;
   view.east.moving.visible = false;
   coast.world.visible = coast.quay.visible = x < 30;
   for (const a of [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff])
@@ -147,6 +156,58 @@ window.paintProps = () => {
   scene.fog = fog;
   return webp(sheet, 0.91);
 };
+// Six frames per resident. Keep the same ground anchor for the paper boat.
+window.paintNeighbours = () => {
+  const { models, paper, breadbox } = view.life;
+  const saved = scene.children.map((o) => o.visible);
+  const bg = scene.background,
+    fog = scene.fog;
+  scene.background = null;
+  scene.fog = null;
+  renderer.setClearColor(0, 0);
+  scene.children.forEach((o) => (o.visible = !!o.isLight));
+  const sheet = document.createElement('canvas'),
+    ctx = sheet.getContext('2d');
+  sheet.width = sheet.height = 1152;
+  setCam(192, 192, 155, 70);
+  for (let i = 0; i < 6; i++) {
+    const model = models[i];
+    for (let n = 0; n < 6; n++) {
+      if (i < 4)
+        model.update(
+          n * 0.187,
+          [0.964, -0.82, 0.711, 1.35][i],
+          i === 3 ? 0 : n >= 3 ? 1 : 0,
+          i === 3 ? 1 : 0,
+          i === 3 ? 1.14 : i === 2 ? 0.75 : i === 1 && n >= 3 ? 0.868 : i === 0 && n < 3 ? 1 : 0,
+        );
+      if (i === 4) model.update(n * 0.143, n * 1.257, n === 5 ? 0 : 1, n === 5);
+      const item = (model?.root || paper).clone();
+      item.position.set(0, 0, 0);
+      item.visible = true;
+      if (i === 3) {
+        const crate = breadbox.clone();
+        crate.visible = true;
+        crate.position.set(0, 0.888, 0.51);
+        crate.rotation.y = 0;
+        item.add(crate);
+      }
+      if (i === 4) item.rotation.y = n === 5 ? 0.78 : -1.24;
+      if (i === 5) {
+        item.scale.setScalar(0.741);
+        item.rotation.z = 0.13 * Math.sin(n);
+      }
+      scene.add(item);
+      renderer.render(scene, camera);
+      ctx.drawImage(canvas, n * 192, i * 192);
+      scene.remove(item);
+    }
+  }
+  scene.children.forEach((o, i) => (o.visible = saved[i]));
+  scene.background = bg;
+  scene.fog = fog;
+  return webp(sheet, 0.91);
+};
 window.paintAtlas = () => {
   g = new Harbour('quay');
   g.houses.push({ ...g.houses[1], id: 'bath' });
@@ -160,11 +221,12 @@ window.paintAtlas = () => {
   sheet.width = 1792;
   sheet.height = 1664;
   const ctx = sheet.getContext('2d');
+  dog.root.visible = false;
   const snap = (x, y) => {
     renderer.render(scene, camera);
     ctx.drawImage(canvas, x, y);
   };
-  setCam(256, 288, 228, 56);
+  setCam(256, 288, 228, 50);
   buildings.forEach((b, i) => {
     const house = g.houses[i];
     for (let n = 0; n < (i === 2 ? 7 : 5); n++) {
@@ -195,7 +257,7 @@ window.paintAtlas = () => {
           x: 0,
           z: 0,
           yaw: (k * Math.PI) / 4,
-          gait: j === 1 ? 1.113 : 4.255,
+          gait: (j === 1 ? 1.113 : 4.255) / 1.396,
           speed: j === 1 || j === 2 ? 1 : 0,
         },
         1.42,
@@ -240,6 +302,7 @@ window.paintPoses = () => {
   };
   sun.position.set(6, 10, 5);
   sun.target.position.set(0, 0, 0);
+  dog.root.scale.setScalar(1.038); // Isolated close-up for the photo booth.
   setCam(tile, tile, 216, 98);
   camera.position.set(0, 4.52, 33);
   camera.lookAt(0, 0, 0);

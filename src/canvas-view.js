@@ -1,3 +1,5 @@
+import { drawLocals } from './canvas-neighbours.js';
+import { streetLens } from './direction.js';
 import { isPort } from './port.js';
 import { canvasPort } from './canvas-port.js';
 import { paintScene } from './canvas-story.js';
@@ -40,6 +42,7 @@ export function createCanvasView(canvas, problem) {
       'props',
       'west',
       'actors',
+      'locals',
       'island',
       order[1],
       ...Object.keys(boards),
@@ -99,16 +102,14 @@ export function createCanvasView(canvas, problem) {
     if (!title) {
       const bath = ['arrival', 'bath', 'lookout'].includes(g.phase);
       const wide = bath ? (g.phase === 'arrival' ? smooth(g.age / 1.35) : 1) : 0;
-      const center = travelX(g),
-        west = smooth(-center / 10.64);
-      const scale = Math.min(width / (13.47 - west * 0.973), height / (8.69 + 0.86 * wide + 0.93 * west));
+      const mid = travelX(g),
+        west = smooth(-mid / 10.64);
+      const lens = streetLens(g, width / height, mid, west, bridgeFollow(g), wide);
+      const center = lens.x,
+        scale = height / lens.h;
       const dusk = duskAmount(g);
       ctx.save();
-      ctx.translate(
-        width / 2 - center * scale,
-        height / 2 +
-          scale * ((0.445 + 0.31 * wide + bridgeFollow(g) * 4.26) * sin + (0.258 + 0.961 * west) * cos),
-      );
+      ctx.translate(width / 2 - center * scale, height / 2 + (lens.y * cos - lens.z * sin) * scale);
       ctx.scale(scale, scale);
       ctx.drawImage(images.quay, -15, -18, 30, 36);
       ctx.drawImage(images.west, 0, 0, 1854, 1728, -46.5, -18, 38.625, 36);
@@ -191,8 +192,8 @@ export function createCanvasView(canvas, problem) {
         ctx.translate(q.x, q.z * sin);
         ctx.scale(1, sin);
         ctx.rotate(-q.yaw);
-        ctx.translate(q.side * 0.137, 0);
-        const s = 0.93 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
+        ctx.translate(q.side * 0.086, 0);
+        const s = 0.67 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
         ctx.scale(s, s);
         const color = q.white ? '#ffefdab0' : '#42283999';
         oval(0, -0.041, 0.094, 0.084, color);
@@ -251,6 +252,7 @@ export function createCanvasView(canvas, problem) {
         -3.365 + perch * 4.295 - (g.time < g.shyUntil ? 1 : 0),
         119,
       );
+      drawLocals(ctx, images, g, t, false);
       const actors = [...g.houses, dog];
       const calling = g.phase === 'call' || g.phase === 'return';
       if (calling) actors.push(g.baker);
@@ -259,7 +261,8 @@ export function createCanvasView(canvas, problem) {
           y = z * sin;
         if (actor === dog) {
           const direction = ((Math.round((actor.yaw * 8) / full) % 8) + 8) % 8;
-          const frame = g.time - g.lastBark < 0.3 ? 3 : actor.speed > 0.12 ? stepFrame(actor.gait) : 0;
+          const frame =
+            g.time - g.lastBark < 0.3 ? 3 : actor.speed > 0.12 ? stepFrame(actor.gait * 1.396) : 0;
           draw(direction * 160, 864 + frame * 160, 160, 160, x, y, 119);
         } else if (actor === g.baker) {
           draw((Math.floor(t * 6) % 2) * 160, 1504, 160, 160, x, y, 119);
@@ -286,6 +289,7 @@ export function createCanvasView(canvas, problem) {
           ctx.translate(x, y - cos * actor.height - hop);
           ctx.rotate(style.roll * stride * 0.353);
           ctx.scale(1 + crouch * 0.294, 1 - crouch * 0.612);
+          ctx.scale(56 / 50, 56 / 50);
           draw(frame * 256, index * 288, 256, 288, 0, 0, 228);
           if ((index === 0 && g.houses.length === 2) || index === 2) {
             const ay = (index === 2 ? -2.9 : -3.052) + (mode === 'waiting' ? 0.617 : 0);

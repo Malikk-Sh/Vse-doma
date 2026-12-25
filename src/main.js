@@ -1,3 +1,4 @@
+import { weather } from './weather.js';
 import { Z, route, nodes } from './port.js';
 import { locked, startDay } from './story.js';
 import { cameraMask } from './direction.js';
@@ -12,6 +13,7 @@ import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const sound = audioBank();
+const sky = weather($('weather'));
 const saves = checkpoints();
 if (saves.available) $('start').lastChild.textContent = 'Продолжить';
 const photos = album();
@@ -234,6 +236,7 @@ function frame(now) {
   }
   photos.update(game, title);
   view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom), photos.print);
+  sky(game, elapsed, title);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

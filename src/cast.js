@@ -1,3 +1,4 @@
+import { DOG_SCALE, KEEPER_SCALE } from './motion.js';
 import { legPose, smooth } from './motion.js';
 import * as T from 'three';
 import {
@@ -371,26 +372,27 @@ export function makeDog(scene) {
   ell(mouth, cream, 0, -0.061, 0.014, 0.206, 0.054, 0.244);
   bake(mouth);
   const shadow = shade(root, 0.779, 1.286);
-  root.scale.setScalar(1.03);
+  root.scale.setScalar(DOG_SCALE);
   return {
     root,
     head,
     update(d, t, since, pose, acting = {}) {
-      const { rest = 0, nap = 0, flinch = 0, paw = 0 } = acting;
+      const { rest = 0, nap = 0, flinch = 0, paw = 0, notice = 0, glance = 0 } = acting;
       root.position.set(d.x, 0, d.z);
       root.rotation.y = d.yaw;
       head.scale.setScalar(1.039);
       const run = d.speed,
-        wave = Math.sin(d.gait),
+        stride = d.gait * 1.396,
+        wave = Math.sin(stride),
         bark = Math.max(0, 1 - since / 0.34);
 
       const alert = (t + 0.91) % 5.8;
       const listen = pose * smooth(alert / 0.42) * (1 - smooth((alert - 2.02) / 0.61));
       const inhale = Math.sin(3.1 * t);
-      const lift = run * (0.044 * Math.abs(wave) - 0.006) + 0.009 * inhale + 0.043 * bark;
+      const lift = run * (0.086 * Math.abs(wave) - 0.006) + 0.009 * inhale + 0.043 * bark;
       body.position.y = lift - 0.329 * rest;
       body.rotation.x = 0.032 * run - 0.131 * bark - 0.032 * listen;
-      body.rotation.z = 0.034 * Math.sin(d.gait) * run + 0.041 * listen;
+      body.rotation.z = 0.047 * wave * run + 0.041 * listen;
       tail.rotation.y =
         -0.68 * rest + (1 - 0.84 * nap) * Math.sin(t * 6.37) * (0.268 + 0.27 * run + 0.19 * listen);
       tail.rotation.x = 0.092 * Math.sin(t * 3.1) - 0.474 * run + 0.134 * bark + 0.026 * inhale;
@@ -401,6 +403,16 @@ export function makeDog(scene) {
       head.position.z = 0.564 + 0.122 * rest;
       head.rotation.x += 0.299 * rest - 0.14 * flinch;
       head.rotation.z -= 0.16 * rest;
+      const idle = (1 - run) * (1 - rest) * (1 - bark) * (1 - pose);
+      const cycle = (t + 3.06) % 9.38;
+      const sniff = idle * (1 - notice) * smooth((cycle - 2.8) / 0.52) * (1 - smooth((cycle - 4.1) / 0.49));
+      head.rotation.x += sniff * (0.759 + 0.093 * Math.cos(t * 17)) - 0.34 * notice;
+      head.position.y -= sniff * 0.383;
+      body.rotation.x += 0.18 * sniff;
+      head.rotation.z += 0.175 * notice + 0.14 * idle * Math.sin(t * 0.943);
+      head.rotation.y += idle * 0.349 * Math.sin(0.93 * t) + glance * (1 - run * 0.45);
+      tail.rotation.y += 0.39 * notice * Math.sin(13 * t);
+
       const twitch = Math.max(Math.cos(t * 2.7), 0) ** 12 * Math.sin(27 * t);
       flop.rotation.z = -0.131 + run * wave * 0.374 - bark * 0.56 + twitch * 0.128;
       ear.rotation.z =
@@ -408,7 +420,7 @@ export function makeDog(scene) {
       for (const leg of legs) {
         const { front, side, upper, lower, foot } = leg;
         const showPaw = front && side > 0 ? listen * (1 - run) : 0;
-        const p = legPose(front, side, d.gait, run, showPaw, lift);
+        const p = legPose(front, side, stride, run, showPaw, lift);
         // Fold the rear hocks underneath him, with the forepaws stretched out on the rug.
         if (rest) {
           const raised = front ? Math.max(0, paw * side) : 0;
@@ -464,7 +476,7 @@ export function makeBaker(scene) {
     ell(foot, ink, 0, -0.296, 0.035, 0.23, 0.197, 0.327);
     return bake(foot);
   });
-  root.scale.setScalar(0.91);
+  root.scale.setScalar(KEEPER_SCALE);
   return {
     root,
     update(g, t) {
@@ -487,6 +499,7 @@ export function makeBaker(scene) {
 export function gull(scene, chef = false) {
   const root = group(scene),
     bob = group(root);
+  root.scale.setScalar(0.715);
   ell(bob, milk, 0, 0.253, 0, 0.448, 0.46, 0.7);
   ell(bob, milk, 0, 0.474, 0.213, 0.422, 0.434, 0.41);
   box(bob, 0xe68c22, 0, 0.435, 0.449, 0.178, 0.095, 0.238, 0.044);

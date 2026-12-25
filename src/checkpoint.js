@@ -1,3 +1,4 @@
+import { stops, floats } from './neighbours.js';
 import { Harbour } from './game.js';
 import { highWater } from './story.js';
 import { Z, nodes, turns, nest } from './port.js';
@@ -72,6 +73,17 @@ function load(v) {
     else Object.assign(h, { mode: 'safe', x: 1.48, z: -10.65 });
     g.enter(v.phase);
   }
+
+  const f = g.folk;
+  if (Number.isInteger(v.letter) && v.letter >= 0 && v.letter <= 5) f.letter = v.letter;
+  if (f.letter === 5) f.delivered = 0;
+  if (inPort && v.onPier && f.letter > 0 && f.letter < 5)
+    Object.assign(g.dog, { x: floats[f.letter - 1], z: Z });
+  if (g.phase === 'homeward' && Number.isInteger(v.cat) && v.cat >= 1 && v.cat <= 4) {
+    f.cat = v.cat;
+    Object.assign(f.kit, { x: stops[Math.min(2, f.cat - 1)], z: 2.41 });
+    g.dog.x = [0, -4.57, -9.41, -23.32, -25.99][v.cat];
+  }
   g.water = highWater(g);
   return g;
 }
@@ -100,12 +112,15 @@ export function checkpoints(storage = () => window.sessionStorage) {
     update(g) {
       if (g.phase === 'win' && saved) return clear();
       if (!stages.includes(g.phase)) return;
-      const id = g.phase + g.port.finished.filter(Boolean).length;
+      const id = g.phase + g.port.finished.filter(Boolean).length + ':' + g.folk.letter + ':' + g.folk.cat;
       if (previous === id) return;
       previous = id;
       saved = {
         phase: g.phase,
         lights: [...g.port.finished],
+        letter: g.folk.letter,
+        cat: g.folk.cat,
+        onPier: g.phase === 'port' && g.dog.x >= 21 && g.dog.x < 34 && Math.abs(g.dog.z - Z) < 2.57,
         last: g.port.selected >= 0 ? g.port.selected : (saved?.last ?? -1),
         photo: g.photo,
       };

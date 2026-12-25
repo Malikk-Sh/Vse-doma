@@ -27,6 +27,7 @@ async function bakeAssets() {
       harbour: () => window.paintPort(22),
       outer: () => window.paintPort(58),
       props: () => window.paintProps(),
+      locals: () => window.paintNeighbours(),
       actors: () => window.paintAtlas(),
       poses: () => window.paintPoses(),
     })) {
