@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#193749" />
+    <title>Все дома́ · Рыбья коса</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        touch-action: none;
+      }
+      body {
+        margin: 0;
+        background: #193749;
+        color: #fff4d8;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+      }
+      canvas,
+      main,
+      #veil {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #veil {
+        pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 58%, #15243d36);
+        mix-blend-mode: multiply;
+      }
+      main {
+        pointer-events: none;
+      }
+      main:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, #0e273bda, rgba(18, 44, 61, 0.68) 21%, transparent 60%);
+        opacity: 0;
+        transition: opacity 0.55s;
+      }
+      .title main:before {
+        opacity: 1;
+      }
+      #cover {
+        position: absolute;
+        top: 50%;
+        left: 5.7vw;
+        width: min(34vw, 58vh);
+        transform: translateY(-49%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4.7vh;
+        transition:
+          opacity 0.32s,
+          transform 0.52s;
+      }
+      body:not(.title) #cover {
+        opacity: 0;
+        transform: translateY(-44%);
+        visibility: hidden;
+      }
+      #mark {
+        width: 100%;
+        transform: rotate(-4deg);
+        filter: drop-shadow(0 0.55vh 0 #162f42) drop-shadow(0 0.8vh 1.8vh #10283f54);
+      }
+      button {
+        cursor: pointer;
+        pointer-events: auto;
+        font: inherit;
+        color: inherit;
+        font-weight: 720;
+        border: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.56em;
+        letter-spacing: 0.015em;
+      }
+      button:active {
+        transform: translateY(3px);
+        box-shadow: none;
+      }
+      button:focus-visible {
+        outline: 3px solid #fff9ce;
+        outline-offset: 3px;
+      }
+      .play {
+        padding: 0.77em 2em 0.8em;
+        border-radius: 1.75em;
+        font-size: clamp(16px, 3.2vh, 28px);
+        background: #ec552e;
+        box-shadow:
+          0 0.23em 0 #973c26,
+          0 0.4em 1.1em #101c323d;
+        transition: background 0.15s;
+        color: #fffbe6;
+      }
+      .play:hover {
+        background: #ff6538;
+      }
+      .play svg {
+        width: 1em;
+        height: 1em;
+      }
+      #bar {
+        position: absolute;
+        top: max(env(safe-area-inset-top), 3vh);
+        right: max(env(safe-area-inset-right), 2.3vw);
+        display: flex;
+        gap: 9px;
+      }
+      .round {
+        background: #102e41aa;
+        border: 1px solid #fff4d83f;
+        border-radius: 50%;
+        height: clamp(40px, 7vh, 54px);
+        width: clamp(40px, 7vh, 54px);
+      }
+      .round svg {
+        width: 71%;
+        height: 71%;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #mute:not(.off) #muteX,
+      #mute.off #volume,
+      .title #reset,
+      .won #reset {
+        display: none;
+      }
+      #tip {
+        position: absolute;
+        left: 50%;
+        bottom: max(2.6vh, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font-size: clamp(12px, 2.4vh, 19px);
+        font-weight: 550;
+        padding: 0.62em 1.2em 0.69em;
+        background: #122e42dd;
+        box-shadow: 0 2px 6px #112c4821;
+        border-radius: 2em;
+        text-align: center;
+        max-width: 96vw;
+      }
+      #tip:empty,
+      .won #tip,
+      .title #tip {
+        display: none;
+      }
+      #stick {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        border: 1.5px solid #fff6cfad;
+        background: #16324345;
+        position: absolute;
+        transform: translate(-50%, -50%);
+      }
+      #knob {
+        position: absolute;
+        top: 24px;
+        left: 24px;
+        width: 29px;
+        height: 29px;
+        border-radius: 50%;
+        background: #fff7d6d9;
+      }
+      #end {
+        position: absolute;
+        inset: auto 0 0;
+        padding: 10vh 0 max(4vh, env(safe-area-inset-bottom));
+        text-align: center;
+        display: none;
+        background: linear-gradient(transparent, #102438a8 53%, #102438dc);
+      }
+      #end strong {
+        font-family: Georgia, serif;
+        font-size: clamp(22px, 6.6vh, 50px);
+        text-shadow: 0 3px 6px #15273a;
+      }
+      #end button {
+        margin: 2.4vh auto 0;
+        font-size: clamp(14px, 2.8vh, 22px);
+      }
+      .won #end {
+        display: block;
+        animation: open 0.6s both;
+      }
+      @keyframes open {
+        from {
+          opacity: 0;
+          translate: 0 14px;
+        }
+        to {
+          opacity: 1;
+          translate: 0 0;
+        }
+      }
+      #problem {
+        max-width: 460px;
+        margin: 12vh auto;
+        padding: 24px;
+        line-height: 1.5;
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #bar {
+          top: max(env(safe-area-inset-top), 15px);
+          right: max(env(safe-area-inset-right), 14px);
+        }
+        .round {
+          width: 42px;
+          height: 42px;
+        }
+        #cover {
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          justify-content: space-between;
+          transform: none;
+          padding: 9vh 0 10vh;
+        }
+        #mark {
+          width: min(65vw, 44vh);
+        }
+        body:not(.title) #cover {
+          transform: none;
+        }
+        main:before {
+          background: linear-gradient(#10283cba, transparent 44%, transparent 73%, #102d4399);
+        }
+        #tip {
+          white-space: normal;
+          width: max-content;
+          max-width: 89vw;
+          font-size: 15px;
+          bottom: 7vh;
+        }
+        #end {
+          padding-bottom: 10vh;
+        }
+        #end strong {
+          font-size: 7.7vw;
+        }
+        .play {
+          font-size: 21px;
+        }
+      }
+    </style>
+  </head>
+  <body class="title">
+    <canvas
+      id="world"
+      aria-label="Рыбья коса. Веди пальцем для бега, коснись для лая. На клавиатуре — стрелки и пробел."
+    ></canvas>
+    <div id="veil"></div>
+    <main>
+      <section id="cover">
+        <svg
+          id="mark"
+          role="img"
+          aria-label="Все дома́"
+          viewBox="0 0 342 208"
+          fill="#fff2ce"
+          fill-rule="evenodd"
+        >
+          <g transform="translate(85 9)">
+            <path
+              d="M1 0L26 0Q49 0 48 20Q48 33 37 37Q51 40 51 58Q50 81 27 81L1 81ZM19 15V31H24Q30 31 30 23Q30 14 24 15ZM19 45V66H25Q33 66 33 55Q33 45 24 45Z"
+            />
+            <path
+              d="M110 32L91 32V23Q91 14 84 14Q77 14 77 25V57Q77 68 84 68Q91 68 91 56V51H110V59Q110 83 84 83Q58 83 58 59V21Q58 -2 85 -2Q110 -2 110 21Z"
+            />
+            <path d="M120 0H166V16H139V31H161V47H139V65H167V81H120Z" />
+          </g>
+          <path
+            d="M35 51L66 59L67 65L33 63ZM52 29L72 45L70 50L43 36ZM270 61L305 50L305 62L270 67ZM266 47L288 28L296 37L268 52Z"
+            fill="#ffc15f"
+          />
+          <path d="M5 172H11Q18 149 18 105L72 104V172H80V204H60V190H22V204H3ZM37 123Q36 153 31 172H51V123Z" />
+          <path
+            d="M86 132Q86 103 118 103Q149 103 149 133V163Q149 192 118 192Q86 192 86 165ZM108 132V162Q108 174 118 174Q127 174 127 162V132Q127 121 118 121Q108 121 108 132Z"
+          />
+          <path
+            d="M159 190L162 105H190L203 150L216 105H244L247 190H226L225 138L210 188H195L181 138L179 190Z"
+          />
+          <path d="M254 190L275 105H307L330 190H307L303 173H280L277 190ZM284 156H300L292 120Z" />
+          <path d="M282 97L300 75L326 76L299 97Z" fill="#ff6641" />
+        </svg>
+        <button class="play" id="start">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 4Q5 1 8 3L21 11Q23 12 21 14L8 22Q5 23 5 20Z" /></svg
+          >Играть
+        </button>
+      </section>
+      <div id="bar">
+        <button class="round" id="reset" title="Начать заново" aria-label="Начать заново">
+          <svg viewBox="0 0 24 24"><path d="M4 10A8.3 8.3 0 1 1 5 17M4 4V10H10" /></svg>
+        </button>
+        <button class="round" id="mute" title="Звук" aria-label="Выключить звук">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9H7L12 5V19L7 15H3Z" />
+            <path id="volume" d="M16 9Q18.6 12 16 15M19 6Q24 12 19 18" />
+            <path id="muteX" d="M16 10L21 15M16 15L21 10" />
+          </svg>
+        </button>
+      </div>
+      <div id="stick" hidden><div id="knob"></div></div>
+      <div id="tip" role="status"></div>
+      <div id="end">
+        <strong>Все три дома у маяка!</strong><button class="play" id="again">Сыграть ещё</button>
+      </div>
+    </main>
+    <div id="problem" role="alert" hidden>
+      Для игры нужен WebGL 2. Открой файл в браузере с включённым аппаратным ускорением.
+    </div>
+    <!-- license -->
+    <!-- script -->
+  </body>
+</html>

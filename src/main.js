@@ -1,0 +1,152 @@
+import { Harbour, DT, clamp } from './game.js';
+import { createView } from './view.js';
+import { audioBank } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('world'),
+  sound = audioBank();
+let view;
+try {
+  view = createView(canvas);
+} catch (error) {
+  canvas.remove();
+  document.querySelector('main').remove();
+  $('problem').hidden = false;
+  throw error;
+}
+const keys = new Set();
+let game = new Harbour(),
+  title = true,
+  elapsed = 0,
+  zoom = 0,
+  since = 0;
+let pointer = null,
+  dx = 0,
+  dz = 0,
+  lag = 0;
+function release() {
+  pointer = null;
+  dx = dz = 0;
+  $('stick').hidden = true;
+}
+function resetInput() {
+  keys.clear();
+  release();
+}
+function start(e) {
+  sound.enable();
+  resetInput();
+  game = new Harbour();
+  game.keyboard = e?.type === 'keydown';
+  lag = 0;
+  title = false;
+  document.body.className = 'running';
+  $('tip').textContent = '';
+  document.activeElement?.blur();
+}
+for (const id of ['start', 'reset', 'again']) $(id).onclick = start;
+$('mute').onclick = () => {
+  const muted = sound.toggle();
+  $('mute').classList.toggle('off', muted);
+  $('mute').setAttribute('aria-label', muted ? 'Включить звук' : 'Выключить звук');
+  $('mute').blur();
+};
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onpointerdown = (e) => {
+  if (title || pointer || e.button !== 0 || game.phase === 'win') return;
+  game.keyboard = false;
+  canvas.setPointerCapture(e.pointerId);
+  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
+  sound.enable();
+};
+canvas.onpointermove = (e) => {
+  if (pointer?.id !== e.pointerId) return;
+  const x = e.clientX - pointer.x,
+    z = e.clientY - pointer.y,
+    len = Math.hypot(x, z);
+  if (!pointer.drag && len < 8) return;
+  pointer.drag = true;
+  const size = Math.max(32, Math.min(innerHeight, innerWidth) * 0.102, len);
+  dx = x / size;
+  dz = z / size;
+  $('stick').hidden = false;
+  $('stick').style.left = pointer.x + 'px';
+  $('stick').style.top = pointer.y + 'px';
+  $('knob').style.transform = 'translate(' + dx * 29 + 'px,' + dz * 29 + 'px)';
+};
+canvas.onpointerup = (e) => {
+  if (pointer?.id !== e.pointerId) return;
+  if (!pointer.drag) game.bark();
+  release();
+};
+canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+  if (pointer?.id === e.pointerId) release();
+};
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target.tagName === 'BUTTON') return;
+  if (
+    ![
+      'KeyW',
+      'KeyS',
+      'KeyA',
+      'KeyD',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Space',
+      'Enter',
+      'KeyR',
+    ].includes(e.code)
+  )
+    return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (
+    e.code === 'KeyR' ||
+    ((title || document.body.classList.contains('won')) && ['Enter', 'Space'].includes(e.code))
+  )
+    return start(e);
+  if (title) return;
+  game.keyboard = true;
+  keys.add(e.code);
+  if (e.code === 'Space') game.bark();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', () => {
+  resetInput();
+  since = 0;
+});
+const down = (a, b) => Number(keys.has(a) || keys.has(b));
+function frame(now) {
+  const delta = since ? clamp((now - since) / 1000, 0, 0.1) : 0;
+  since = now;
+  elapsed += delta;
+  if (!title) {
+    lag += delta;
+    zoom = Math.min(1, zoom + delta * 1.25);
+    while (lag >= DT) {
+      game.tick(
+        dx + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
+        dz + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'),
+      );
+      lag -= DT;
+    }
+    for (const ev of game.events) {
+      view.onEvent(ev, game.time);
+      if (ev.type === 'bark') sound.play('bark', 0.94 + Math.random() * 0.17, 0.65);
+      else sound.play('boot', ev.type === 'safe' ? 1.31 : 0.87, ev.type === 'safe' ? 0.32 : 0.52);
+    }
+    game.events.length = 0;
+    const message = zoom === 1 ? game.message : '';
+    if ($('tip').textContent !== message) $('tip').textContent = message;
+    if (game.phase === 'win' && game.age > 2.18 && !document.body.classList.contains('won')) {
+      document.body.className = 'won';
+      release();
+    }
+  }
+  view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

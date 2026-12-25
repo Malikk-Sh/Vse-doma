@@ -1,0 +1,320 @@
+import * as T from 'three';
+import { ink, milk, red, gold, group, ell, cyl, box, shape, ring, tube, bake } from './shapes.js';
+
+import { paintQuay, paintSea, paintSunset, paintShimmer } from './paint.js';
+function trap(scene, x, z, yaw) {
+  const net = group(scene, x, 0.032, z);
+  net.rotation.y = yaw;
+  const wood = 0xb17b4b;
+  box(net, 0x263e47, 0, 0.172, 0, 0.606, 0.329, 0.89);
+  const beam = cyl(net, 0x324952, 0, 0.298, 0, 0.301, 0.301, 0.899, 10);
+  beam.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 5; i++) {
+    const a = -0.444 + i * 0.222;
+    ring(net, wood, 0, 0.29, a, 0.312, 0.032, Math.PI);
+    for (const dir of [-1, 1]) box(net, wood, 0.316 * dir, 0.148, a, 0.047, 0.296, 0.057);
+  }
+  for (const a of [-0.32, -0.15, 0, 0.15, 0.32])
+    box(net, 0xba8a5a, a, 0.315 + Math.sqrt(0.32 * 0.32 - a * a), 0, 0.053, 0.04, 0.961);
+  box(net, 0x604536, 0, 0.04, 0, 0.738, 0.098, 1.023);
+}
+
+function lamp(p, x, z) {
+  const post = group(p, x, 0, z);
+  cyl(post, 0x793f38, 0, 0.91, 0, 0.068, 0.103, 1.88);
+  box(post, 0x9a583b, 0.226, 1.77, 0, 0.741, 0.094, 0.127, 0.02);
+  cyl(post, ink, 0.464, 1.597, 0, 0.021, 0.022, 0.286);
+  box(post, 0xffdb5d, 0.464, 1.292, 0, 0.251, 0.38, 0.258, 0.018);
+  cyl(post, ink, 0.464, 1.53, 0, 0.078, 0.27, 0.15, 4).rotation.y = Math.PI / 4;
+  box(post, ink, 0.464, 1.104, 0, 0.307, 0.055, 0.302);
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) box(post, ink, 0.464 + a * 0.121, 1.286, b * 0.123, 0.024, 0.386, 0.024);
+  post.rotation.y = x < 0 ? Math.PI : 0;
+}
+function bollard(p, x, y, z, h = 0.77) {
+  cyl(p, 0x744736, x, y + h / 2 - 0.155, z, 0.164, 0.196, h + 0.31);
+  cyl(p, 0xe68c47, x, y + h, z, 0.172, 0.177, 0.056);
+  cyl(p, 0xffd69a, x, y + h * 0.702, z, 0.189, 0.19, 0.114);
+}
+function barrier(p, x, z, u, v, count) {
+  for (let i = 0; i <= count; i++) {
+    const a = x + i * u,
+      b = z + i * v;
+    bollard(p, a, 0, b);
+    if (i > 0)
+      tube(
+        p,
+        0xffd79c,
+        [
+          [a - u, 0.569, b - v],
+          [a - u / 2, 0.339, b - v / 2],
+          [a, 0.569, b],
+        ],
+        0.045,
+      );
+  }
+}
+function buoy(p, x, y, z) {
+  ring(p, red, x, y, z, 0.292, 0.089);
+  for (let i = 0; i < 4; i++)
+    ring(p, milk, x, y, z, 0.292, 0.091, 0.636).rotation.z = (i * Math.PI) / 2 + 0.451;
+}
+function market(p, sign) {
+  const stall = group(p, sign * 7.461, 0, 0.38);
+  stall.rotation.y = -sign * 0.719;
+  for (let i = 0; i < 8; i++)
+    box(stall, i % 2 ? 0xa56543 : 0xb7714d, 0, -0.119, -0.949 + i * 0.27, 2.978, 0.188, 0.261, 0.017);
+  for (const side of [-1, 1]) cyl(stall, 0x744736, side * 1.282, -0.454, 0.833, 0.108, 0.13, 0.877);
+  box(stall, 0x9a543b, 0, 0.37, 0, 2.4, 0.781, 1.225, 0.07);
+  box(stall, 0xcb7041, 0, 0.81, 0.04, 2.474, 0.121, 1.328, 0.021);
+  for (const s of [-1, 1]) box(stall, 0x8e4e36, s * 1.072, 1.11, -0.458, 0.1, 2.134, 0.115);
+  for (let i = -4; i <= 4; i++) {
+    const c = i % 2 ? milk : sign < 0 ? red : 0x168f9b;
+    box(stall, c, i * 0.295, 1.991, 0, 0.297, 0.133, 1.758, 0.021).rotation.x = 0.272;
+    box(stall, c, i * 0.295, 1.645, 0.823, 0.296, 0.22, 0.102, 0.049);
+  }
+  for (const s of [-1, 0, 1]) {
+    box(stall, 0xa25431, 0.716 * s, 0.951, 0.19, 0.633, 0.212, 0.707, 0.014);
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        ell(
+          stall,
+          s ? 0xff8222 : 0xbada46,
+          0.707 * s + a * 0.141,
+          1.075,
+          0.194 + b * 0.14,
+          0.271,
+          0.267,
+          0.266,
+        );
+  }
+  buoy(stall, -0.57, 0.452, 0.62);
+}
+function tower(p) {
+  const root = group(p, 3.8, 0, -12.355);
+  for (let i = 0; i < 4; i++)
+    cyl(root, i % 2 ? red : milk, 0, i * 0.8 + 0.4, 0, 0.915 - i * 0.099, 1.014 - i * 0.099, 0.8, 14);
+  cyl(root, ink, 0, 3.284, 0, 0.864, 0.773, 0.18);
+  cyl(root, 0xffdc66, 0, 3.717, 0, 0.568, 0.571, 0.76);
+  cyl(root, ink, 0, 4.307, 0, 0.087, 0.871, 0.542);
+  cyl(root, ink, 0, 4.765, 0, 0.033, 0.033, 0.518);
+  for (const i of [-1, 1]) box(root, 0x284362, i * 0.49, 3.702, 0.241, 0.077, 0.736, 0.094);
+  box(root, 0x21425c, 0, 0.612, 0.924, 0.695, 1.17, 0.109, 0.04);
+  ell(root, ink, 0, 2.119, 0.808, 0.333, 0.432, 0.091);
+}
+
+export function coastline(scene) {
+  const world = group(scene),
+    water = group(scene);
+  let seed = 2983;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const choice = (a) => a[Math.floor(rand() * a.length)];
+  // Layered flat silhouettes in the shallows counter the sharp silhouettes on land.
+  const ocean = new T.MeshBasicMaterial({ map: paintSea() });
+  const horizon = shape(
+    scene,
+    new T.PlaneGeometry(32, 16),
+    new T.MeshBasicMaterial({ map: paintSunset(), transparent: true, depthWrite: false }),
+    0,
+    7.44,
+    -20.3,
+  );
+  const light = shape(
+    scene,
+    new T.PlaneGeometry(19, 9),
+    new T.MeshBasicMaterial({ map: paintShimmer(), transparent: true, depthWrite: false }),
+    -0.95,
+    -0.517,
+    -15.8,
+  );
+  light.rotation.x = -Math.PI * 0.5;
+  horizon.castShadow = light.castShadow = false;
+  horizon.renderOrder = light.renderOrder = -2;
+  const sea = shape(scene, new T.PlaneGeometry(200, 150), ocean, 0, -0.565, 0);
+  sea.rotation.x = -Math.PI * 0.5;
+  sea.castShadow = false;
+  for (let i = 0; i < 25; i++) {
+    const x = rand() * 50 - 25,
+      z = rand() * 44 - 27;
+    ell(water, choice([0x286681, 0x285368, 0x2d687e]), x, -0.575, z, 2 + rand() * 6, 0.054, rand() * 3 + 1);
+  }
+  for (let i = 0; i < 173; i++) {
+    const x = rand() * 41 - 20,
+      z = rand() * 31 - 21,
+      r = 0.21 + rand() * 0.65;
+    if (Math.abs(x) < 6 && z > -4 && z < 4) continue;
+    tube(
+      water,
+      choice([0x90b9be, 0xa9d2cf, 0x6daaa5]),
+      [
+        [x, -0.497, z],
+        [x + r * 0.5, -0.499, z + 0.07],
+        [x + r, -0.497, z],
+      ],
+      0.013 + rand() * 0.014,
+      4,
+    );
+  }
+  function rock(x, z, r) {
+    ell(world, 0x7db0b2, x, -0.538, z, r * 2.39, 0.082, r * 2.18);
+    const o = shape(
+      world,
+      new T.DodecahedronGeometry(r, 0),
+      choice([0x5b6376, 0x757983, 0x697190]),
+      x,
+      -0.47,
+      z,
+    );
+    o.scale.y = 0.61;
+    o.rotation.y = rand() * 6;
+  }
+  for (let i = 0; i < 43; i++) {
+    const x = (rand() - 0.5) * 34,
+      z = rand() * 29 - 18;
+    if ((Math.abs(x) > 8 || (Math.abs(x) > 2.57 && z < -5.6) || z > 6.05) && Math.abs(z + 9) > 1)
+      rock(x, z, 0.274 + rand() * 0.773);
+  }
+  box(world, 0x857894, 0, -0.555, 0.36, 13.7, 0.798, 9.81, 0.21);
+  box(world, 0x757885, 0, -0.171, 0.36, 13.5, 0.32, 9.65, 0.09);
+  const quay = shape(
+    scene,
+    new T.PlaneGeometry(13.415, 9.51),
+    new T.MeshLambertMaterial({ map: paintQuay() }),
+    0,
+    0.001,
+    0.36,
+  );
+  quay.rotation.x = -Math.PI * 0.5;
+  quay.castShadow = false;
+  rock(-4.44, -5.75, 0.932);
+  rock(-3.52, -5.63, 0.468);
+  rock(5.87, -5.9, 0.682);
+  rock(6.7, -5.74, 0.44);
+  rock(-5.84, 5.86, 0.749);
+  rock(5.541, 5.844, 1);
+  trap(world, -5.712, -2.678, -0.7);
+  trap(world, -4.966, -3.499, -0.79);
+  trap(world, 5.986, 2.875, 0.439);
+  const end = group(world, 0, 0, -11.64);
+  box(end, 0x796c85, 0, -0.737, 0, 13.44, 1.25, 6.418, 0.42);
+  box(end, 0x9c9b43, 0, -0.17, 0, 13.22, 0.338, 6.221, 0.221);
+  box(end, 0xca9e73, 0, -0.099, 0.774, 8.48, 0.21, 4.771, 0.061);
+  for (let i = 0; i < 23; i++) {
+    const x = rand() * 11 - 5.5;
+    const z = Math.abs(x) > 4.78 ? rand() * 4 - 2 : -1.7 - rand();
+    const r = rand() * 0.726 + 0.465;
+    ell(end, choice([0x617553, 0xad9631, 0x416962]), x, 0.198, z, r * 1.57, r * 1.779, r * 1.6);
+  }
+  tower(world);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 8; k++) {
+      const x = s * (4.68 + 0.473 * (k % 5)),
+        z = -9.16 - 0.641 * k;
+      const stone = shape(
+        world,
+        new T.DodecahedronGeometry(0.476 + 0.128 * (k % 4), 0),
+        [0x675575, 0x775f67, 0x806970][k % 3],
+        x,
+        -0.21,
+        z,
+      );
+      stone.rotation.y = k * 0.76;
+      stone.scale.y = 0.664;
+    }
+    for (let k = 0; k < 24; k++) {
+      const grass = cyl(
+        world,
+        [0xa79554, 0xeccd73, 0x6a7950][k % 3],
+        s * (4.59 + 0.544 * Math.sin(k * 7.59)),
+        0.203,
+        -9.41 - 0.181 * k,
+        0,
+        0.06,
+        0.36 + 0.113 * (k % 4),
+        4,
+      );
+      grass.rotation.z = 0.377 * Math.cos(k);
+    }
+  }
+  for (let i = 0; i < 19; i++) {
+    const x = i * 0.697 - 6.264;
+    box(world, 0x9d8b98, x, -0.237, 5.095, 0.679, 0.554, 0.342, 0.032);
+    if (Math.abs(x) > 1.27) box(world, 0xb6a3a2, x, -0.203, -4.315, 0.679, 0.5, 0.347, 0.031);
+  }
+  // Chalk dashes across the square marks the point of automatic boarding.
+  for (let i = -11; i <= 11; i++) box(world, 0xe3c7a2, i * 0.544, 0.006, -1.55, 0.211, 0.014, 0.049, 0.006);
+  for (let i = 0; i < 87; i++) {
+    const x = rand() * 12.548 - 6.274,
+      z = rand() * 8.37 - 3.98;
+    if (Math.abs(z + 1.55) < 0.341) continue;
+    box(
+      world,
+      choice([0xb3a99b, 0x9a8f80, 0x988d8b]),
+      x,
+      0.003,
+      z,
+      0.113 + rand() * 0.272,
+      0.009,
+      0.055 + rand() * 0.061,
+    );
+  }
+  for (const s of [-1, 1]) {
+    barrier(world, 3.2 * s, -4.25, 1.62 * s, 0, 2);
+    barrier(world, 6.45 * s, -4.25, 0, 1.77, 5);
+    barrier(world, 6.45 * s, 4.831, -1.58 * s, 0, 2);
+    if (s > 0) market(world, s);
+    lamp(world, s * 1.53, -3.8);
+    lamp(world, s * 1.47, -8.833);
+    for (let i = 0; i < 4; i++) bollard(world, s * 1.219, -0.1, -4.763 - i * 1.098, 0.606);
+    box(world, 0x763e36, s * 0.901, -0.342, -6.544, 0.237, 0.427, 4.667);
+    for (let i = 0; i < 8; i++) {
+      const x = s * (4.78 + rand() * 1.9),
+        z = 3.838 + rand() * 0.828;
+      ell(world, choice([0x657247, 0xa39241, 0x687a48]), x, 0.234, z, 0.789, 0.578 + rand() * 0.563, 0.714);
+      ell(world, choice([milk, gold, red]), x, 0.59, z + 0.16, 0.167, 0.177, 0.178);
+    }
+  }
+  for (let i = 0; i < 15; i++)
+    box(world, i % 3 === 0 ? 0xc5713f : 0xd79461, 0, -0.081, -4.308 - i * 0.303, 2.416, 0.164, 0.296, 0.026);
+  for (const z of [-5.064, -5.606]) {
+    for (const dir of [-1, 1])
+      box(world, 0xffe6aa, dir * 0.249, 0.006, z, 0.573, 0.018, 0.083).rotation.y = -dir * 0.48;
+  }
+  for (let j = 0; j < 68; j++) {
+    const x = (j % 2 ? 1 : -1) * (4.93 + rand() * 1.36),
+      z = 3.639 + rand() * 1.295;
+    const tuft = cyl(
+      world,
+      choice([0xb4a64f, 0xe3b752, 0x948844]),
+      x,
+      0.42,
+      z,
+      0,
+      0.09,
+      0.38 + rand() * 0.65,
+      4,
+    );
+    tuft.rotation.z = rand() - 0.5;
+  }
+  bake(world);
+  bake(water);
+  water.children[0].castShadow = false;
+  const rope = group(scene);
+  tube(
+    rope,
+    0xc78239,
+    [
+      [-6.3, 0.14, -1.52],
+      [-2, 0.08, -1.44],
+      [2, 0.08, -1.41],
+      [6.3, 0.14, -1.52],
+    ],
+    0.091,
+  );
+  for (let i = 0; i < 3; i++)
+    ring(rope, 0xffd57f, 2.966, 0.131 + i * 0.14, -1.452, 0.374 - i * 0.036, 0.079).rotation.x = Math.PI / 2;
+  for (let i = -17; i <= 17; i++)
+    box(rope, 0xffdb90, i * 0.341, 0.127, -1.429, 0.088, 0.129, 0.15, 0.02).rotation.z = -0.42;
+  bake(rope);
+  return { rope, water, ocean, horizon, light };
+}
