@@ -1,3 +1,4 @@
+import { createPort, isPort, portHint, portTick, portBark } from './port.js';
 import { locked, stepStory, storyHint, callStation, highWater } from './story.js';
 import { STATION, confine, exploreBark, townHint, tickPhoto, isWest, leaveTracks } from './town.js';
 import { clamp, mix } from './math.js';
@@ -31,6 +32,7 @@ export class Harbour {
   constructor(start = 'story') {
     this.phase = start === 'story' ? 'wake' : 'call';
     this.water = 0;
+    this.port = createPort();
     this.age = 0;
     this.time = 0;
     this.dog = {
@@ -100,7 +102,7 @@ export class Harbour {
   }
 
   get message() {
-    const town = storyHint(this) ?? townHint(this);
+    const town = portHint(this) ?? storyHint(this) ?? townHint(this);
     if (town !== null) return town;
     if (this.hintTime > 0) return this.hint;
     if (this.phase === 'call') {
@@ -133,6 +135,7 @@ export class Harbour {
 
   bark() {
     if (this.trail || this.time - this.lastBark < 0.09 || locked(this) || this.phase === 'arrival') return;
+    if (isPort(this)) return portBark(this);
     if (callStation(this)) return;
     if (this.phase === 'threshold') {
       this.lastBark = this.time;
@@ -331,12 +334,21 @@ export class Harbour {
     d.z = z;
   }
 
+  bringBath() {
+    this.enter('arrival');
+    this.houses.push({ ...house('bath', 0, 'arrival'), z: 4.5 });
+  }
+
   tick(x = 0, z = 0) {
     this.time += DT;
     this.age += DT;
     this.hintTime -= DT;
     this.water += clamp(highWater(this) - this.water, -DT * 0.24, DT * 0.24);
     if (stepStory(this, x, z, DT)) return;
+    if (portTick(this, x, z, DT)) {
+      leaveTracks(this);
+      return;
+    }
     if (this.phase === 'call') {
       this.baker.x = -1.52 + Math.sin(this.time * 2.6) * 0.32;
     }
@@ -366,8 +378,7 @@ export class Harbour {
     leaveTracks(this);
     if (this.houses.every((h) => h.mode === 'safe')) {
       if (this.phase === 'herd') {
-        this.enter('arrival');
-        this.houses.push({ ...house('bath', 0, 'arrival'), z: 4.5 });
+        if (!isWest(this.dog) && !this.card) this.enter('signal');
       } else if (this.phase === 'bath') this.enter('lookout');
     }
   }

@@ -8,8 +8,8 @@ import { Harbour } from '../src/game.js';
 import { styles } from '../src/motion.js';
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
-const { render, renderer, camera, scene, dog, baker, bird, buildings, puff, village, sun, coast } =
-  createView(canvas, true);
+const view = createView(canvas, true);
+const { render, renderer, camera, scene, dog, baker, bird, buildings, puff, village, sun, coast } = view;
 let g = new Harbour('quay');
 const webp = (el, quality = 0.87) => el.toDataURL('image/webp', quality).split(',')[1];
 const frame = (w, h) => {
@@ -86,6 +86,66 @@ window.paintFinal = () => {
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
   return webp(canvas, 0.82);
+};
+window.paintPort = (x) => {
+  g = new Harbour('quay');
+  g.enter('port');
+  g.dog.x = x;
+  g.water = 0.656;
+  frame(960, 640);
+  render(g, false, 1, 1);
+  view.east.moving.visible = false;
+  coast.world.visible = coast.quay.visible = x < 30;
+  for (const a of [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff])
+    a.visible = false;
+  setCam(1152, 1280, 640, 32);
+  camera.position.x = x;
+  const u = x - sun.target.position.x;
+  sun.target.position.x += u;
+  sun.position.x += u;
+  const cam = sun.shadow.camera;
+  const prev = [cam.left, cam.right, cam.top, cam.bottom];
+  Object.assign(cam, { left: -28, right: 28, top: 28, bottom: -28 });
+  cam.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  [cam.left, cam.right, cam.top, cam.bottom] = prev;
+  cam.updateProjectionMatrix();
+  view.east.moving.visible = true;
+  return webp(canvas, 0.86);
+};
+window.paintProps = () => {
+  if (!view.east) {
+    frame(960, 640);
+    render(g, false, 1, 1);
+  }
+  const rig = view.east,
+    items = [rig.rotor, rig.ferryboat, rig.cargo[0], rig.chimes[0], rig.mum.root, rig.flock[0].root];
+  const saved = scene.children.map((o) => o.visible);
+  const bg = scene.background,
+    fog = scene.fog;
+  scene.background = null;
+  scene.fog = null;
+  renderer.setClearColor(0, 0);
+  scene.children.forEach((o) => (o.visible = !!o.isLight));
+  const sheet = document.createElement('canvas');
+  sheet.width = 1152;
+  sheet.height = 768;
+  const ctx = sheet.getContext('2d');
+  setCam(384, 384, 192, 56);
+  for (const [i, obj] of items.entries()) {
+    const item = obj.clone();
+    item.visible = true;
+    item.position.set(0, 0, 0);
+    item.rotation.set(0, 0, 0);
+    scene.add(item);
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, (i % 3) * 384, Math.floor(i / 3) * 384);
+    scene.remove(item);
+  }
+  scene.children.forEach((o, i) => (o.visible = saved[i]));
+  scene.background = bg;
+  scene.fog = fog;
+  return webp(sheet, 0.91);
 };
 window.paintAtlas = () => {
   g = new Harbour('quay');

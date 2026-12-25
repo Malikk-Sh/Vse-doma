@@ -24,6 +24,9 @@ async function bakeAssets() {
       boarding: () => window.paintSequence('boarding'),
       voyage: () => window.paintSequence('voyage'),
       room: () => window.paintSequence('room'),
+      harbour: () => window.paintPort(22),
+      outer: () => window.paintPort(58),
+      props: () => window.paintProps(),
       actors: () => window.paintAtlas(),
       poses: () => window.paintPoses(),
     })) {

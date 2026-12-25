@@ -66,7 +66,8 @@ export function landing(h) {
 // crossing may overlap the first one, so track the last set of boots.
 export function bridgeFollow(g) {
   if (g.phase === 'walk' || g.dog.x < -5.81) return 0;
-  if (g.phase === 'arrival') return 1 - smooth(g.age / 1.35);
+  if (g.phase === 'signal') return 1 - smooth(g.age / 1.7);
+  if (['port', 'sail', 'rescue', 'sailhome', 'arrival'].includes(g.phase)) return 0;
   if (g.phase === 'lookout') return 1;
   if (g.phase === 'back') return 1 - smooth(g.age / 2.5);
   if (['homeward', 'wake', 'reply', 'threshold', 'board', 'voyage', 'win'].includes(g.phase)) return 0;
@@ -84,5 +85,14 @@ export function duskAmount(g) {
   if (['lookout', 'back', 'homeward', 'reply', 'threshold', 'board', 'voyage', 'win'].includes(g.phase))
     return 1;
   if (g.phase === 'bath') return 0.67 + 0.33 * smooth(g.age / 4);
-  return g.phase === 'arrival' ? 0.67 * smooth(g.age / 1.35) : 0;
+  if (g.phase === 'signal') return 0.14 * smooth(g.age / 5.5);
+  if (g.phase === 'port') {
+    const p = g.port;
+    return (
+      0.14 +
+      0.111 * (p.finished.filter(Boolean).length - (p.selected >= 0 ? 1 - smooth((g.time - p.stamp) / 2) : 0))
+    );
+  }
+  if (g.phase === 'sail') return 0.584 + 0.086 * smooth(g.age / 7.6);
+  return ['rescue', 'sailhome', 'arrival'].includes(g.phase) ? 0.67 : 0;
 }

@@ -14,7 +14,10 @@ export const knocks = { wake: [1.14, 1.57], lookout: [2.51, 2.94], reply: [0.67,
 export const doorway = (g) => ['reply', 'threshold', 'board'].includes(g.phase);
 export const afterBridge = (g) =>
   ['homeward', 'reply', 'threshold', 'board', 'voyage', 'win'].includes(g.phase);
-export const locked = (g) => ['wake', 'lookout', 'back', 'reply', 'board', 'voyage', 'win'].includes(g.phase);
+export const locked = (g) =>
+  ['signal', 'sail', 'sailhome', 'wake', 'lookout', 'back', 'reply', 'board', 'voyage', 'win'].includes(
+    g.phase,
+  );
 export const closeToDoor = (d) => Math.hypot(d.x - STATION, d.z - PORCH.z) < 3.05;
 export const pulse = (t, at, width) => {
   const q = (t - at) / width;
@@ -187,7 +190,10 @@ export function stepStory(g, x, z, dt) {
 export function highWater(g) {
   if (g.phase === 'walk') return 0.36;
   if (afterBridge(g)) return 1;
-  return g.houses.filter((h) => h.mode === 'safe').length * 0.29;
+  return Math.min(
+    0.95,
+    g.houses.filter((h) => h.mode === 'safe').length * 0.29 + g.port.finished.filter(Boolean).length * 0.059,
+  );
 }
 
 export function acting(g) {

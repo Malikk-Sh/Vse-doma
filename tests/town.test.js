@@ -152,6 +152,9 @@ test('Both walks, photography and the original crossing can be played in a singl
   run(g, 60, 1);
   g.bark();
   run(g, 400);
+  assert.equal(g.phase, 'signal');
+  g.bringBath();
+  run(g, 85);
   assert.equal(g.phase, 'bath');
   run(g, 18, -1);
   g.bark();

@@ -1,3 +1,4 @@
+import { Z, route, nodes } from './port.js';
 import { locked, startDay } from './story.js';
 import { cameraMask } from './direction.js';
 import { smooth } from './motion.js';
@@ -6,10 +7,13 @@ import { Harbour, DT, clamp } from './game.js';
 import { createCanvasView } from './canvas-view.js';
 import { createView } from './view.js';
 import { initSettings } from './settings.js';
+import { checkpoints } from './checkpoint.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const sound = audioBank();
+const saves = checkpoints();
+if (saves.available) $('start').lastChild.textContent = 'Продолжить';
 const photos = album();
 let canvas = $('world');
 let view;
@@ -57,7 +61,30 @@ function skipIntro() {
   document.activeElement?.blur();
 }
 $('skip').onclick = skipIntro;
+
+function chart(g) {
+  const active = ['port', 'rescue'].includes(g.phase) || (g.phase === 'walk' && g.dog.x > 5.81);
+  const el = $('chart');
+  if (el.hidden === active) el.hidden = !active;
+  if (!active) return;
+  const x = g.dog.x,
+    z = g.dog.z;
+  const u = x <= 17 ? (35 * x) / 17 : x < 38 ? 35 + (47 * (x - 17)) / 21 : 82 + (49 * (x - 38)) / 23;
+  $('pin').setAttribute('cx', clamp(u, -4, 135));
+  $('pin').setAttribute('cy', clamp(((z - Z) * 29) / 17, -37, 37));
+  const p = g.port,
+    lights = $('lights').children;
+  const next = nodes[route(g).at(-1)].job;
+  for (const [i, done] of p.finished.entries()) {
+    lights[i].setAttribute('fill', done ? '#ffd052' : '#143445');
+    lights[i].setAttribute('stroke', done ? '#ffecb3' : i === next ? '#ffbb47' : '#ccbca7');
+    lights[i].setAttribute('r', i === next ? 7.2 + Math.sin(g.time * 4) : 5.6);
+  }
+  const count = p.finished.filter(Boolean).length + ' / 4';
+  if ($('count').textContent !== count) $('count').textContent = count;
+}
 function stage() {
+  chart(game);
   const ending = game.phase === 'win',
     a = game.age;
   const next = ending
@@ -88,7 +115,8 @@ function start(e) {
   if (view.loading) return;
   sound.enable();
   resetInput();
-  game = new Harbour();
+  game = (title && saves.restore()) || new Harbour();
+  if (game.phase === 'wake') saves.clear();
   game.keyboard = e?.type === 'keydown';
   lag = 0;
   zoom = 1;
@@ -174,6 +202,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => {
+  sound.pause(document.hidden || settings.open);
   resetInput();
   since = 0;
 });
@@ -194,14 +223,10 @@ function frame(now) {
     }
     for (const ev of game.events) {
       view.onEvent(ev, game.time);
-      if (ev.type === 'bark') sound.play('bark', 0.94 + Math.random() * 0.17, 0.65);
-      else if (ev.type === 'click' || ev.type === 'shutter') sound.click(ev.type === 'shutter');
-      else if (sound.story(ev.type)) continue;
-      else if (ev.type === 'foot') {
-        const rate = ev.id === 'kiosk' ? 1.43 : ev.id === 'bath' ? 0.67 : 0.88;
-        sound.play('boot', rate, ev.id === 'kiosk' ? 0.103 : 0.166);
-      } else sound.play('boot', ev.type === 'safe' ? 1.31 : 0.87, ev.type === 'safe' ? 0.32 : 0.52);
+      sound.event(ev, game);
     }
+    saves.update(game);
+    sound.update(game);
     game.events.length = 0;
     const message = zoom === 1 ? game.message : '';
     if ($('tip').textContent !== message) $('tip').textContent = message;

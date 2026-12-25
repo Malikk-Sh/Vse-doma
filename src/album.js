@@ -209,7 +209,10 @@ export function album() {
       place = scene;
     }
     const visible =
-      !title && ['call', 'walk', 'herd', 'bath', 'homeward'].includes(g.phase) && !g.card && g.timer === null;
+      !title &&
+      ['call', 'port', 'rescue', 'walk', 'herd', 'bath', 'homeward'].includes(g.phase) &&
+      !g.card &&
+      g.timer === null;
     const a = g.time - entered;
     badge.style.opacity = visible ? String(smooth(a / 0.263) * (1 - smooth((a - 1.693) / 0.527))) : '0';
     if (!loaded) return;

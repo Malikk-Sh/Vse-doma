@@ -27,10 +27,14 @@ if (process.argv.includes('--serve')) {
   for (const [file, type] of [
     ['game.webmanifest', 'application/manifest+json'],
     ['lighthouse.svg', 'image/svg+xml'],
+    ...['port', 'aria', 'sea'].map((name) => [name + '.mp3', 'audio/mpeg']),
     ...[
       'cover',
       'portrait',
       'quay',
+      'harbour',
+      'outer',
+      'props',
       'west',
       'island',
       'actors',

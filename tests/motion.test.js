@@ -71,8 +71,10 @@ test('The bridge camera stays on the quay while input is needed, then follows th
   near(bridgeFollow(g), 0.5);
   Object.assign(g.houses[0], { mode: 'safe', age: 0 });
   near(bridgeFollow(g), 0.5);
-  g.enter('arrival');
+  g.enter('signal');
   near(bridgeFollow(g), 1);
+  g.enter('arrival');
+  near(bridgeFollow(g), 0);
   g.age = 1.35;
   near(bridgeFollow(g), 0);
   const dusk = duskAmount(g);

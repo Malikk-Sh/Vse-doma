@@ -1,3 +1,4 @@
+import { nodes, sector, passable } from './port.js';
 import { clamp, mix } from './math.js';
 import { smooth } from './motion.js';
 
@@ -34,6 +35,7 @@ export function walkable(x, z, open) {
 }
 export function confine(g, prevX, prevZ) {
   const d = g.dog;
+  if (g.phase === 'walk' && passable(d.x, d.z, true)) return;
   d.x = clamp(d.x, -32.12, 5.81);
   d.z = clamp(d.z, -3.55, 4.25);
   if (g.timer !== null) {
@@ -55,6 +57,7 @@ export function travelX(g) {
 }
 
 export function district(g) {
+  if (g.dog.x > 7) return nodes[sector(g.dog)].name;
   return g.dog.x < -20.48
     ? 'Спасательная станция'
     : g.dog.x < -7.24
@@ -96,7 +99,7 @@ export function townHint(g) {
   if (isWest(d)) return '← Двор    ·    Площадь →';
   if (d.x < -4.58 && d.z < -0.554 && !openLane(g) && d.z > -2.79)
     return 'За калиткой двор. Сначала проводи булочную';
-  if (g.phase === 'walk') return '← Во двор за булочной';
+  if (g.phase === 'walk') return '←  Во двор    ·    В порт  →';
   return null;
 }
 
@@ -127,7 +130,7 @@ export function exploreBark(g) {
 }
 
 // The viewfinder and the final print consume the same frozen pose. No
-// access to a device camera, recording API, server or persistent storage.
+// access to a device camera, recording API or server. Only pose values are saved.
 export function portrait(g) {
   const d = g.dog;
   const bark = g.time - g.lastBark < 0.41;

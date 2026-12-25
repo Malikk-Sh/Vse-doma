@@ -63,6 +63,8 @@ export function initSettings(sound, reset) {
   for (const event of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(event, sync);
   for (const event of ['fullscreenerror', 'webkitfullscreenerror'])
     document.addEventListener(event, reportFailure);
+  const music = document.getElementById('music');
+  music.onclick = () => music.setAttribute('aria-checked', String(sound.toggleMusic()));
   mute.onclick = () => {
     const muted = sound.toggle();
     mute.classList.toggle('off', muted);

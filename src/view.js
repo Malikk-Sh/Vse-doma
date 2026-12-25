@@ -1,3 +1,5 @@
+import { isPort, cart } from './port.js';
+import { archipelago } from './archipelago.js';
 import { direct, answer } from './direction.js';
 import { acting, doorway } from './story.js';
 import { makeVillage } from './village.js';
@@ -46,6 +48,7 @@ export function createView(canvas, capture = false) {
   scene.add(bounce);
   scene.add(sun.target);
   const village = makeVillage(scene);
+  let east;
   const coast = coastline(scene),
     dog = makeDog(scene),
     baker = makeBaker(scene);
@@ -285,6 +288,21 @@ export function createView(canvas, capture = false) {
       y: mix(portrait ? 1.727 : 1.279, 0.258 + 0.961 * west, zoom) + 0.942 * win,
     };
     const { x: targetX, y: targetY, z: targetZ, pitch, yaw, h } = title ? shot : direct(g, aspect, shot);
+
+    const port = isPort(g);
+    if (port || targetX > -6 || capture) {
+      east ??= archipelago(scene);
+      east.root.visible = true;
+      east.update(g, t, targetX, targetZ, h * aspect);
+    } else if (east) east.root.visible = false;
+    if (port) {
+      sun.target.position.set(targetX, 0, targetZ);
+      sun.position.set(targetX + 7.7 - dusk * 3, 9.18 - 2.85 * dusk, targetZ - 3.27 - 3.77 * dusk);
+      coast.horizon.position.x = targetX;
+      coast.light.position.x = targetX - 1;
+    }
+    coast.horizon.position.z = targetX > 7 ? -34 : -20.3;
+    coast.light.position.z = targetX > 7 ? -29 : -15.8;
     camera.top = h / 2;
     camera.bottom = -h / 2;
     camera.left = (-h * aspect) / 2;
@@ -295,7 +313,7 @@ export function createView(canvas, capture = false) {
     camera.far = distance + 82;
     scene.fog.near = distance - 0.8;
     scene.fog.far = distance + mix(21, 87, zoom);
-    coast.world.visible = coast.quay.visible = targetX > -20;
+    coast.world.visible = coast.quay.visible = targetX > -20 && targetX < 16 + (h * aspect) / 2;
     const arm = Math.cos(pitch) * distance;
     camera.position.set(
       targetX + arm * Math.sin(yaw),
@@ -322,6 +340,7 @@ export function createView(canvas, capture = false) {
       intro ? 0 : 1 - zoom + win,
       acting(g),
     );
+    if (port) dog.root.position.y = d.height || 0;
     if (intro || inside) dog.root.position.y = inside ? 0.127 : 0.052;
     if (doorway(g)) dog.root.position.y = 0.142 * smooth((0.729 - d.z) / 0.61);
     const beats = answer(g);
@@ -340,7 +359,9 @@ export function createView(canvas, capture = false) {
     baker.update(g, t);
     if (title) baker.root.visible = false;
     buildings.forEach((v, i) => {
-      const h = g.houses[i];
+      const h =
+        g.houses[i] ??
+        (port && i === 2 ? { id: 'bath', age: g.age, squash: 0, jump: false, ...cart(g) } : undefined);
       v.update(h, t, g.phase, g.age);
       if (!h) return;
       const hidden =
@@ -371,7 +392,7 @@ export function createView(canvas, capture = false) {
     bird.root.position.lerp(perch, 1 - zoom);
     observer.flap(t, false);
     observer.root.rotation.y = -0.741 + 0.34 * Math.sin(1.94 * t);
-    const smoking = g.houses[2] ? buildings[2] : buildings[0];
+    const smoking = g.houses[2] || (port && targetX > 40) ? buildings[2] : buildings[0];
     const origin = smoking.stack.getWorldPosition(chimney);
     puff.forEach((m, i) => {
       const v = (t * 0.535 + i / 7) % 1;
@@ -424,6 +445,22 @@ export function createView(canvas, capture = false) {
     renderer.render(scene, camera);
   }
   if (capture)
-    return { render, renderer, scene, camera, buildings, dog, baker, bird, puff, village, coast, sun };
+    return {
+      render,
+      renderer,
+      scene,
+      camera,
+      buildings,
+      dog,
+      baker,
+      bird,
+      puff,
+      village,
+      coast,
+      sun,
+      get east() {
+        return east;
+      },
+    };
   return { render, onEvent };
 }

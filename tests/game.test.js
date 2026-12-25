@@ -24,6 +24,9 @@ function getToBath() {
   advance(game, 60, 1);
   game.bark();
   advance(game, 400);
+  assert.equal(game.phase, 'signal');
+  game.bringBath(); // Isolate the subsequent rope tests from the ferry route.
+  advance(game, 85);
   assert.equal(game.phase, 'bath');
   advance(game, 18, -1);
   return game;
@@ -76,7 +79,7 @@ test('The bridge queues a late arrival and both houses cross safely', () => {
   advance(game, 60, 1);
   game.bark();
   let queued = false;
-  for (let i = 0; i < 480 && game.phase !== 'bath'; i++) {
+  for (let i = 0; i < 480 && game.phase !== 'signal'; i++) {
     game.tick();
     const [a, b] = game.houses;
     if (b.mode === 'queue') queued = true;
@@ -84,10 +87,10 @@ test('The bridge queues a late arrival and both houses cross safely', () => {
   }
   assert.ok(queued);
   assert.equal(game.bumps, 0);
-  assert.equal(game.phase, 'bath');
+  assert.equal(game.phase, 'signal');
   assert.deepEqual(
     game.houses.map((h) => h.mode),
-    ['safe', 'safe', 'idle'],
+    ['safe', 'safe'],
   );
 });
 test('A short tap moves a house away from the dog, with no free jump', () => {

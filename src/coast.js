@@ -61,7 +61,7 @@ export function buoy(p, x, y, z) {
     ring(p, milk, x, y, z, 0.292, 0.091, 0.636).rotation.z = (i * Math.PI) / 2 + 0.451;
 }
 function market(p, sign) {
-  const stall = group(p, sign * 7.461, 0, 0.38);
+  const stall = group(p, sign * 7.461, 0, -0.94);
   stall.rotation.y = -sign * 0.719;
   for (let i = 0; i < 8; i++)
     box(stall, i % 2 ? 0xa56543 : 0xb7714d, 0, -0.119, -0.949 + i * 0.27, 2.978, 0.188, 0.261, 0.017);
@@ -266,7 +266,7 @@ export function coastline(scene) {
   rock(5.541, 5.844, 1);
   trap(world, -5.712, -2.678, -0.7);
   trap(world, -4.966, -3.499, -0.79);
-  trap(world, 5.986, 2.875, 0.439);
+  trap(world, 5.774, -3.155, 0.439);
   const end = group(world, 0, 0, -11.64);
   box(end, 0x635876, 0, -0.737, -0.18, 13.44, 1.25, 6.418, 0.42);
   // Broken basalt escarpment, starting below the turf on both sides of the bridge.

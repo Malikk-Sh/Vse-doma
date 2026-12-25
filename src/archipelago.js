@@ -1,0 +1,664 @@
+import {
+  group,
+  bake,
+  ell,
+  box,
+  cyl,
+  tube,
+  prism,
+  ring,
+  shade,
+  glow,
+  red,
+  gold,
+  ink,
+  milk,
+} from './shapes.js';
+import { gull } from './cast.js';
+import { links, nodes, vanes, bells, docks, nest, mooring, ferry, onBoard, Z, cargoPose } from './port.js';
+import { smooth, tau } from './motion.js';
+import { mix } from './math.js';
+
+const tar = 0x493040,
+  teak = 0x994832,
+  sand = 0xe8a452,
+  jade = 0x217177,
+  spruce = 0x20515a;
+const sides = [-1, 1];
+const roofs = [0xe45531, 0x307e81, 0xdd8a41];
+function buoy(p, x, y, z, r) {
+  ring(p, 0xf14b2d, x, y, z, r, r * 0.244);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + 0.63;
+    ring(p, milk, x, y, z, r, r * 0.265, 0.366).rotation.z = a;
+  }
+}
+function post(p, x, z, h = 0.58) {
+  cyl(p, tar, x, h * 0.5 - 0.28, z, 0.126, 0.159, h + 0.56, 7);
+  cyl(p, milk, x, h - 0.14, z, 0.14, 0.14, 0.115, 7);
+  cyl(p, teak, x, h, z, 0.128, 0.139, 0.11, 7);
+}
+function shrubs(p, x, z, s) {
+  const bush = group(p, x, 0, z);
+  bush.scale.setScalar(s);
+  for (let i = 0; i < 6; i++)
+    ell(
+      bush,
+      [0x777135, 0xb59636, 0x4f7449][i % 3],
+      0.38 * Math.cos(i),
+      0.22,
+      0.29 * Math.sin(i),
+      0.72,
+      0.69 + 0.26 * Math.cos(i),
+      0.62,
+    );
+  for (let i = 0; i < 5; i++)
+    cyl(
+      bush,
+      i % 2 ? milk : gold,
+      0.61 * Math.cos(i),
+      0.62 + 0.222 * Math.cos(i),
+      0.48 * Math.sin(i),
+      0.08,
+      0.111,
+      0.27,
+      5,
+    );
+}
+function spruceTree(p, x, z, h) {
+  cyl(p, tar, x, h * 0.4, z, 0.087, 0.15, h * 0.79, 6);
+  for (let i = 0; i < 3; i++)
+    cyl(
+      p,
+      [0x224c52, 0x2a6263, 0x49775d][i],
+      x,
+      h * (0.42 + 0.2 * i),
+      z,
+      0.015,
+      h * (0.257 - 0.047 * i),
+      h * 0.46,
+      7,
+    );
+}
+function house(p, x, z, w, h, color, roof) {
+  const k = group(p, x, 0, z);
+  const dark = 0x4d353d;
+  box(k, color, 0, h * 0.5, 0, w, h, w * 0.66);
+  for (const side of sides) {
+    box(k, dark, side * (w * 0.5 - 0.046), h * 0.5, w * 0.33, 0.117, h, 0.105);
+    box(k, roof, side * w * 0.287, h + 0.23 * w, 0, w * 0.739, 0.156, w * 0.82).rotation.z = -side * 0.685;
+    box(k, dark, side * w * 0.287, h + 0.23 * w, w * 0.427, w * 0.754, 0.19, 0.09).rotation.z = -side * 0.685;
+    box(k, dark, 0.228 * w * side, h * 0.57, 0.34 * w, 0.56, 0.81, 0.091);
+    box(k, 0xffcb76, 0.228 * w * side, h * 0.57, 0.34 * w + 0.05, 0.45, 0.69, 0.067);
+    box(k, dark, 0.228 * w * side, h * 0.57, 0.34 * w + 0.11, 0.06, 0.7, 0.04);
+  }
+  prism(
+    k,
+    color,
+    [
+      [-w * 0.5, 0],
+      [w * 0.5, 0],
+      [0, w * 0.461],
+    ],
+    0,
+    h,
+    w * 0.34,
+    0.11,
+    0,
+  );
+  box(k, tar, 0, h * 0.169, 0.35 * w, w + 0.06, 0.106, 0.08);
+  cyl(k, teak, w * 0.32, h + 0.41 * w, -0.24 * w, 0.19, 0.216, 0.79, 6);
+}
+function flags(p, x, z, w, h) {
+  for (const a of [-1, 1]) post(p, x + (a * w) / 2, z, h);
+  tube(
+    p,
+    tar,
+    [
+      [x - w / 2, h, z],
+      [x, h - 0.44, z],
+      [x + w / 2, h, z],
+    ],
+    0.028,
+  );
+  for (let i = 0; i < 11; i++) {
+    const u = (i + 0.5) / 11;
+    prism(
+      p,
+      [red, milk, gold, jade][i % 4],
+      [
+        [-0.194, 0],
+        [0.194, 0],
+        [0, -0.441],
+      ],
+      x + (u - 0.5) * w,
+      h - 1.76 * u * (1 - u),
+      z,
+      0.047,
+      0,
+    );
+  }
+}
+function base(n, i, parent) {
+  const p = group(parent, n.x, 0, n.z);
+  const table = [
+    [0xc1794a, 0xb87042, 0xc58254],
+    [0xd0a76e, 0xc8a06a, 0xd3a877],
+    [0xc78252, 0xbc7544, 0xc47a54],
+    [0xab6648, 0xbd7d57, 0xb67550],
+    [0xd8b364, 0xd4aa6e, 0xdabe7d],
+    [0xad6d50, 0x9f6448, 0xb87552],
+    [0xb07552, 0xad6d50, 0xc28559],
+  ][i - 1];
+  box(p, 0x544052, 0, -0.52, 0, 13.19, 0.86, 10.64, 0.285);
+  for (let k = 0; k < 26; k++) {
+    const x = -6.25 + 0.5 * k;
+    box(p, table[(k * 7 + Math.floor(k / 5)) % 3], x, -0.097, 0, 0.49, 0.185, 10.47);
+    const v = ((k * 13) % 9) - 4;
+    if (i !== 5) box(p, tar, x, -0.004, v, 0.478, 0.009, 0.019);
+    for (const a of sides) {
+      cyl(p, 0x794735, x, 0.008, 4.809 * a, 0.033, 0.036, 0.012, 5);
+      if (k % 2 === 1) box(p, i === 5 ? 0xb18757 : teak, x - 0.238, -0.172, 5.25 * a, 0.957, 0.347, 0.15);
+    }
+  }
+  for (const s of sides)
+    for (const e of sides) {
+      for (const a of [2.26, 4.86]) post(p, 6.43 * s, e * a);
+      tube(
+        p,
+        tar,
+        [
+          [6.43 * s, 0.52, e * 2.26],
+          [6.43 * s, 0.282, e * 3.59],
+          [6.43 * s, 0.52, e * 4.86],
+        ],
+        0.041,
+      );
+      shrubs(p, s * 5.96, 4.89 * e, 0.88);
+    }
+  if (i !== 5)
+    for (let k = -2; k <= 2; k += 4) {
+      ring(p, ink, k * 2, -0.168, 5.371, 0.296, 0.092);
+      box(p, milk, k * 2, 0.056, 5.184, 0.086, 0.128, 0.46);
+    }
+  return p;
+}
+function bridge(p, i, j) {
+  const a = nodes[i],
+    b = nodes[j],
+    long = a.x === b.x;
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const k = group(p, (a.x + b.x) * 0.5, 0, (a.z + b.z) * 0.5);
+  if (!long) k.rotation.y = Math.PI / 2;
+  const size = Math.hypot(dx, dz) - (long ? 10.3 : 13) + (!i ? 0.56 : 0);
+  const count = Math.ceil(size / 0.42);
+  for (let n = 0; n < count; n++) {
+    const z = ((n + 0.5 - count / 2) * size) / count;
+    box(
+      k,
+      n % 4 ? 0xbb774c : 0xdb9355,
+      0.025 * Math.sin(n * 2),
+      -0.089,
+      z,
+      3.719,
+      0.178,
+      size / count - 0.014,
+    );
+    for (const s of sides) box(k, n % 3 ? milk : gold, s * 1.417, 0.014, z, 0.108, 0.023, 0.276);
+  }
+  for (const s of sides) {
+    const x = s * 1.814;
+    box(k, tar, x, -0.29, 0, 0.195, 0.38, size);
+    const spans = Math.ceil(size / 2.5);
+    for (let b = 0; b <= spans; b++) {
+      const z = (b / spans - 0.5) * (size - 0.34);
+      post(k, x, z, 0.64);
+      if (b)
+        tube(
+          k,
+          0x78403a,
+          [
+            [x, 0.58, z],
+            [x, 0.386, z - ((size - 0.34) / spans) * 0.5],
+            [x, 0.58, z - (size - 0.34) / spans],
+          ],
+          0.042,
+          5,
+        );
+    }
+  }
+}
+function mill(p, moving) {
+  const k = group(p, 5.06, 0, -3.775);
+  cyl(k, milk, 0, 1.88, 0, 0.84, 1.37, 3.86, 9);
+  cyl(k, teak, 0, 0.36, 0, 1.358, 1.41, 0.577, 9);
+  cyl(k, red, 0, 4.445, 0, 0.012, 1.338, 1.63, 9);
+  cyl(k, tar, 0, 3.697, 0, 1.38, 1.38, 0.22, 9);
+  cyl(k, teak, 0, 2.127, 0, 1.23, 1.23, 0.128, 9);
+  for (let i = 0; i < 9; i++) {
+    const a = (i * tau) / 9;
+    box(k, spruce, 1.016 * Math.sin(a), 2.63, 1.016 * Math.cos(a), 0.324, 0.686, 0.108).rotation.y = a;
+  }
+  ell(k, gold, 0, 5.261, 0, 0.289, 0.339, 0.289);
+  const rotor = group(moving, 22.06, 3.67, nodes[2].z - 2.416);
+  for (let i = 0; i < 4; i++) {
+    const arm = group(rotor);
+    arm.rotation.z = (i * Math.PI) / 2;
+    box(arm, tar, 0, 1.38, 0, 0.123, 2.78, 0.154);
+    box(arm, milk, 0.362, 1.879, 0, 0.638, 1.823, 0.088);
+    box(arm, red, 0.36, 2.539, 0.056, 0.644, 0.281, 0.067);
+    for (let j = 0; j < 4; j++) box(arm, teak, 0.33, 1.068 + j * 0.336, 0.061, 0.656, 0.049, 0.043);
+  }
+  cyl(rotor, gold, 0, 0, 0.053, 0.269, 0.292, 0.59).rotation.x = Math.PI / 2;
+  house(p, -4.801, -4.641, 2.21, 1.96, 0xf4bc6c, jade);
+  spruceTree(p, -5.631, -2.066, 3.704);
+  return bake(rotor);
+}
+function arch(p, moving, pos, i) {
+  const col = roofs[i];
+  const k = group(p, pos.x - 38, 0, -4.464);
+  for (const s of sides) {
+    box(k, teak, s * 1.053, 1.652, 0, 0.268, 3.31, 0.479);
+    box(k, tar, s * 1.053, 0.312, 0, 0.449, 0.62, 0.586);
+    box(k, tar, s * 0.862, 2.481, 0, 0.148, 1.011, 0.209).rotation.z = s * 0.654;
+    box(k, col, s * 0.681, 3.492, 0, 1.69, 0.216, 1.416).rotation.z = -s * 0.58;
+  }
+  prism(
+    k,
+    sand,
+    [
+      [-1.21, 0],
+      [1.21, 0],
+      [0, 0.847],
+    ],
+    0,
+    3.068,
+    0,
+    0.818,
+    0,
+  );
+  box(k, tar, 0, 3.032, 0, 2.775, 0.274, 0.99);
+  const b = group(moving, pos.x, 2.88, nodes[3].z - 4.371);
+  cyl(b, 0x925332, 0, -0.423, 0, 0.092, 0.17, 0.912);
+  cyl(b, 0xc68830, 0, -1.152, 0, 0.359, 0.629, 0.968);
+  cyl(b, gold, 0, -1.616, 0, 0.638, 0.781, 0.318);
+  cyl(b, 0x9b4726, 0, -1.568, 0, 0.662, 0.691, 0.068);
+  ell(b, tar, 0, -1.872, 0, 0.316, 0.48, 0.316);
+  const disc = group(p, pos.x - 38, 0, pos.z - nodes[3].z + 0.69);
+  cyl(disc, tar, 0, 0.016, 0, 1.237, 1.232, 0.026, 24);
+  cyl(disc, col, 0, 0.041, 0, 1.148, 1.171, 0.033, 24);
+  for (let j = 0; j <= i; j++) box(disc, milk, (j - i * 0.5) * 0.371, 0.066, 0, 0.184, 0.023, 1.018);
+  return bake(b);
+}
+function shipyard(k) {
+  const crane = group(k, -5.169, 0, -3.74);
+  cyl(crane, tar, 0, 0.474, 0, 0.77, 0.94, 1.14, 8);
+  for (const s of sides) {
+    box(crane, 0xe68c24, 0.423 * s, 2.269, 0, 0.27, 3.52, 0.68).rotation.z = 0.095 * s;
+    box(crane, teak, 0, 2.57, 0, 0.176, 2.846, 0.277).rotation.z = s * 0.254;
+  }
+  box(crane, tar, 0, 3.93, 0, 1.634, 0.283, 1.383);
+  box(crane, gold, 0, 4.48, 0, 1.362, 1.353, 1.16);
+  box(crane, spruce, 0, 4.581, 0.589, 1.142, 0.763, 0.11);
+  box(crane, red, -0.166, 5.18, 0, 1.885, 0.178, 1.477);
+  box(crane, 0xe18b21, 2.04, 4.212, 0, 4.796, 0.413, 0.363).rotation.z = 0.387;
+  tube(
+    crane,
+    ink,
+    [
+      [0, 5.32, 0],
+      [2.11, 5.228, 0],
+      [4.239, 5.191, 0],
+      [4.239, 2.589, 0],
+    ],
+    0.04,
+  );
+  ring(crane, tar, 4.251, 2.342, 0, 0.24, 0.062, 5.18);
+  house(k, 4.896, -4.564, 2.45, 1.663, 0xd1643b, spruce);
+  for (const s of sides) {
+    for (let i = 0; i < 3; i++)
+      ring(k, ink, 5.65 * s, 0.146 + 0.253 * i, 3.43, 0.418, 0.144).rotation.x = Math.PI / 2;
+  }
+  for (const v of docks) {
+    const q = group(k, v.x - 17, 0.024, v.z - nodes[4].z);
+    box(q, ink, 0, 0, 0, 1.84, 0.041, 1.84);
+    for (let i = -2; i <= 2; i++) box(q, gold, i * 0.305, 0.024, 0, 0.144, 0.017, 1.65).rotation.y = 0.165;
+  }
+}
+function crate(p) {
+  const root = group(p);
+  box(root, tar, 0, 0.69, 0, 1.356, 1.347, 1.32);
+  for (let i = -2; i <= 2; i++) {
+    box(root, sand, i * 0.244, 0.701, 0.656, 0.231, 1.24, 0.088);
+    box(root, sand, i * 0.244, 1.354, 0, 0.231, 0.067, 1.286);
+  }
+  for (const s of sides) {
+    box(root, teak, 0.655 * s, 0.692, 0, 0.107, 1.337, 1.411);
+    box(root, 0xfbc671, 0, 0.687 + s * 0.566, 0.735, 1.433, 0.161, 0.155);
+    box(root, spruce, 0.385 * s, 1.415, 0, 0.128, 0.071, 1.432);
+    box(root, teak, 0, 0.719, 0.737, 0.126, 1.643, 0.119).rotation.z = s * 0.835;
+  }
+  return bake(root);
+}
+function boat(p) {
+  const f = group(p);
+  box(f, 0x854031, 0, -0.183, 0, 4.747, 0.556, 3.016, 0.26);
+  box(f, 0x267481, 0, -0.014, 0, 4.766, 0.316, 3.166, 0.134);
+  box(f, milk, 0, 0.104, 0, 4.811, 0.098, 3.177, 0.066);
+  for (let i = -6; i <= 6; i++) box(f, i % 2 ? sand : 0xd08b4e, i * 0.36, 0.139, 0, 0.351, 0.07, 2.973);
+  for (const side of sides) {
+    for (const a of [-1, 0, 1]) post(f, 1.959 * a, 1.464 * side, 0.61);
+    box(f, teak, 0, 0.557, 1.461 * side, 4.221, 0.105, 0.139);
+    for (const a of sides) ring(f, ink, 1.609 * side, 0.041, 1.634 * a, 0.27, 0.078);
+  }
+  buoy(f, 0.41, 0.348, 1.672, 0.325);
+  box(f, tar, -1.835, 1.41, -1.358, 0.083, 2.92, 0.1);
+  prism(
+    f,
+    red,
+    [
+      [-1.235, 0.163],
+      [0, 0.336],
+      [0, -0.36],
+    ],
+    -1.837,
+    2.561,
+    -1.359,
+    0.08,
+    0,
+  );
+  ell(f, gold, -1.835, 2.959, -1.358, 0.192, 0.192, 0.192);
+  return bake(f);
+}
+function fishing(k) {
+  house(k, -4.063, -4.413, 3.244, 2.495, 0xffac55, red);
+  house(k, 4.077, -4.516, 2.66, 1.841, jade, spruce);
+  flags(k, -3.56, -2.524, 4.616, 2.2);
+  for (let i = 0; i < 5; i++) {
+    const x = -5.417 + i * 0.88;
+    ell(k, 0x67a8b1, x, 0.231, -2.618, 0.366, 0.452, 0.918);
+    prism(
+      k,
+      jade,
+      [
+        [-0.183, 0],
+        [0.183, 0],
+        [0, 0.351],
+      ],
+      x,
+      0.112,
+      -3.026,
+      0.144,
+      0,
+    );
+  }
+  for (const s of sides)
+    for (let j = 0; j < 3; j++) {
+      const x = 3.339 * s + j * 0.684 * s;
+      cyl(k, teak, x, 0.405, 4.687, 0.35, 0.331, 0.814, 8);
+      cyl(k, tar, x, 0.582, 4.687, 0.364, 0.364, 0.13, 8);
+      cyl(k, sand, x, 0.782, 4.687, 0.364, 0.364, 0.117, 8);
+    }
+}
+function reef(k) {
+  for (let i = 0; i < 15; i++) {
+    const v = i * 2.399;
+    const stone = cyl(
+      k,
+      i % 2 ? 0x777082 : 0x514f68,
+      Math.sin(v) * 4.142,
+      -0.18,
+      5.206 + Math.cos(v) * 0.48,
+      0.53,
+      0.968,
+      1.285 + 0.553 * Math.sin(v),
+      6,
+    );
+    stone.rotation.z = 0.257 * Math.sin(v * 4);
+  }
+  for (let i = 0; i < 6; i++)
+    spruceTree(k, 2.516 + i * 0.718, -4.97 - 0.368 * Math.cos(i), 2.33 + 1.279 * Math.sin(i));
+  const basket = group(k, nest.x - 38, 0, nest.z - nodes[5].z);
+  for (let i = 0; i < 3; i++)
+    ring(basket, i === 1 ? sand : teak, 0, 0.156 + 0.159 * i, 0, 0.864 + 0.068 * i, 0.152).rotation.x =
+      Math.PI / 2;
+  for (let i = 0; i < 13; i++) {
+    const a = (tau * i) / 13;
+    box(basket, sand, 0.997 * Math.sin(a), 0.381, 0.997 * Math.cos(a), 0.074, 0.604, 0.087).rotation.z =
+      Math.sin(a) * 0.488;
+  }
+}
+function landing(k, back) {
+  house(k, 3.925, -4.48, 3.17, 2.43, jade, red);
+  for (let i = 0; i < 4; i++) {
+    const x = 2.519 + 0.874 * i;
+    box(k, tar, x, 3.21, -2.928, 0.738, 0.872, 0.354);
+    cyl(k, 0x6a7283, x, 3.21, -2.673, 0.268, 0.268, 0.48, 10).rotation.x = Math.PI / 2;
+  }
+  flags(k, -4.128, -3.11, 3.824, 2.93);
+  post(k, mooring.x - 38, -1.513, 1.964);
+  buoy(k, mooring.x - 38, 1.21, -1.313, 0.581);
+  for (let i = 0; i < 3; i++)
+    for (const s of sides)
+      box(k, milk, 2.484 + i * 0.973, 0.029, s * 0.188, 0.666, 0.036, 0.099).rotation.y = s * 0.624;
+  bridge(back, 6, 7);
+}
+function cape(k) {
+  for (let i = 0; i < 8; i++) {
+    const x = i - 5.22;
+    spruceTree(k, x, -4.9 + 0.3 * Math.cos(i), 2.173 + 1.613 * Math.cos(i * 2));
+  }
+  flags(k, 3.111, -3.957, 5.135, 2.663);
+  for (let i = 0; i < 4; i++) {
+    const towel = group(k, 1.714 + i * 0.964, 1.67, -3.852);
+    towel.rotation.z = Math.cos(i * 3) * 0.131;
+    box(towel, i % 2 ? jade : milk, 0, 0, 0, 0.796, 1.283, 0.041);
+    for (const e of sides) box(towel, i % 2 ? milk : red, 0, 0.478 * e, 0.036, 0.798, 0.143, 0.032);
+  }
+  for (const s of sides) {
+    for (let i = 0; i < 4; i++) shrubs(k, (2.25 + i * 0.882) * s, 4.66, 0.814 + 0.247 * Math.cos(i));
+  }
+  for (let i = -1; i <= 1; i++)
+    for (const s of sides)
+      box(k, 0xffdd95, -3.71 + 1.14 * i, 0.017, s * 0.21, 0.696, 0.027, 0.142).rotation.y = -s * 0.69;
+}
+function skyline(k) {
+  // Unreachable skerries and rows of painted warehouses break up the horizon.
+  for (const [x, z, r] of [
+    [11, -23, 3.6],
+    [24, -25, 4.12],
+    [33, -26, 5.1],
+    [47, -23, 3.42],
+    [56, -12, 4.9],
+    [69, -11, 5.184],
+    [74, -4, 3.6],
+    [28, 12, 1.69],
+    [47, 11, 2.45],
+    [25, -5, 1.42],
+    [8, 15, 2.163],
+    [49, 23, 2.72],
+    [56, 18, 4.1],
+    [34, 30, 4.3],
+  ]) {
+    const islet = group(k, x, -0.217, z);
+    cyl(islet, 0x555568, 0, 0, 0, r * 0.849, r, 0.926, 9);
+    cyl(islet, 0x8e914c, 0, 0.373, 0, r * 0.736, r * 0.884, 0.513, 9);
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.378;
+      const rock = cyl(
+        islet,
+        i % 2 ? 0x68677b : 0x777381,
+        r * Math.cos(a),
+        0.031,
+        r * Math.sin(a),
+        0.34,
+        0.864,
+        1.31,
+        6,
+      );
+      rock.rotation.z = 0.167 * Math.cos(a);
+    }
+    for (let i = -1; i <= 1; i++) spruceTree(islet, r * 0.424 * i, 0, r * (0.835 + 0.29 * Math.sin(x + i)));
+    if (r > 3)
+      house(islet, 0.04, r * 0.34, 2.23, r * 0.58, [0xffb451, 0x399291, 0xe96835][x % 3], roofs[(x + 1) % 3]);
+  }
+}
+function windrose(k, moving) {
+  const arms = [],
+    flows = [];
+  const path = [{ x: 11.42, z: vanes[0].z }, ...vanes, { x: 22, z: vanes.at(-1).z }];
+  for (let i = 0; i < 5; i++) {
+    const a = path[i],
+      b = path[i + 1];
+    const p = group(k, (a.x + b.x) * 0.5, 0.015, (a.z + b.z) * 0.5);
+    const length = Math.hypot(a.x - b.x, a.z - b.z);
+    if (a.x === b.x) p.rotation.y = Math.PI / 2;
+    box(p, tar, 0, 0, 0, length, 0.043, 0.384);
+    const f = group(moving, p.position.x, 0.053, p.position.z);
+    f.rotation.y = p.rotation.y;
+    box(f, 0xffcd38, 0, 0, 0, length, 0.036, 0.257);
+    box(f, milk, 0, 0.02, 0, length, 0.022, 0.097);
+    flows.push(bake(f));
+  }
+  for (const v of vanes) {
+    cyl(k, tar, v.x, 0.047, v.z, 1.128, 1.188, 0.089, 24);
+    cyl(k, spruce, v.x, 0.097, v.z, 1.036, 1.055, 0.052, 24);
+    const x = group(moving, v.x, 0.154, v.z);
+    box(x, milk, 0, 0, 0.23, 0.265, 0.059, 0.967);
+    for (const s of sides) box(x, milk, s * 0.275, 0, -0.384, 0.915, 0.064, 0.235).rotation.y = -s * 0.814;
+    arms.push(bake(x));
+  }
+  return { arms, flows };
+}
+export function archipelago(scene) {
+  const root = group(scene),
+    land = group(root),
+    moving = group(root),
+    back = group(root);
+  for (const [i, j] of links) bridge(land, i, j);
+  const plots = nodes.map((n, i) => (i ? base(n, i, land) : null));
+  fishing(plots[1]);
+  const rotor = mill(plots[2], moving);
+  const chimes = bells.map((pos, i) => arch(plots[3], moving, pos, i));
+  const halos = bells.map((v) => glow(moving, v.x, 1.47, nodes[3].z - 3.52, 5.61));
+  const pools = bells.map((v) => glow(moving, v.x, 0.239, v.z + 0.836, 3.23));
+  shipyard(plots[4]);
+  reef(plots[5]);
+  landing(plots[6], back);
+  cape(plots[7]);
+  skyline(land);
+  const { arms, flows } = windrose(land, moving);
+  const guide = glow(moving, 0, 0.26, 0, 3.58);
+  const lights = Array.from({ length: 4 }, (_, i) =>
+    glow(moving, 40.519 + 0.874 * i, 3.211, Z - 2.36, 2.629),
+  );
+  const call = glow(moving, mooring.x, 1.289, Z - 1.16, 4.2);
+  const ferryboat = boat(moving);
+  const froth = sides.flatMap((s) =>
+    Array.from({ length: 4 }, () => ell(moving, milk, 0, 0, 0, 1, 0.041, 0.19)),
+  );
+  const lines = docks.map(() => cyl(moving, tar, 0, 0, 0, 0.027, 0.027, 1, 6));
+  const cargo = docks.map(() => crate(moving)),
+    freight = docks.map(() => glow(moving, 0, 1.505, 0, 3.03));
+  const flock = Array.from({ length: 3 }, () => gull(moving));
+  const mum = gull(moving);
+  mum.root.position.set(nest.x, 0.42, nest.z);
+  mum.root.scale.setScalar(1.748);
+  const flying = Array.from({ length: 4 }, () => gull(moving));
+  const shadeSpots = flock.map(() => shade(moving, 0.74, 0.5, 0.058));
+  bake(back);
+  // Bake per pier. WebGL skips piers that fall outside the camera frustum.
+  for (const k of plots.slice(1)) bake(k);
+  const shore = group(land);
+  for (const k of [...land.children]) if (!plots.includes(k) && k !== shore) shore.attach(k);
+  bake(shore);
+
+  function update(g, t, x, z, width) {
+    const p = g.port;
+    back.visible = g.phase === 'walk';
+    const spin = p.finished[0] ? Math.max(0, g.time - p.millStart) : 0;
+    rotor.rotation.z = -(0.72 + t * 0.023 + spin * 2.7);
+    arms.forEach((v, i) => {
+      v.rotation.y = -Math.PI * 0.5 * (p.rot[i] - smooth(p.turning[i] / 0.24));
+    });
+    flows.forEach((v, i) => (v.visible = i <= p.live));
+    guide.visible = p.live < 4;
+    if (guide.visible) {
+      const n = vanes[p.live];
+      guide.position.set(n.x, 0.29, n.z);
+      guide.material.opacity = 0.88 + 0.35 * Math.cos(4.4 * t);
+    }
+    lights.forEach((v, i) => (v.visible = p.finished[i]));
+    call.visible = p.finished.every(Boolean) && g.phase === 'port';
+    chimes.forEach((v, i) => {
+      const win = g.time - p.stamp - i * 0.31;
+      const cheer = p.selected === 1 && win > 0 && win < 2.367;
+      const lit = p.flash === i || cheer;
+      v.rotation.z = lit ? 0.58 * Math.sin((cheer ? win : p.flashTime) * 11) : 0.022 * Math.cos(t * 2 + i);
+      halos[i].visible = pools[i].visible = lit;
+      halos[i].material.opacity = 2.15;
+      pools[i].material.opacity = 2.06;
+    });
+    p.crates.forEach((v, i) => {
+      const pose = cargoPose(g, i),
+        { x, z, y } = pose;
+      cargo[i].position.set(x, y, z);
+      cargo[i].rotation.z = pose.roll;
+      freight[i].position.set(x, y + 1.62, z);
+      freight[i].visible = v.done && v.age >= 0.4 && !p.finished[2];
+      const line = lines[i];
+      line.visible = pose.line;
+      if (line.visible) {
+        const end = cargo[i].position.clone();
+        end.y += 1.38;
+        line.position.set(16.07, 5.19, 15.81);
+        const delta = end.clone().sub(line.position);
+        line.scale.y = delta.length();
+        line.position.lerp(end, 0.5);
+        line.quaternion.setFromUnitVectors(line.up, delta.normalize());
+      }
+    });
+    mum.flap(t, p.selected === 3 && g.time - p.stamp < 2.6);
+    mum.root.rotation.y = -0.699 + 0.286 * Math.sin(1.83 * t);
+    p.chicks.forEach((c, i) => {
+      const bird = flock[i],
+        jump = Math.max(0, Math.sin((c.walk ? 12 : 3.58) * t + i * 2.17));
+      bird.root.position.set(c.x, (c.walk ? 0.295 : 0.186) * jump, c.z);
+      bird.root.scale.setScalar(p.finished[3] ? 1.04 : 1.239);
+      bird.root.rotation.y = c.yaw ?? 0.68 * Math.cos(t + i);
+      bird.flap(t + i, c.walk || jump > 0.59);
+      shadeSpots[i].position.set(c.x, 0.03, c.z);
+    });
+    flying.forEach((bird, i) => {
+      const v = (t * 0.092 + i * 0.061) % 1;
+      bird.root.visible = x > 6 && width > 7;
+      bird.root.position.set(
+        1.1 * x - 5 + (v - 0.5) * Math.max(36, width * 1.7),
+        3.49 + 0.46 * Math.cos(t * 2 + i),
+        z - 4.1 + 1.44 * Math.sin(i * 3.4 + t * 0.674),
+      );
+      bird.root.rotation.y = 1.556;
+      bird.flap(t * 0.58 + i, true);
+    });
+    const pos = ferry(g);
+    ferryboat.visible = g.phase !== 'walk';
+    ferryboat.position.set(pos.x, 0.016 * Math.sin(t * 3.627), pos.z);
+    ferryboat.rotation.z = 0.013 * Math.sin(t * 3.3);
+    froth.forEach((v, i) => {
+      v.visible = onBoard(g);
+      if (!v.visible) return;
+      const s = i < 4 ? -1 : 1;
+      const a = (t * 1.23 + i * 0.25) % 1,
+        late = g.phase === 'sailhome' && g.age >= 4.4;
+      v.position.set(
+        pos.x + (late ? 1.77 * s : (g.phase === 'sail' ? 1 : -1) * (0.87 - 3.91 * a)),
+        g.water * 0.513 - 0.52,
+        pos.z + (late ? 1.31 + a * 1.627 : s * (1.74 + 0.434 * a)),
+      );
+      v.scale.x = 0.92 * Math.sin(a * Math.PI);
+      v.rotation.y = late ? Math.PI / 2 : s * 0.184;
+    });
+  }
+  return { root, land, moving, back, update, rotor, chimes, cargo, ferryboat, mum, flock };
+}

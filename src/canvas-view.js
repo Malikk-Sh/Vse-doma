@@ -1,3 +1,5 @@
+import { isPort } from './port.js';
+import { canvasPort } from './canvas-port.js';
 import { paintScene } from './canvas-story.js';
 import { cellW, cellH, boards } from './storyboard.js';
 import { answer } from './direction.js';
@@ -29,7 +31,20 @@ export function createCanvasView(canvas, problem) {
       img.src = './' + name + '.webp';
     });
   }
-  Promise.all([order[0], 'quay', 'west', 'actors', 'island', order[1], ...Object.keys(boards)].map(load))
+  Promise.all(
+    [
+      order[0],
+      'quay',
+      'harbour',
+      'outer',
+      'props',
+      'west',
+      'actors',
+      'island',
+      order[1],
+      ...Object.keys(boards),
+    ].map(load),
+  )
     .then(() => {
       ready = true;
       start.disabled = false;
@@ -70,6 +85,10 @@ export function createCanvasView(canvas, problem) {
     ctx.fillStyle = '#193749';
     ctx.fillRect(0, 0, width, height);
     if (!ready) return;
+    if (!title && isPort(g)) {
+      waves.length = 0;
+      return canvasPort(ctx, images, g, width, height, t);
+    }
     const fit = (img, scale, opacity = 1) => {
       const dx = img.width * scale,
         dy = img.height * scale;

@@ -169,7 +169,8 @@
         left: 50%;
         bottom: max(2.6vh, env(safe-area-inset-bottom));
         transform: translateX(-50%);
-        white-space: nowrap;
+        white-space: normal;
+        width: max-content;
         font-size: clamp(12px, 2.4vh, 19px);
         font-weight: 550;
         padding: 0.62em 1.2em 0.69em;
@@ -394,6 +395,19 @@
           font-size: 21px;
         }
       }
+      #chart {
+        position: absolute;
+        left: max(2vw, env(safe-area-inset-left));
+        top: max(2vh, env(safe-area-inset-top));
+        width: clamp(103px, min(32vw, 29vh), 183px);
+        pointer-events: none;
+        filter: drop-shadow(0 2px 6px #19344f42);
+      }
+      #chart:not([hidden]) + #place {
+        top: calc(max(2vh, env(safe-area-inset-top)) + clamp(63px, min(19.2vw, 17.4vh), 110px));
+        left: max(2.5vw, env(safe-area-inset-left));
+        font-size: clamp(13px, 3.54vh, 22px);
+      }
       #place {
         position: absolute;
         top: max(4vh, env(safe-area-inset-top));
@@ -608,6 +622,54 @@
     <main>
       <button id="skip" type="button" aria-label="Пропустить вступление">Пропустить ›</button>
       <div id="finalMark" aria-hidden="true"></div>
+      <div id="chart" hidden>
+        <svg viewBox="0 0 160 94" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect
+            x="1"
+            y="1"
+            width="158"
+            height="90"
+            rx="18"
+            fill="#122f43"
+            fill-opacity=".85"
+            stroke="#ffe0a6"
+            stroke-opacity=".58"
+          />
+          <g transform="translate(15 46)">
+            <path
+              d="M0 0H82M35 0V-29H82V29H35V0"
+              fill="none"
+              stroke="#f6ddb5"
+              stroke-width="3"
+              stroke-linejoin="round"
+              opacity=".8"
+            />
+            <path d="M82 0H131" stroke="#fff4da" stroke-dasharray="3 4" stroke-width="2" />
+            <g fill="#e1b478">
+              <circle r="4" />
+              <circle cx="35" r="4" />
+              <circle cx="82" r="6" />
+            </g>
+            <path fill="#f17442" d="M124 7V-2H120L131-11L142-2H138V7Z" />
+            <g id="lights" fill="#143445" stroke="#f1dbb8" stroke-width="2.2">
+              <circle cx="35" cy="-29" r="6" />
+              <circle cx="82" cy="-29" r="6" />
+              <circle cx="35" cy="29" r="6" />
+              <circle cx="82" cy="29" r="6" />
+            </g>
+            <text
+              id="count"
+              x="125"
+              y="31"
+              font-size="13"
+              fill="#fff1d2"
+              font-weight="700"
+              text-anchor="middle"
+            ></text>
+            <circle id="pin" r="5.1" fill="#ed4736" stroke="#fff6e2" stroke-width="2.6" />
+          </g>
+        </svg>
+      </div>
       <div id="place"></div>
       <div id="album">
         <button id="savePrint" type="button" aria-label="Сохранить фото в формате PNG">
@@ -705,7 +767,15 @@
           <path id="volume" d="M16 9Q18.6 12 16 15M19 6Q24 12 19 18" />
           <path id="muteX" d="M16 10L21 15M16 15L21 10" />
         </svg>
-        Звук
+        Весь звук
+      </button>
+      <button id="music" class="row" role="switch" aria-checked="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 17V6L20 3V15M8 10L20 7" />
+          <ellipse cx="5" cy="18" rx="3" ry="2.5" />
+          <ellipse cx="17" cy="16" rx="3" ry="2.5" />
+        </svg>
+        Музыка
       </button>
       <button class="play" id="done">Готово</button>
     </dialog>

@@ -1,15 +1,81 @@
 import bark from './audio/bark.mp3';
+import answer from './audio/answer.mp3';
 import boot from './audio/boot.mp3';
+import deck from './audio/deck.mp3';
+import board from './audio/board.mp3';
+import horn from './audio/horn.mp3';
+import creak from './audio/creak.mp3';
+import latch from './audio/latch.mp3';
+import click from './audio/click.mp3';
+import shutter from './audio/shutter.mp3';
+import knock from './audio/knock.mp3';
+import bell from './audio/bell.mp3';
+import rope from './audio/rope.mp3';
+import splash from './audio/splash.mp3';
+import gull from './audio/gull.mp3';
 
-// Unlock on user gesture. Decoding must never hold up movement or input.
+const files = {
+  bark,
+  answer,
+  boot,
+  deck,
+  board,
+  horn,
+  creak,
+  latch,
+  click,
+  shutter,
+  knock,
+  bell,
+  rope,
+  splash,
+  gull,
+};
+const cues = {
+  knock: 0.77,
+  horn: 0.27,
+  hinge: 0.39,
+  creak: 0.32,
+  latch: 0.74,
+  click: 0.54,
+  shutter: 0.94,
+  bell: 0.47,
+  rope: 0.39,
+  splash: 0.57,
+  gull: 0.22,
+};
+const sample = { hinge: 'creak' };
+const volumes = { sea: 0.196, port: 0.64, aria: 0.79 };
+
+// The long takes stream separately. All three media elements are unlocked
+// by the Play button, including the piano that will only be heard later.
 export function audioBank() {
   let context,
     master,
     muted = false,
+    music = true,
+    paused = false,
     disabled = false;
-  const samples = {};
+  let lastStep = 0,
+    lastGull = -22,
+    barkIndex = 0,
+    heel = 0,
+    lastPhase,
+    previous;
+  const beds = {},
+    samples = {};
+  function startBed(name) {
+    const el = new Audio('./' + name + '.mp3');
+    el.loop = true;
+    el.playsInline = true;
+    const level = context.createGain();
+    level.gain.value = 0;
+    context.createMediaElementSource(el).connect(level);
+    level.connect(master);
+    beds[name] = { el, level, target: 0 };
+  }
   function enable() {
-    if (!window.AudioContext || disabled) return;
+    if (disabled || !window.AudioContext || paused) return;
     if (!context) {
       try {
         context = new AudioContext();
@@ -20,107 +86,129 @@ export function audioBank() {
         disabled = true;
         return;
       }
-      for (const [name, url] of Object.entries({ bark, boot })) {
+      for (const [name, url] of Object.entries(files)) {
         const bytes = Uint8Array.from(atob(url.split(',')[1]), (ch) => ch.charCodeAt(0));
         context
           .decodeAudioData(bytes.buffer)
-          .then((audio) => (samples[name] = audio))
+          .then((audio) => {
+            samples[name] = audio;
+          })
           .catch(() => {});
+      }
+      for (const name of Object.keys(volumes)) {
+        try {
+          startBed(name);
+        } catch {
+          /* A missing stream must not break effects or input. */
+        }
       }
     }
     if (context.state === 'suspended') context.resume().catch(() => {});
+    for (const { el } of Object.values(beds)) if (el.paused && !el.error) el.play().catch(() => {});
   }
-  function play(name, rate, vol, delay = 0) {
-    if (muted || !samples[name] || context.state !== 'running') return;
+  function play(name, volume, pan = 0, rate = 1) {
+    if (muted || paused || !samples[name] || context.state !== 'running') return;
     const source = context.createBufferSource(),
       gain = context.createGain();
     source.buffer = samples[name];
     source.playbackRate.value = rate;
+    gain.gain.value = volume;
     source.connect(gain);
-    gain.gain.value = vol;
-    gain.connect(master);
-    source.start(context.currentTime + delay);
+    if (context.createStereoPanner && Math.abs(pan) > 0.02) {
+      const stereo = context.createStereoPanner();
+      stereo.pan.value = Math.min(0.91, Math.max(-0.91, pan));
+      gain.connect(stereo);
+      stereo.connect(master);
+    } else gain.connect(master);
+    source.start();
   }
-  // Brief mechanical ticks. The shutter releases its spring on the second click.
-  function click(shutter) {
-    if (muted || !context || context.state !== 'running') return;
-    if (!samples.click) {
-      const size = Math.round(context.sampleRate * 0.056);
-      const buffer = context.createBuffer(1, size, context.sampleRate),
-        out = buffer.getChannelData(0);
-      for (let i = 0; i < size; i++) {
-        const s = i / context.sampleRate;
-        out[i] = (Math.random() - 0.5 + 0.45 * Math.sin(s * 9580)) * Math.exp(-103 * s);
-      }
-      samples.click = buffer;
-    }
-    play('click', shutter ? 0.72 : 1.55, shutter ? 0.68 : 0.49);
-    if (shutter) play('click', 0.484, 0.49, 0.084);
+  function event(e, g) {
+    const dx = e.x - g.dog.x,
+      dz = e.z - g.dog.z;
+    const dist = Math.hypot(dx, dz);
+    const pan = dx / 8;
+    const far = ['knock', 'horn', 'bell', 'gull'].includes(e.type) ? 1 : Math.min(1, 6 / Math.max(1, dist));
+    if (e.type === 'bark') {
+      play(barkIndex++ % 4 === 2 || g.phase === 'threshold' ? 'answer' : 'bark', 0.48);
+    } else if (e.type === 'foot' || e.type === 'stride') {
+      play(
+        heel++ % 2 ? 'boot' : 'deck',
+        far * (e.id === 'kiosk' ? 0.29 : 0.48),
+        pan,
+        e.type === 'stride' ? 0.89 : 1,
+      );
+      if (e.type === 'stride') play('splash', 0.489, pan);
+    } else if (e.type === 'land' || e.type === 'safe') {
+      play('boot', far * 0.71, pan, 0.95);
+      play(e.type === 'safe' ? 'bell' : 'splash', far * 0.32, pan);
+    } else if (e.type === 'bell' && g.port?.flash >= 0) {
+      play('bell', cues.bell, pan, [0.819, 1, 1.183][g.port.flash]);
+    } else if (e.type in cues) play(sample[e.type] || e.type, cues[e.type] * far, pan);
   }
-  // A pair of short wood resonances carries the same rhythm at all
-  // three distances. The warning horn and the hinge are single effects.
-  function story(name) {
-    if (!['knock', 'horn', 'hinge', 'creak', 'latch', 'stride'].includes(name)) return false;
-    if (!context || context.state !== 'running' || muted) return true;
-    if (name === 'stride') {
-      play('boot', 0.588, 0.484);
-      return true;
+  function mix(name, target) {
+    const b = beds[name];
+    if (!b) return;
+    target *= volumes[name];
+    if (Math.abs(b.target - target) < 0.001) return;
+    if (!b.target && target && name !== 'sea') b.el.currentTime = 0;
+    b.target = target;
+    b.level.gain.setTargetAtTime(target, context.currentTime, target ? 0.45 : 0.288);
+  }
+  function update(g) {
+    if (!context || paused) return;
+    if (previous !== g) {
+      lastStep = 0;
+      lastGull = -22;
+      barkIndex = 0;
+      previous = g;
     }
-    if (!samples[name]) {
-      const length = { knock: 0.245, horn: 1.756, hinge: 0.803, creak: 0.387, latch: 0.174 }[name];
-      const hz = context.sampleRate;
-      const buffer = context.createBuffer(1, Math.ceil(hz * length), hz);
-      const data = buffer.getChannelData(0);
-      let phase = 0;
-      for (let i = 0; i < data.length; i++) {
-        const s = i / hz,
-          u = s / length;
-        const noise = Math.random() - 0.5;
-        let v;
-        if (name === 'horn') {
-          phase += ((128 + 3.46 * Math.sin(u * 2.99) + 0.47 * Math.sin(u * 37)) * Math.PI * 2) / hz;
-          v =
-            Math.sin(u * Math.PI) ** 0.82 *
-            (0.132 * Math.sin(phase) + 0.087 * Math.sin(1.989 * phase) + 0.044 * Math.sin(phase * 3.018));
-        } else if (name === 'hinge' || name === 'creak') {
-          phase +=
-            ((name === 'hinge' ? 378 - 127 * u : 202 + 144 * u) *
-              (1 + 0.031 * Math.sin(u * 37) + 0.166 * noise) *
-              Math.PI *
-              2) /
-            hz;
-          v =
-            Math.sin(u * Math.PI) *
-            (0.47 + 0.24 * Math.cos(phase * 0.125)) *
-            (0.139 * Math.sin(phase) + 0.076 * Math.sin(phase * 2.024) + 0.058 * noise);
-        } else {
-          const q = s * (name === 'knock' ? 1 : 1.67);
-          v =
-            0.41 * Math.sin(1460 * q) * Math.exp(-24 * q) +
-            0.275 * Math.sin(2510 * q) * Math.exp(-45 * q) +
-            (0.206 * Math.sin(4180 * q) + noise * 0.76) * Math.exp(-121 * q);
-        }
-        data[i] = v;
-      }
-      samples[name] = buffer;
+    if (g.dog.speed > 0.38 && g.time - lastStep > 0.192 && !g.card) {
+      play('board', 0.265, 0, heel++ % 2 ? 1.07 : 1);
+      lastStep = g.time;
     }
-    play(name, 1, 1);
-    return true;
+    if (g.time - lastGull > 26 && ['call', 'herd', 'port', 'walk'].includes(g.phase) && !g.card) {
+      play('gull', 0.183, Math.sin(g.time) * 0.73);
+      lastGull = g.time;
+    }
+    const quiet = g.card || ['signal', 'threshold', 'reply', 'lookout'].includes(g.phase);
+    const musicOn = music && !quiet;
+    const home = ['back', 'homeward', 'board', 'voyage', 'win'].includes(g.phase);
+    mix(
+      'sea',
+      g.phase === 'win' ? 0.13 : quiet ? 0.45 : g.phase === 'voyage' || g.phase === 'sail' ? 1.33 : 1,
+    );
+    mix(
+      'port',
+      musicOn && ['herd', 'port', 'walk', 'sail', 'rescue', 'arrival', 'bath'].includes(g.phase)
+        ? g.port?.listening
+          ? 0.16
+          : 1
+        : 0,
+    );
+    mix('aria', musicOn && home ? 1 : 0);
+    if (lastPhase === 'wake' && g.phase === 'call') play('gull', 0.11, -0.63);
+    lastPhase = g.phase;
   }
   return {
-    story,
-    pause(value) {
-      if (!context) return;
-      if (value) context.suspend().catch(() => {});
-      else enable();
-    },
     enable,
-    click,
-    play,
+    event,
+    update,
+    pause(value) {
+      paused = value;
+      if (!context) return;
+      if (value) {
+        context.suspend().catch(() => {});
+        for (const { el } of Object.values(beds)) el.pause();
+      } else enable();
+    },
     toggle() {
       muted = !muted;
       if (master) master.gain.value = muted ? 0 : 1;
       return muted;
+    },
+    toggleMusic() {
+      music = !music;
+      return music;
     },
   };
 }
