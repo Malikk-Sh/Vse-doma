@@ -1,5 +1,6 @@
 import { Harbour, DT, clamp } from './game.js';
 import { createView } from './view.js';
+import { initSettings } from './settings.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,7 @@ try {
 } catch (error) {
   canvas.remove();
   document.querySelector('main').remove();
+  $('settings').remove();
   $('problem').hidden = false;
   throw error;
 }
@@ -45,15 +47,13 @@ function start(e) {
   document.activeElement?.blur();
 }
 for (const id of ['start', 'reset', 'again']) $(id).onclick = start;
-$('mute').onclick = () => {
-  const muted = sound.toggle();
-  $('mute').classList.toggle('off', muted);
-  $('mute').setAttribute('aria-label', muted ? 'Включить звук' : 'Выключить звук');
-  $('mute').blur();
-};
+const settings = initSettings(sound, () => {
+  resetInput();
+  since = 0;
+});
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (title || pointer || e.button !== 0 || game.phase === 'win') return;
+  if (settings.open || title || pointer || e.button !== 0 || game.phase === 'win') return;
   game.keyboard = false;
   canvas.setPointerCapture(e.pointerId);
   pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
@@ -83,7 +83,7 @@ canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
   if (pointer?.id === e.pointerId) release();
 };
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.target.tagName === 'BUTTON') return;
+  if (settings.open || e.ctrlKey || e.altKey || e.metaKey || e.target.tagName === 'BUTTON') return;
   if (
     ![
       'KeyW',
@@ -120,10 +120,10 @@ document.addEventListener('visibilitychange', () => {
 });
 const down = (a, b) => Number(keys.has(a) || keys.has(b));
 function frame(now) {
-  const delta = since ? clamp((now - since) / 1000, 0, 0.1) : 0;
+  const delta = since && !settings.open ? clamp((now - since) / 1000, 0, 0.1) : 0;
   since = now;
   elapsed += delta;
-  if (!title) {
+  if (!title && !settings.open) {
     lag += delta;
     zoom = Math.min(1, zoom + delta * 1.25);
     while (lag >= DT) {
