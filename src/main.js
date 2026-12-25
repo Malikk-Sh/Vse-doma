@@ -1,20 +1,21 @@
 import { Harbour, DT, clamp } from './game.js';
+import { createCanvasView } from './canvas-view.js';
 import { createView } from './view.js';
 import { initSettings } from './settings.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('world'),
-  sound = audioBank();
+const sound = audioBank();
+let canvas = $('world');
 let view;
 try {
   view = createView(canvas);
 } catch (error) {
-  canvas.remove();
-  document.querySelector('main').remove();
-  $('settings').remove();
-  $('problem').hidden = false;
-  throw error;
+  // A canvas cannot change rendering context type after initialization.
+  const next = canvas.cloneNode(false);
+  canvas.replaceWith(next);
+  canvas = next;
+  view = createCanvasView(canvas, $('problem'));
 }
 const keys = new Set();
 let game = new Harbour(),
@@ -36,6 +37,7 @@ function resetInput() {
   release();
 }
 function start(e) {
+  if (view.loading) return;
   sound.enable();
   resetInput();
   game = new Harbour();
