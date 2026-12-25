@@ -7,6 +7,16 @@ const s = Math.sin(0.592),
   c = Math.cos(0.592);
 const step = (a) => (Math.abs(Math.sin(a)) < 0.32 ? 0 : Math.sin(a) > 0 ? 1 : 2);
 
+// Tall screens reveal more open water during the flyover. Only sample
+// unobstructed sea at the far east, never the full rows containing land.
+function openWater(ctx, image) {
+  const tile = document.createElement('canvas');
+  tile.width = 448;
+  tile.height = 384;
+  tile.getContext('2d').drawImage(image, 684, 886, tile.width, tile.height, 0, 0, tile.width, tile.height);
+  return ctx.createPattern(tile, 'repeat');
+}
+
 // The two plates and prop sheet are orthographic renders of the WebGL port.
 // Keep all interactive props separate so their positions match the simulation.
 export function canvasPort(ctx, images, g, w, h, t) {
@@ -20,19 +30,26 @@ export function canvasPort(ctx, images, g, w, h, t) {
   ctx.save();
   ctx.scale(scale, scale);
   ctx.translate(-px, -py);
-  ctx.fillStyle = '#387380';
-  ctx.fillRect(px, py, w / scale, h / scale);
-  ctx.drawImage(images.quay, -15, -18, 30, 36);
-  // Continue the sea outside the plates on very tall or wide screens.
-  for (const x of [4, 40]) {
-    const img = x === 4 ? images.harbour : images.outer;
-    ctx.drawImage(img, x, -20, 36.025, 40);
-    for (const base of [-20, 20]) {
-      const edge = base < 0 ? 0 : 1216;
-      for (let i = 0; i < 16; i++)
-        ctx.drawImage(img, 0, edge, 1152, 64, x, base + (base < 0 ? -2 * (i + 1) : 2 * i), 36.025, 2.025);
+  const width = w / scale,
+    height = h / scale;
+  if (px < 4 || px + width > 76 || py < -20 || py + height > 20) {
+    images.water ??= openWater(ctx, images.outer);
+    ctx.save();
+    ctx.scale(1 / 32, 1 / 32);
+    ctx.fillStyle = images.water;
+    ctx.fillRect(px * 32, py * 32, width * 32, height * 32);
+    if (py < -20) {
+      const mist = ctx.createLinearGradient(0, -640, 0, -1696);
+      mist.addColorStop(0, 'rgba(134,162,183,.22)');
+      mist.addColorStop(1, 'rgba(134,162,183,.63)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(px * 32, py * 32, width * 32, -(py + 20) * 32);
     }
+    ctx.restore();
   }
+  ctx.drawImage(images.quay, -15, -18, 30, 36);
+  ctx.drawImage(images.harbour, 4, -20, 36.025, 40);
+  ctx.drawImage(images.outer, 40, -20, 36.025, 40);
   const ring = (x, z, r, k, color, fill = false) => {
     ctx.beginPath();
     ctx.ellipse(x, z, r, r * k, 0, 0, tau);
