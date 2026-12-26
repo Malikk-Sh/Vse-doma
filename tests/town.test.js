@@ -183,3 +183,20 @@ test('Both walks, photography and the original crossing can be played in a singl
   assert.equal(g.phase, 'walk');
   assert.equal(new Harbour('station').photo, null);
 });
+
+test('Route hints recede while running and return at rest. The photo countdown stays visible.', async () => {
+  const { guidance } = await import('../src/guidance.js');
+  const guide = guidance(),
+    g = new Harbour('station');
+  Object.assign(g, { time: 5, age: 5 });
+  Object.assign(g.dog, { x: -20, z: 2.41, speed: 1 });
+  assert.ok(g.message);
+  assert.equal(guide(g), '');
+  g.dog.speed = 0;
+  g.time += 1.2;
+  assert.equal(guide(g), g.message);
+  g.dog.speed = 1;
+  g.timer = 1;
+  assert.equal(guide(g), g.message);
+  assert.ok(guide(g));
+});

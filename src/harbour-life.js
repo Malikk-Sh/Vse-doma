@@ -1,3 +1,4 @@
+import { sellerSpot, sellerWave, gullFlight, fishLeap, buoyLift, featherDrift } from './reactions.js';
 import {
   group,
   bake,
@@ -42,11 +43,12 @@ const jade = 0x368883;
 
 // The sleeves, head and knees are separate joints. Nothing is stretched
 // to suggest height; adults share the same scale throughout town.
-function villager(parent, role) {
+export function villager(parent, role) {
   const kid = role === 'maya',
     skipper = role === 'captain',
-    fish = role === 'fish';
-  const coat = kid ? red : skipper ? cap : fish ? jade : 0xe98723;
+    fish = role === 'fish',
+    signal = role === 'signal';
+  const coat = kid ? red : skipper ? cap : signal ? 0x285e78 : fish ? jade : 0xe98723;
   const root = group(parent),
     body = group(root),
     head = group(root, 0, 1.479, 0.026);
@@ -70,12 +72,12 @@ function villager(parent, role) {
     ell(head, gold, 0, 0.536, 0.461, 0.127, 0.144, 0.048);
     ell(head, hair, 0, -0.135, 0.199, 0.636, 0.321, 0.33);
   } else {
-    ell(head, fish ? red : gold, 0, 0.461, -0.067, 0.93, 0.613, 0.862);
-    cyl(head, fish ? brick : bread, 0, 0.394, 0, 0.491, 0.496, 0.147);
+    ell(head, fish || signal ? red : gold, 0, 0.461, -0.067, 0.93, 0.613, 0.862);
+    cyl(head, fish || signal ? brick : bread, 0, 0.394, 0, 0.491, 0.496, 0.147);
     ell(head, milk, 0, 0.819, -0.039, 0.213, 0.212, 0.211);
   }
   for (const s of sides) {
-    if (kid) ell(head, hair, 0.372 * s, -0.035, -0.146, 0.24, 0.511, 0.256).rotation.z = s * 0.37;
+    if (kid || signal) ell(head, hair, 0.372 * s, -0.035, -0.146, 0.24, 0.511, 0.256).rotation.z = s * 0.37;
     ell(head, ink, s * 0.159, 0.154, 0.375, 0.072, 0.097, 0.06);
     ell(head, 0xeb794d, s * 0.254, 0.048, 0.311, 0.094, 0.069, 0.059);
     if (skipper) ell(head, hair, s * 0.117, 0.039, 0.41, 0.299, 0.113, 0.116).rotation.z = s * 0.187;
@@ -87,7 +89,11 @@ function villager(parent, role) {
     const arm = group(root, s * 0.351, 1.228, 0);
     cyl(arm, coat, 0, -0.231, 0, 0.149, 0.128, 0.537, 9);
     cyl(arm, milk, 0, -0.44, 0, 0.138, 0.139, 0.066, 9);
-    ell(arm, skipper ? walnut : skin, 0, -0.565, 0, 0.238, 0.275, 0.252);
+    if (signal) {
+      cyl(arm, gold, 0, -0.484, 0, 0.19, 0.157, 0.144, 9);
+      ell(arm, 0xffd024, 0, -0.676, 0, 0.367, 0.49, 0.354);
+      ell(arm, 0xffdc4f, -s * 0.157, -0.606, 0.053, 0.188, 0.265, 0.238);
+    } else ell(arm, skipper ? walnut : skin, 0, -0.565, 0, 0.238, 0.275, 0.252);
     arms.push(bake(arm));
   }
   bake(head);
@@ -111,7 +117,7 @@ function villager(parent, role) {
         a.rotation.set(
           0.159 - s * 0.44 * gait + 0.05 * Math.cos(t * 2.134) - 1.343 * work - 0.69 * up,
           0,
-          s * (0.184 + up * (1.986 + 0.36 * Math.sin(8.156 * t))),
+          s * (0.184 + up * ((signal ? 1.75 : 1.986) + 0.36 * Math.sin(8.156 * t))),
         );
         a.position.y = 1.228 + bounce;
         shoes[i].rotation.x = s * 0.532 * gait;
@@ -413,7 +419,7 @@ function districtProps(root) {
     box(yard, i % 2 ? bread : walnut, -3.39, 0.081 + 0.122 * i, 4.836, 2.993, 0.117, 0.448).rotation.y =
       0.093 * Math.cos(i);
   for (let i = 0; i < 4; i++)
-    ring(yard, i % 2 ? teal : bread, 4.253, 0.121 + i * 0.115, 4.421, 0.513, 0.067).rotation.x = Math.PI / 2;
+    ring(yard, i % 2 ? teal : bread, 2.45, 0.121 + i * 0.115, 4.837, 0.412, 0.067).rotation.x = Math.PI / 2;
   const birds = make(38);
   birds.position.z = 19.55;
   for (let i = 0; i < 42; i++) {
@@ -574,6 +580,44 @@ function ribbon(parent) {
   return bake(k);
 }
 
+function shoal(parent) {
+  const leap = group(parent);
+  const fish = group(leap);
+  ell(fish, 0xffefa0, 0, 0.018, 0, 0.63, 0.29, 0.26);
+  ell(fish, 0xec7952, 0.033, -0.051, 0, 0.537, 0.227, 0.263);
+  for (const sign of sides) {
+    ell(fish, ink, 0.188, 0.011, 0.111 * sign, 0.072, 0.081, 0.053);
+    ell(fish, 0xf38038, -0.337, 0.076 * sign, 0, 0.286, 0.132, 0.11).rotation.z = -sign * 0.654;
+  }
+  bake(fish);
+  const spray = group(leap);
+  const drops = [0, 1, 2].map(() => ell(spray, milk, 0, 0, 0, 1, 1, 1));
+  const wave = ring(spray, 0xc3faef, 0, 0, 0, 1, 0.046);
+  wave.rotation.x = Math.PI / 2;
+  wave.castShadow = false;
+  wave.material = wave.material.clone();
+  wave.material.transparent = true;
+  wave.material.depthWrite = false;
+  return (g) => {
+    const p = fishLeap(g);
+    leap.visible = !!p;
+    if (!p) return;
+    fish.visible = p.air;
+    fish.position.set(p.x, p.y, p.z);
+    fish.rotation.z = p.tilt;
+    spray.position.set(p.splashX, p.surface, p.z);
+    wave.visible = p.ripple < 1;
+    wave.material.opacity = 1 - smooth(p.ripple);
+    wave.scale.setScalar(0.15 + 0.77 * p.ripple);
+    p.drops.forEach(({ x, y, r }, i) => {
+      const drop = drops[i];
+      drop.visible = r > 0;
+      drop.position.set(x, y, 0.118);
+      drop.scale.set(2 * r, 2.8 * r, 2 * r);
+    });
+  };
+}
+
 export function harbourLife(scene) {
   const props = group(scene),
     moving = group(scene),
@@ -602,6 +646,13 @@ export function harbourLife(scene) {
     bake(p);
     return { root: p, lamp: glow(p, 0, 0.484, 0.133, 1.759) };
   });
+  const feather = group(moving);
+  ell(feather, milk, 0.08, 0, 0, 0.432, 0.17, 0.086);
+  ell(feather, 0x7087aa, 0.231, 0.018, 0, 0.168, 0.121, 0.084);
+  box(feather, 0xecbb81, -0.024, -0.024, 0.039, 0.468, 0.028, 0.024);
+  bake(feather);
+  const fish = shoal(moving);
+  const postGull = gull(moving);
   const lateBirds = [0, 1, 2].map(() => gull(moving));
   const parade = Array.from({ length: 6 }, () => toy(moving));
   const breadbox = group(moving);
@@ -639,6 +690,21 @@ export function harbourLife(scene) {
     west.visible = !wide;
     moving.visible = !title;
     distance.visible = !final;
+    const plume = featherDrift(g);
+    feather.visible = !!plume;
+    if (plume) {
+      feather.position.set(plume.x, plume.y, plume.z);
+      feather.rotation.z = plume.tilt;
+      feather.scale.setScalar(plume.size);
+    }
+    fish(g);
+    postGull.root.visible = close(-12.16, 4.92, 3) && !wide && !final;
+    if (postGull.root.visible) {
+      const a = gullFlight(g);
+      postGull.root.position.set(a.x, a.y, a.z);
+      postGull.root.rotation.y = a.yaw + 0.15 * Math.cos(2.1 * t);
+      postGull.flap(g.time * 1.37, a.flap);
+    }
     const local = close(24, 0, 16) && !wide;
     const t0 = g.time - f.mark;
     child.root.visible = local;
@@ -657,14 +723,24 @@ export function harbourLife(scene) {
         shine = active && ready(g);
       root.visible = local;
       root.position.y =
-        -0.468 + 0.513 * g.water + (active ? 0.181 : 0.064) * Math.sin(tidePhase(g) * tau - 1.66 + i * 0.027);
+        -0.468 +
+        0.513 * g.water +
+        buoyLift(g, i) +
+        (active ? 0.181 : 0.064) * Math.sin(tidePhase(g) * tau - 1.66 + i * 0.027);
       lamp.visible = active;
       lamp.material.opacity = shine ? 1.544 : 0.207;
     });
     const morning = ['call', 'herd', 'return', 'walk'].includes(g.phase);
     seller.root.visible = close(15, 0, 8) && !wide;
-    seller.root.position.set(14.708, 0, -0.099);
-    seller.update(t, 0.711, nearby(d, { x: 14.71, z: 0 }, 4), 0, 0.58 + 0.413 * Math.sin(t * 2.103));
+    seller.root.position.set(sellerSpot.x, 0, sellerSpot.z);
+    const hello = sellerWave(g);
+    seller.update(
+      t,
+      0.711 + hello * (Math.tanh(d.x - sellerSpot.x) - 0.711),
+      Math.max(hello, 0.44 * nearby(d, sellerSpot, 4)),
+      0,
+      (1 - hello) * (0.58 + 0.413 * Math.sin(t * 2.103)),
+    );
     porter.root.visible = close(-12, 0, 5) && morning;
     const cycle = t * 0.541;
     const s = Math.sin(cycle);

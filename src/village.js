@@ -370,6 +370,13 @@ function rescueStation(root) {
   glow(shell, 2.539, 1.855, -0.246, 2.214);
   const room = cabinInterior(house),
     person = zina(house);
+  // A dry outline on the planks is all that remains of the morning mat.
+  const print = group(p);
+  for (let i = 0; i < 4; i++) {
+    box(print, i % 2 ? 0x996145 : 0xa3694d, 0, 0.013, 0.424 + i * 0.402, 2.55, 0.008, 0.38);
+    box(print, 0xc98d5d, 0.81 - i * 0.37, 0.02, 0.46 + i * 0.402, 0.46, 0.004, 0.012);
+  }
+  bake(print);
   const boots = stationBoots(house);
   const gradient = document.createElement('canvas');
   gradient.width = gradient.height = 128;
@@ -417,6 +424,7 @@ function rescueStation(root) {
         onWay = g.phase === 'voyage',
         a = g.age;
       p.visible = !final;
+      print.visible = afterBridge(g) && !onWay;
       shell.visible = !final;
       room.visible = final || open > 0;
       room.userData.floor.visible = final;
@@ -650,6 +658,19 @@ export function makeVillage(scene) {
     yard = group(west, YARD, 0, 0);
   const home = rescueStation(station);
   const lamps = bakeryCourt(yard);
+  // A striped gauge by the photo booth. Its three old flood marks disappear
+  // under the tide on the return trip. A yellow float rides the same post.
+  const gauge = group(yard, -2.21, 0, 5.42);
+  box(gauge, dark, 0, 0.055, 0, 0.29, 1.9, 0.21, 0.032);
+  box(gauge, gold, 0, 1, 0, 0.325, 0.083, 0.27);
+  for (let i = 0; i < 9; i++) {
+    box(gauge, i % 2 ? red : milk, 0, 0.82 - 0.159 * i, 0.105, 0.21, 0.16, 0.015);
+    box(gauge, ink, -0.072, 0.83 - 0.159 * i, 0.12, 0.09, 0.02, 0.01);
+  }
+  bake(gauge);
+  const float = group(gauge);
+  ring(float, gold, 0, 0, 0, 0.247, 0.073).rotation.x = Math.PI / 2;
+  bake(float);
   const rig = bunting(yard);
   const roads = group(west);
   for (const b of bridges) if (!b.shortcut) plankBridge(roads, b.left - 0.159, b.right + 0.138, b.z, b.width);
@@ -740,6 +761,8 @@ export function makeVillage(scene) {
       roofBird.root.visible = !['voyage', 'win'].includes(g.phase);
 
       yard.visible = offset < 1 && !wide;
+      float.position.y = -0.474 + g.water * 0.61 + Math.sin(2.138 * t) * 0.031;
+      float.rotation.z = Math.cos(2.138 * t) * 0.065;
       rig.rotation.x = 0.021 * Math.sin(t * 2.62);
       gate.scale.y = openLane(g)
         ? 0.002
@@ -769,8 +792,9 @@ export function makeVillage(scene) {
         bulb.material.color.setHex(on ? 0xffffa7 : 0x976041);
         halo.visible = on;
       });
-      card.visible = !!(g.photo && photo);
-      if (card.visible && lastPrint !== g.photo) {
+      card.visible = !!photo;
+      const negative = g.photo || photo;
+      if (card.visible && lastPrint !== negative) {
         if (!paper.map) {
           paper.map = new T.CanvasTexture(photo);
           paper.map.colorSpace = T.SRGBColorSpace;
@@ -778,7 +802,7 @@ export function makeVillage(scene) {
         }
         paper.map.image = photo;
         paper.map.needsUpdate = true;
-        lastPrint = g.photo;
+        lastPrint = negative;
       }
     },
   };

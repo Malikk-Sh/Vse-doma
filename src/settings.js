@@ -19,7 +19,7 @@ export function screenController(doc) {
   };
 }
 
-export function initSettings(sound, reset) {
+export function initSettings(sound, reset, restart, resumable) {
   const dialog = document.getElementById('settings');
   const opener = document.getElementById('openSettings');
   const fullscreen = document.getElementById('fullscreen');
@@ -70,17 +70,37 @@ export function initSettings(sound, reset) {
     mute.classList.toggle('off', muted);
     mute.setAttribute('aria-checked', String(!muted));
   };
-  function openSettings() {
+  const byId = (id) => document.getElementById(id);
+  const done = byId('done');
+  function page(confirm) {
+    const playing = document.body.classList.contains('running');
+    byId('settingsTitle').textContent = confirm ? 'Начать сначала?' : playing ? 'Пауза' : 'Настройки';
+    byId('preferences').hidden = confirm;
+    byId('restartPrompt').hidden = !confirm;
+    byId('reset').hidden = !resumable();
+    done.textContent = playing ? 'Продолжить' : 'Готово';
+    if (dialog.open) (confirm ? byId('cancelReset') : done).focus();
+  }
+  function openSettings(confirm = false) {
     if (dialog.open) return;
     reset();
     sync();
-    document.getElementById('done').textContent = document.body.classList.contains('running')
-      ? 'Продолжить'
-      : 'Готово';
+    page(confirm);
     dialog.showModal();
+    (confirm ? byId('cancelReset') : done).focus();
     sound.pause(true);
   }
-  opener.onclick = openSettings;
+  opener.onclick = () => openSettings();
+  byId('reset').onclick = () => page(true);
+  byId('cancelReset').onclick = () => dialog.close();
+  byId('confirmReset').onclick = (event) => {
+    if (!dialog.open || byId('restartPrompt').hidden || !resumable()) return;
+    dialog.close();
+    restart(event);
+  };
+  dialog.requestRestart = () => {
+    if (resumable()) openSettings(true);
+  };
   // After a fast drag on the canvas Chrome can deliver touchend on the
   // button but skip the synthetic click. Ignore releases outside the button.
   opener.addEventListener(
@@ -94,9 +114,10 @@ export function initSettings(sound, reset) {
     },
     { passive: false },
   );
-  document.getElementById('done').onclick = () => dialog.close();
+  done.onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
-    sound.pause(false);
+    if (dialog.open) return;
+    sound.pause(document.hidden);
     reset();
     if (document.body.classList.contains('running') || !opener.matches(':focus-visible')) opener.blur();
   });

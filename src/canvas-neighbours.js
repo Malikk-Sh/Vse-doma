@@ -1,15 +1,5 @@
-import {
-  floats,
-  buoy,
-  catPose,
-  ready,
-  tidePhase,
-  letterPose,
-  maya,
-  captain,
-  ledge,
-  near,
-} from './neighbours.js';
+import { sellerSpot, sellerWave, gullFlight, fishLeap, buoyLift, featherDrift } from './reactions.js';
+import { floats, buoy, catPose, ready, tidePhase, letterPose, maya, captain, ledge } from './neighbours.js';
 import { flood } from './weather.js';
 
 const s = Math.sin(0.592),
@@ -51,10 +41,50 @@ export function drawLocals(ctx, images, g, t, port) {
     localSprite(ctx, images, i, i === 3 ? frame : idle + (wave ? 3 : 0), q.x, y(q.z), 1, flip);
   }
   ctx.save();
+  const plume = featherDrift(g);
+  if (plume) {
+    ctx.save();
+    ctx.translate(plume.x, y(plume.z, plume.y));
+    ctx.rotate(-plume.tilt);
+    ctx.scale(plume.size, plume.size);
+    shape(0.08, 0, 0.216, 0.085, '#fff1d4');
+    shape(0.231, -0.018, 0.084, 0.061, '#7087aa');
+    ctx.fillStyle = '#ecbb81';
+    ctx.fillRect(-0.258, 0.01, 0.468, 0.028);
+    ctx.restore();
+  }
+  const p = fishLeap(g);
+  if (p) {
+    ctx.save();
+    const r = 0.15 + 0.77 * p.ripple;
+    const water = y(p.z, p.surface);
+    ctx.lineWidth = 0.043 * (1 - p.ripple);
+    if (p.ripple < 1) shape(p.splashX, water, r, r * s, '#c3faef', false);
+    for (const drop of p.drops)
+      if (drop.r > 0) {
+        shape(p.splashX + drop.x, water - drop.y * c, drop.r, drop.r * 1.4, '#fff1d4');
+      }
+    if (p.air) {
+      ctx.translate(p.x, y(p.z, p.y));
+      ctx.rotate(-p.tilt);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(-0.337, 0.076 * side);
+        ctx.rotate(-0.654 * side);
+        shape(0, 0, 0.143, 0.066, '#f38038');
+        ctx.restore();
+      }
+      shape(0, -0.018, 0.315, 0.145, '#ffefa0');
+      shape(0.033, 0.051, 0.269, 0.114, '#ec7952');
+      shape(0.188, 0, 0.036, 0.041, '#20243d');
+    }
+    ctx.restore();
+  }
   if (port) {
     cast(0, maya, !!f.letter);
     cast(1, captain, f.letter === 5);
-    cast(2, { x: 14.708, z: -0.099 }, near(d, { x: 14, z: 0 }) < 4);
+    const hello = sellerWave(g) > 0.44;
+    cast(2, sellerSpot, hello, hello && d.x < sellerSpot.x);
     if (!f.letter && g.phase === 'port') signal(maya.x, maya.z, 1.56);
     for (const i of floats.keys()) {
       const { x, z } = buoy(i);
@@ -62,7 +92,10 @@ export function drawLocals(ctx, images, g, t, port) {
         on = active && ready(g);
       const b = y(
         z,
-        -0.374 + 0.513 * g.water + (active ? 0.181 : 0.064) * Math.sin(tidePhase(g) * tau - 1.66),
+        -0.374 +
+          0.513 * g.water +
+          buoyLift(g, i) +
+          (active ? 0.181 : 0.064) * Math.sin(tidePhase(g) * tau - 1.66),
       );
       shape(x, b, 0.214, 0.127, '#dc502b');
       shape(x, b - 0.133, 0.143, 0.092, '#fff3d4');
@@ -74,6 +107,14 @@ export function drawLocals(ctx, images, g, t, port) {
     const p = letterPose(g);
     localSprite(ctx, images, 5, frame, p.x, y(p.z, p.y));
   } else {
+    const a = gullFlight(g);
+    const size = 384 / 56;
+    ctx.save();
+    ctx.translate(a.x, y(a.z, a.y));
+    if (a.yaw < 0) ctx.scale(-1, 1);
+    if (a.flap) ctx.rotate(0.26 * Math.sin(19.18 * g.time));
+    ctx.drawImage(images.props, 768, 384, 384, 384, -size / 2, -size / 2, size, size);
+    ctx.restore();
     const wet = flood(g);
     if (wet) {
       ctx.lineWidth = 0.019;

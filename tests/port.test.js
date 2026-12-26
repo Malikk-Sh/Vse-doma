@@ -5,29 +5,10 @@ import { locked, highWater } from '../src/story.js';
 import { Z, route, ferry, cart, passable, nodes, cargoPose, sector } from '../src/port.js';
 import { eastCamera } from '../src/direction.js';
 
-const wait = (g, seconds) => {
-  for (let i = 0; i < Math.round(seconds / DT); i++) g.tick();
-};
+import { wait, run, bark, mill, bells, crane, birds, cape } from './port-route.js';
 function until(g, phase, max = 15) {
   for (let i = 0; i < max / DT && g.phase !== phase; i++) g.tick();
   assert.equal(g.phase, phase);
-}
-function run(g, x, z) {
-  const dog = g.dog;
-  for (let i = 0; i < 1700; i++) {
-    const dx = x - dog.x,
-      dz = z - dog.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.042) return;
-    g.tick(dx / dist, dz / dist);
-  }
-  assert.fail('Blocked on the way to ' + [x, z] + ', dog at ' + [dog.x, dog.z] + ' during ' + g.phase);
-}
-function bark(g, n = 1, delay = 0.46) {
-  for (let i = 0; i < n; i++) {
-    g.bark();
-    wait(g, delay);
-  }
 }
 function begin() {
   const g = new Harbour();
@@ -48,65 +29,6 @@ function port() {
   run(g, 17, Z);
   return g;
 }
-function mill(g) {
-  run(g, 14, -15.75);
-  bark(g, 2);
-  assert.equal(g.port.live, 1);
-  run(g, 14, -13.1);
-  bark(g, 3);
-  run(g, 20, -13.1);
-  bark(g, 2);
-  run(g, 20, -15.75);
-  bark(g, 2);
-  assert.equal(g.port.finished[0], true);
-  run(g, 17, Z - 17);
-}
-function bells(g) {
-  for (const row of [
-    [0, 2],
-    [1, 0, 2],
-    [2, 0, 1, 0],
-  ]) {
-    wait(g, 6);
-    for (const i of row) {
-      run(g, [34.1, 38, 41.9][i], -15.31);
-      bark(g);
-    }
-  }
-  assert.equal(g.port.finished[1], true);
-  run(g, 38, Z - 17);
-}
-function crane(g) {
-  run(g, 17, 16.16);
-  for (const side of [-1, 1]) {
-    const x = 17 + side * 3;
-    run(g, x, 16.16);
-    bark(g);
-    run(g, x, 18.05);
-    bark(g);
-    run(g, x + side * 1.49, 18.05);
-    run(g, x + side * 1.49, 21.55);
-    bark(g);
-    run(g, x + side * 1.49, 18.05);
-    run(g, 17, 18.05);
-    run(g, 17, 16.16);
-  }
-  assert.equal(g.port.finished[2], true);
-  run(g, 17, 19.55);
-}
-function birds(g) {
-  run(g, 34.8, 17.4);
-  bark(g);
-  run(g, 36.8, 22.29);
-  bark(g);
-  run(g, 40.5, 22.62);
-  bark(g);
-  assert.equal(g.port.finished[3], false);
-  run(g, 41.44, 18.45);
-  assert.equal(g.port.finished[3], true);
-  run(g, 38, 19.55);
-}
-
 test('Two crossings open the eastern story, the whistle and the flight are indivisible', () => {
   const g = begin();
   const pos = { ...g.dog };
@@ -163,17 +85,16 @@ test('The bell puzzle replays a missed pattern, keeps completed rounds and ignor
   assert.equal(g.port.round, 1);
   assert.equal(g.port.listening, true);
 });
-test('The cargo cannot leave its grid. The crane takes both crates after placement', () => {
+test('A crate cannot leave the grid. A second bark from the wrong side of the cabin is recoverable', () => {
   const g = port();
   run(g, 17, Z + 17);
   run(g, 14, Z + 17);
   bark(g);
-  assert.equal(g.port.crates[0].z, 17.55);
-  assert.match(g.message, /другой/);
+  assert.equal(g.port.crates[0].z, 17.46);
+  assert.match(g.message, /слева/);
   run(g, 17, Z + 17);
-  crane(g);
+  crane(g, true);
   wait(g, 4);
-  assert.ok(cargoPose(g, 1).y > cargoPose(g, 0).y + 1.4);
   assert.equal(cargoPose(g, 0).line, false);
   assert.equal(g.port.finished.filter(Boolean).length, 1);
 });
@@ -222,13 +143,7 @@ for (const reverse of [false, true])
       bark(g);
       assert.equal(cart(g).x, initial);
       assert.match(g.message, /справа/);
-      run(g, 61, 4.92);
-      run(g, 65.56, 4.92);
-      run(g, 65.56, Z);
-      for (let i = 0; i < 4; i++) {
-        run(g, 65.56 - i * 2.2, Z);
-        bark(g, 1, 0.79);
-      }
+      cape(g);
       assert.equal(g.phase, 'sailhome');
       assert.ok(locked(g));
       assert.equal(g.houses.length, 2);

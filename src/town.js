@@ -92,7 +92,8 @@ export function townHint(g) {
     if (d.x > -10.78 && d.z < 0)
       return openLane(g) ? 'На площадь через калитку →' : 'Калитка откроется, когда уйдёт булочная';
     if (g.photo && !g.delivered) return 'Твой снимок на двери станции ←';
-    if (Math.abs(d.x - YARD) < 2.57 && !g.photo) return 'Подбеги к объективу ↑';
+    if (Math.abs(d.x - YARD) < 2.57 && !g.photo && (d.speed < 0.1 || Math.cos(d.yaw) < -0.5))
+      return 'Подбеги к объективу ↑';
     if (d.z < 0.84) return 'Спустись чуть ниже к мосткам';
     return g.phase === 'walk' ? '← Станция    ·    Площадь →' : '← Станция    ·    К пекарю →';
   }

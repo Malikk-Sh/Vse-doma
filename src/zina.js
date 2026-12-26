@@ -1,6 +1,6 @@
 import { box, cyl, ell, group, ring, tube, ink, milk, red, gold, bake, shade } from './shapes.js';
 import { smooth } from './motion.js';
-import { pulse, knocks } from './story.js';
+import { pulse, knocks, clearMat } from './story.js';
 const ochre = 0xffaa18,
   skin = 0xeaa071,
   hair = 0xd4cac0,
@@ -136,12 +136,23 @@ export function zina(parent) {
         0.211 * Math.sin(t * 1.1) +
         (waking || final ? 0 : 0.32 * smooth((g.dog.x + 27) / 4));
       head.rotation.z = -0.124 + 0.044 * Math.sin(t * 2.188);
-      broom.visible = !atDoor;
+      broom.visible = true;
       const beat = (knocks[g.phase] || []).reduce((v, k) => v + pulse(a, k - 0.227, 0.227), 0);
       const wipe = final ? pulse(a, 1.604, 2.38) : waking ? pulse(a, 1.64, 1.063) : 0;
       broom.rotation.z = -0.064 + 0.316 * wipe + 0.042 * Math.sin(t * 3);
       broom.rotation.x = -0.106 - 0.327 * wipe;
       broom.position.set(0.558 + 0.123 * wipe, 0.988 + 0.21 * beat - 0.113 * wipe, 0.397);
+      if (atDoor) {
+        const clear = clearMat(g);
+        const lift = Math.sin(Math.PI * clear);
+        root.position.x -= 0.11 * clear;
+        root.rotation.y -= 0.36 * clear;
+        broom.rotation.z = 0.59 - 1.07 * clear;
+        broom.rotation.x = -0.49 + 0.59 * clear;
+        broom.position.y = 0.87 + lift * 0.29 + clear * 0.11;
+        head.rotation.x += 0.22 * (1 - clear);
+        head.rotation.z -= 0.16 * lift;
+      }
     },
   };
 }

@@ -71,7 +71,7 @@ export function catPose(g) {
 function woof(g, to) {
   g.lastBark = g.time;
   g.face = Math.atan2(to.x - g.dog.x, to.z - g.dog.z);
-  g.emit('bark', g.dog);
+  g.emit('bark', g.dog, { range: to === maya ? 2.13 : g.phase === 'port' ? 0 : 2.24 });
 }
 export function help(g) {
   if (g.timer !== null || g.card) return false;

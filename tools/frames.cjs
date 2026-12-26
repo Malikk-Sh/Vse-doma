@@ -1,0 +1,179 @@
+// Take selected frames from a real input replay in a development-only bundle.
+// Usage: node tools/frames.cjs [--canvas] [--stories] [--bump]
+// Optional environment variables: CHROMIUM_PATH, SIZES, SHOTS, OUTPUT, SAMPLES.
+const { chromium } = require('playwright');
+const { buildSync } = require('esbuild');
+const { execFileSync } = require('node:child_process');
+const { readFileSync, mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const assert = require('node:assert/strict');
+
+const canvas = process.argv.includes('--canvas');
+const stories = process.argv.includes('--stories');
+const bump = process.argv.includes('--bump');
+const output = process.env.OUTPUT || 'captures';
+const pattern = new RegExp(process.env.SHOTS || '.');
+const sizes = (process.env.SIZES || '390x844,844x390').split(',');
+const samples = Number(process.env.SAMPLES || 0);
+const instructions = JSON.parse(
+  execFileSync(process.execPath, ['tools/route-07.mjs', '--tape', ...(stories ? ['--stories'] : [])]),
+);
+mkdirSync(output, { recursive: true });
+
+const src = readFileSync('src/main.js', 'utf8').replaceAll('requestAnimationFrame(frame);', '');
+const script = buildSync({
+  stdin: {
+    resolveDir: join(process.cwd(), 'src'),
+    contents:
+      src +
+      `
+    window.probe = {
+      get ready(){return !view.loading;},
+      start, get game(){return game;},
+      show(g) {
+        game = Object.assign(new Harbour(), g);
+        elapsed = g.time;
+        stage();
+        frame(10);
+      },
+      draw(t) { view.render(game, false, t, 1, photos.print); }
+    };`,
+  },
+  bundle: true,
+  write: false,
+  loader: { '.mp3': 'dataurl', '.webp': 'dataurl' },
+}).outputFiles[0].text;
+
+function record({ instructions, bump, stories }) {
+  const { game: g } = probe,
+    frames = {};
+  const register = (name, condition) => {
+    if (condition && !frames[name]) frames[name] = structuredClone(g);
+  };
+  let collision = false;
+  function step(x = 0, z = 0, bark = false) {
+    if (bark) g.bark();
+    g.tick(x, z);
+    g.events.length = 0;
+    const { phase: p, age: a, dog: d, folk: f, port, houses } = g;
+    const y = port.yard;
+    register('morning', p === 'wake' && a > 3.32);
+    register('start', p === 'call' && a > 0.24);
+    register('photo', g.card?.type === 'print' && g.card.age > 0.36);
+    register('bakery', p === 'call' && d.x > -3.6);
+    register('rise', p === 'return' && g.bakery.shut != null && g.time - g.bakery.shut > 0.51);
+    register('boots', p === 'herd' && a > 0.24);
+    register('paper', houses[0].mode === 'bump' && houses[0].age > 0.85);
+    register('bow', houses[0].mode === 'bump' && houses[0].age > 1.31);
+    register('fly', p === 'signal' && a > 3.14);
+    register('mill', p === 'port' && d.z < -13);
+    register('bells', p === 'port' && d.x > 36 && d.z < -13);
+    register('yard', p === 'port' && d.x < 18 && d.z > 18);
+    register('glove', y.stage === 'returning' && y.age > 0.91);
+    register('behind', y.stage === 'ready' && d.x > 20.3);
+    register('corner', y.stage === 'corner' && y.age > 0.61);
+    register('flag', y.stage === 'lit' && g.time - port.stamp > 0.52);
+    register('letter', p === 'port' && f.letter === 5 && g.time - f.mark > 1.31);
+    register('ferry', p === 'sail' && a > 2);
+    register('cape', p === 'rescue' && a > 0.95);
+    register('windup', p === 'bath' && houses[2].mode === 'wind' && houses[2].age > 0.31);
+    register('launch', p === 'bath' && houses[2].mode === 'step' && houses[2].age > 0.08);
+    register('peak', p === 'bath' && houses[2].height > 1.17);
+    register('land', p === 'bath' && houses[2].mode === 'approach' && houses[2].age > 0.07);
+    register('ear', p === 'lookout' && a > 2.66);
+    register('listen', p === 'lookout' && a > 3.09);
+    register('pier', p === 'homeward' && d.x < -13.51);
+    register('kitten', p === 'homeward' && f.cat === 2 && g.time - f.last > 0.46);
+    register('mop', p === 'reply' && a > 2.545);
+    register('door', p === 'threshold' && a > 0.26);
+    register('enter', p === 'threshold' && d.z < -0.31);
+    register('lamp', p === 'board' && a > 0.58);
+    register('title', p === 'win' && a > 5);
+  }
+  for (const vector of instructions) {
+    if (bump && !collision && g.phase === 'herd' && vector[2]) {
+      collision = true;
+      for (let i = 0; i < 41; i++) step(1);
+      step(0, 0, true);
+      // Keep this detour to two buoy periods so the letter still catches its wave.
+      for (let i = 0; i < 253; i++) step();
+      for (let i = 0; i < 41; i++) step(-1);
+    }
+    step(...vector);
+  }
+  for (let i = 0; i < 320; i++) step();
+  if (g.phase !== 'win' || (bump && !frames.paper)) throw new Error('Replay failed in ' + g.phase);
+  if (stories && (!frames.letter || !g.photo || g.folk.cat !== 4)) throw new Error('Side story missed');
+  window.frames07 = frames;
+  return Object.keys(frames);
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: canvas ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (m) => {
+      if (m.text().includes('Shader Error')) errors.push(m.text());
+    });
+    const markup = readFileSync('index.html', 'utf8').replace(
+      '<!-- script -->',
+      '<script src="/game.js"></script>',
+    );
+    await page.route('http://game.test/**', (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (!file) return route.fulfill({ contentType: 'text/html', body: markup });
+      if (file === 'game.js') return route.fulfill({ contentType: 'text/javascript', body: script });
+      if (!/^[a-z0-9.-]+$/.test(file)) return route.abort();
+      return route.fulfill({ path: 'public/' + file });
+    });
+    await page.goto('http://game.test/');
+    await page.waitForFunction(() => window.probe?.ready, null, { timeout: 60000 });
+    const isGL = await page.evaluate(() => {
+      probe.start();
+      return !!document.querySelector('#world').getContext('webgl2');
+    });
+    assert.equal(isGL, !canvas);
+    const names = await page.evaluate(record, { instructions, bump, stories });
+    console.log('win', names.join(', '));
+    for (const size of sizes) {
+      const [width, height] = size.split('x').map(Number);
+      await page.setViewportSize({ width, height });
+      for (const name of names.filter((n) => pattern.test(n))) {
+        const stats = await page.evaluate(
+          ({ name, samples }) => {
+            probe.show(frames07[name]);
+            const el = document.getElementById('world'),
+              gl = el.getContext('webgl2'),
+              times = [];
+            for (let i = -2; samples && i < samples; i++) {
+              const start = performance.now();
+              probe.draw(probe.game.time + i / 60);
+              if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+              else el.getContext('2d').getImageData(0, 0, 1, 1);
+              if (i >= 0) times.push(+(performance.now() - start).toFixed(2));
+            }
+            return times;
+          },
+          { name, samples },
+        );
+        if (samples) console.log(JSON.stringify({ name, size, stats }));
+        await page.screenshot({
+          path: join(output, (canvas ? 'canvas' : 'gl') + '-' + size + '-' + name + '.jpg'),
+          quality: 94,
+          animations: 'disabled',
+        });
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

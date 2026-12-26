@@ -60,9 +60,9 @@ export function bootPose(h, i) {
   };
 }
 
-export function landing(h) {
-  if (!Number.isFinite(h.landed)) return 0;
-  const a = h.landed;
+export function landing(h, delay = 0) {
+  if (!Number.isFinite(h.landed) || h.landed < delay) return 0;
+  const a = h.landed - delay;
   return a < 0.55 ? Math.sin(22 * a) * Math.exp(-7 * a) : 0;
 }
 

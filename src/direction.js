@@ -23,15 +23,37 @@ export function direct(g, aspect, base) {
   }
   if (isPort(g)) return eastCamera(g, aspect, base);
   const upright = smooth((1.21 - aspect) / 0.52);
-  const low = shot(
-    STATION - 0.34 - upright * 0.145,
-    1.107,
-    0.688,
-    0.292,
-    0.147,
-    4.94 + upright * 0.512,
-    3.907,
-  );
+  const low = porchShot(aspect);
+  if (p === 'threshold' && upright) {
+    // When the dog walks to the jamb, keep a paw's width to the frame edge.
+    low.x += upright * 0.59 * smooth((g.dog.x - STATION - 0.47) / 1.08);
+  }
+  if (p === 'bath') {
+    const b = g.houses[2];
+    if (b?.mode === 'wind' || b?.mode === 'step') {
+      const prep = b.mode === 'wind' ? smooth(b.age / 0.39) : 1 - smooth(b.age / 0.42);
+      base.y += 0.62 * prep;
+      base.h += 0.31 * prep;
+    }
+    if (g.leapAt != null) {
+      const t = g.time - g.leapAt;
+      const frame = shot(
+        0.23 * (b.x + g.dog.x),
+        2.08,
+        -0.31,
+        0.327,
+        0.54,
+        7.38 + Math.min(3, Math.abs(b.x - g.dog.x) * 0.6),
+        8.16,
+      );
+      // Settle the vertical framing first. The pan carries on past takeoff.
+      const k = 1 - smooth((t - 0.87) / 1.18);
+      const yaw = mix(base.yaw, frame.yaw, smooth(t / 0.6) * k);
+      dolly(frame, smooth(t / 0.36) * k);
+      base.yaw = yaw;
+      return base;
+    }
+  }
   if (p === 'wake') {
     const dollyOut = smooth((a - 3.68) / (WAKE - 3.68));
     const reveal = 1 - smooth((a - 0.08) / 2.69);
@@ -52,11 +74,10 @@ export function direct(g, aspect, base) {
       );
   }
   if (p === 'lookout') {
-    const listen = smooth((a - 1.812) / 1.021);
-    return dolly(shot(-0.624, 1.126, -9.443, 0.244, 0.268, 6.617, 4.823), listen);
+    const listen = smooth((a - 1.23) / 1.18);
+    return dolly(listeningShot(aspect), listen);
   }
-  if (p === 'back')
-    return dolly(shot(-0.624, 1.126, -9.443, 0.244, 0.268, 6.617, 4.823), 1 - smooth(a / 1.76));
+  if (p === 'back') return dolly(listeningShot(aspect), 1 - smooth(a / 1.76));
   if (doorway(g)) {
     if (p === 'board') {
       return blendShots(
@@ -105,8 +126,9 @@ export function direct(g, aspect, base) {
 // Slide along the street at the dog's pace. Pull back before both houses
 // move and leave room for the line they must reach.
 export function streetLens(g, aspect, center, west, follow, widening) {
-  const busy = g.phase === 'herd' || g.phase === 'bath' || g.phase === 'arrival';
-  const close = (1 - follow) * (busy ? 0.22 : 0.63);
+  const busy =
+    g.phase === 'herd' ? smooth(g.age / 0.46) : Number(g.phase === 'bath' || g.phase === 'arrival');
+  const close = (1 - follow) * mix(0.68, 0.32, busy);
   const vertical = smooth((1.29 - aspect) / 0.63);
   const track = close * (0.45 + 0.55 * vertical);
   let x = mix(center, g.dog.x, track);
@@ -115,20 +137,60 @@ export function streetLens(g, aspect, center, west, follow, widening) {
     const focus = smooth((7.81 - gap) / 2.11) * smooth((gap - 1.07) / 2.43);
     x = mix(x, (g.dog.x + g.folk.kit.x) / 2, focus * (0.54 + 0.46 * vertical));
   }
-  return {
+  const frame = {
     x,
     h: Math.max(
-      (busy ? 8.36 : 7.77) + 0.35 * west + 0.68 * widening + 1.33 * follow,
-      (13.47 - (busy ? 1.52 : 3.99) * vertical + follow * 1.5) / aspect,
+      mix(7.77, 8.36, busy) + 0.35 * west + 0.68 * widening + 1.33 * follow,
+      (13.47 - mix(5.89, 3.54, busy) * vertical + follow * 1.5) / aspect,
     ),
-    y: 0.43 + 0.42 * west + 0.091 * vertical,
+    y: 0.43 + 0.42 * west + 0.543 * vertical,
     z:
-      mix(-0.48 + 0.92 * west, g.dog.z, (busy ? 0.153 : 0.395) * (1 - follow)) -
+      mix(-0.48 + 0.92 * west, g.dog.z, mix(0.395, 0.153, busy) * (1 - follow)) -
       0.38 * widening -
       4.26 * follow,
-    pitch: 0.579 + 0.042 * (busy ? 1 : 0) - 0.083 * west - 0.043 * vertical,
+    pitch: 0.579 + 0.042 * busy - 0.083 * west - 0.043 * vertical,
     yaw: west * 0.071 + 0.037 * (1 - west) * (1 - follow),
   };
+  // The lens sinks with the knock, opening enough space for the first
+  // boots and the dog. Leave the shot immediately if he runs away.
+  const bakery = g.bakery;
+  const room = 1.574 * Math.max(0, g.dog.z - 2.55);
+  if (bakery && bakery.start !== null && ['call', 'return', 'herd'].includes(g.phase)) {
+    const d = g.dog;
+    const distance = Math.hypot(d.x + 1.55, d.z - 1.55);
+    const attention = smooth((6.2 - distance) / 3.2);
+    const settle = smooth((g.time - bakery.start) / 0.77);
+    const released = bakery.shut === null ? 0 : smooth((g.time - bakery.shut - 0.54) / 0.77);
+    const close = attention * settle * (1 - released);
+    const first = {
+      x: -0.417 + d.x * 0.162,
+      y: 1.48,
+      z: 0.87,
+      h: Math.max(6.16 + room, (8.66 - 1.06 * vertical) / aspect),
+      pitch: 0.347 + 0.046 * vertical,
+      yaw: 0.147,
+    };
+    if (close > 0) return blendShots(frame, first, close);
+  }
+  const firstInLine = g.houses[0];
+  if (firstInLine.mode === 'bump') {
+    const beat = firstInLine.age;
+    const enter = smooth(beat / 0.61) * (1 - smooth((beat - 1.25) / 0.79));
+    const hold = 1 - smooth((Math.hypot(g.dog.x, g.dog.z - 1.98) - 1.53) / 2.11);
+    return blendShots(
+      frame,
+      {
+        x: 0,
+        y: 1.47,
+        z: -0.78,
+        h: Math.max(7.57 + room, 7.5 / aspect),
+        pitch: 0.432,
+        yaw: 0.03,
+      },
+      enter * hold,
+    );
+  }
+  return frame;
 }
 function blendShots(from, to, t) {
   for (const axis in from) from[axis] = mix(from[axis], to[axis], t);
@@ -185,7 +247,18 @@ export function eastCamera(g, aspect, base) {
     15.2,
     11.67,
   );
-  if (g.phase === 'rescue') return frame(60.19, 0.93, Z - 0.11, 0.58, -0.038, 17.64, 10.45);
+  const tall = smooth((1.31 - aspect) / 0.65);
+  const cape = () =>
+    frame(
+      mix(60.19, d.x, 0.48 * tall),
+      0.93 + 0.36 * tall,
+      Z - 0.11,
+      0.58,
+      -0.038,
+      17.64 - 5.73 * tall,
+      10.45,
+    );
+  if (g.phase === 'rescue') return cape();
   if (g.phase === 'sail' || g.phase === 'sailhome') {
     const f = ferry(g);
     if (g.phase === 'sailhome' && a >= 4.4) {
@@ -213,7 +286,25 @@ export function eastCamera(g, aspect, base) {
       w - 7.64 * u,
       9.3 - 4.35 * u,
     );
-    return blendShots(boat, frame(60.19, 0.93, Z - 0.11, 0.58, -0.038, 17.64, 10.45), v);
+    return blendShots(boat, cape(), v);
+  }
+  // Decelerate into the wider view of the three bells. The sector
+  // boundary is a gameplay query, not a cut or a change of focal length.
+  const tower = 1 - smooth((Math.hypot(d.x - nodes[3].x, d.z - nodes[3].z) - 5.85) / 5.52);
+  const weight = mix(0.41 + 0.16 * tall, 0.227, tower);
+  normal.y += 0.48 * tall;
+  normal.h = Math.max(10.47, (15.09 - mix(5.71, 4.19, tower) * tall) / aspect);
+  normal.x = mix(normal.x, d.x, weight * (0.35 + 0.65 * tall));
+  normal.z = mix(normal.z, d.z - 0.56, 0.257);
+  normal.pitch = 0.603 + 0.061 * tall;
+  normal.yaw = 0.034 * Math.sin(0.146 * normal.x);
+  if (g.phase === 'port' && Math.abs(d.x - 17) < 10 && d.z > 11) {
+    const k = smooth((d.z - 11) / 4) * smooth((10 - Math.abs(d.x - 17)) / 4);
+    blendShots(
+      normal,
+      frame(mix(17.1, d.x, 0.28 * tall), 0.92 + 0.23 * tall, 19.55, 0.665, 0, 13.99 - 2.45 * tall, 10.64),
+      k,
+    );
   }
   if (g.phase === 'port' && p.selected >= 0 && p.departure < 1) {
     const t = g.time - p.stamp,
@@ -222,22 +313,13 @@ export function eastCamera(g, aspect, base) {
       const look = [
         frame(21.3, 2.658, -16.77, 0.293, -0.31, 9.44, 7.14),
         frame(38, 1.29, -17.35, 0.265, 0.133, 11.967, 6.486),
-        frame(15.292, 2.3, 18.273, 0.365, -0.421, 11.672, 8.45),
+        frame(17.91, 1.76, 21.98, 0.365, -0.23, 10.77, 6.54),
         frame(41.81, 0.842, 17.684, 0.436, d.x < 42 ? 0.91 : -0.91, 7.44, 5.166),
       ][p.selected];
       const q = smooth((t - 0.05) / 0.93) * (1 - smooth((t - 2.39) / 1.15)) * (1 - smooth(p.departure));
       return blendShots(normal, look, q);
     }
   }
-  // A slight dolly keeps the small silhouette readable on a phone.
-  const tall = smooth((1.31 - aspect) / 0.65);
-  const tower = sector(d) === 3;
-  const weight = tower ? 0.227 : 0.41;
-  normal.h = Math.max(10.47, (15.09 - 3.12 * tall) / aspect);
-  normal.x = mix(normal.x, d.x, weight * (0.35 + 0.65 * tall));
-  normal.z = mix(normal.z, d.z - 0.56, 0.257);
-  normal.pitch = 0.603 + 0.061 * tall;
-  normal.yaw = 0.034 * Math.sin(0.146 * normal.x);
   if (g.phase === 'port' && g.folk.letter) {
     const f = g.folk;
     const edge =
@@ -257,4 +339,32 @@ export function eastCamera(g, aspect, base) {
     return blendShots(streetLens(g, aspect, 0, 0, 0, 0), normal, smooth(d.x / 8));
   }
   return normal;
+}
+
+// Positive yaw projects the return bridge towards the left. The arcs move
+// across water off its west edge, never across the three sets of boots.
+export function listeningShot(aspect) {
+  return { x: -0.79, y: 1.03, z: -8.35, pitch: 0.359, yaw: 0.399, h: Math.max(5.52, 7.49 / aspect) };
+}
+export function echoFront(age) {
+  return {
+    x: -6.69,
+    z: -6.91,
+    radius: 2.84 + age * 3.42,
+    opacity: smooth(age / 0.064) * (1 - smooth((age - 0.41) / 0.35)),
+    angle: 0.262,
+  };
+}
+
+// Also used when projecting a moving sprite on the overscanned Canvas plate.
+export function porchShot(aspect) {
+  const upright = smooth((1.21 - aspect) / 0.52);
+  return {
+    x: STATION - 0.34 - upright * 0.084,
+    y: 1.107 - upright * 0.15,
+    z: 0.688 + upright * 0.138,
+    pitch: 0.292 - upright * 0.017,
+    yaw: 0.147 - upright * 0.124,
+    h: Math.max(4.22, (4.94 - upright * 0.58) / aspect),
+  };
 }

@@ -211,6 +211,7 @@ export function album() {
     const visible =
       !title &&
       ['call', 'port', 'rescue', 'walk', 'herd', 'bath', 'homeward'].includes(g.phase) &&
+      !(g.phase === 'bath' && g.leapAt != null) &&
       !g.card &&
       g.timer === null;
     const a = g.time - entered;
@@ -252,5 +253,10 @@ export function album() {
     wrap.style.setProperty('--reveal', mode === 'lens' ? 1 : smooth((age - 0.05) / 0.33));
     flash.style.opacity = mode === 'print' ? String(0.9 * (1 - smooth(age / 0.305))) : '0';
   }
-  return { update, print: newest };
+  return {
+    update,
+    get print() {
+      return loaded ? (previous ? newest : old) : null;
+    },
+  };
 }

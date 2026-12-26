@@ -84,8 +84,7 @@ function place(d, x, z, dt, look) {
 function cues(g, dt) {
   const hit = (k) => g.age >= k && g.age - dt < k;
   const p = g.phase;
-  for (const k of knocks[p] ?? [])
-    if (hit(k)) g.emit('knock', p === 'lookout' ? { x: -3.24, z: -8.98 } : PORCH);
+  for (const k of knocks[p] ?? []) if (hit(k)) g.emit('knock', PORCH, { distant: p === 'lookout' });
   if (p === 'wake' && hit(2.94)) g.emit('horn', PORCH);
   if (p === 'reply' && hit(1.48)) g.emit('hinge', PORCH);
   if (p === 'board') {
@@ -136,7 +135,8 @@ export function stepStory(g, x, z, dt) {
     }
     case 'lookout':
       g.followHome();
-      if (a > 2.32) turn(d, -1.31, 0.31);
+      // A late turn of the shoulders follows the ear and the eyes.
+      if (a > knocks.lookout[0]) d.yaw = listening(a).yaw;
       if (a >= LOOKOUT) {
         g.trail = null;
         g.enter('back');
@@ -211,7 +211,34 @@ export function acting(g) {
       flinch: 0.46 * pulse(a, 1.45, 0.62),
       paw: pulse(a, 1.52, 1.1) - pulse(a, 2.48, 1.15),
     };
-  if (g.phase === 'lookout' || g.phase === 'reply')
-    return { flinch: knocks[g.phase].reduce((v, k) => v + pulse(a, k, 0.39), 0) };
+  if (g.phase === 'lookout') return listening(a);
+  if (g.phase === 'reply')
+    return {
+      flinch: knocks.reply.reduce((v, k) => v + pulse(a, k, 0.39), 0),
+      hesitate: pulse(a, 2.48, 0.79),
+    };
+  if (g.phase === 'threshold') return { notice: 0.87 };
   return {};
 }
+
+// The first motion is a single ear. On the second knock the front paws
+// turn towards the planks. A neutral body yaw points down the bridge (+Z).
+export function listening(age) {
+  const t = age - knocks.lookout[0];
+  const turn = smooth((t - 0.4) / 0.49);
+  return {
+    alertEar: smooth(t / 0.12) * (1 - 0.65 * smooth((t - 0.63) / 0.5)),
+    glance: -0.94 * smooth((t - 0.15) / 0.31) + 0.84 * turn,
+    yaw: 0.35 - 0.71 * turn,
+    notice: smooth((t - 0.12) / 0.22) * (1 - 0.81 * turn),
+    hesitate: pulse(t, 0.29, 0.73),
+  };
+}
+
+// Zina clears the patched end of the mat just as Buksir lifts his paw.
+export const clearMat = (g) =>
+  g.phase === 'reply'
+    ? smooth((g.age - 2.53) / 0.67)
+    : g.phase === 'threshold' || g.phase === 'board'
+      ? 1
+      : 0;

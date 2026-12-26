@@ -1,8 +1,21 @@
 import { build } from 'esbuild';
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
+// The one-file edition is optional. The web build still downloads only
+// the assets used by the current renderer, and streams ambient sound.
+const standalone = process.argv.includes('--offline');
+const assets = {};
+if (standalone) {
+  for (const file of await readdir('public')) {
+    if (!/\.(webp|mp3)$/.test(file)) continue;
+    const type = file.endsWith('.webp') ? 'image/webp' : 'audio/mpeg';
+    const bytes = await readFile('public/' + file);
+    assets[file] = 'data:' + type + ';base64,' + bytes.toString('base64');
+  }
+}
 const result = await build({
+  define: { __BUNDLED_MEDIA__: standalone ? JSON.stringify(assets) : 'null' },
   entryPoints: ['src/main.js'],
   bundle: true,
   format: 'iife',
@@ -15,8 +28,15 @@ const result = await build({
 const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const license = await readFile('node_modules/three/LICENSE', 'utf8');
 const html = (await readFile('index.html', 'utf8'))
+  .replace('/* web build */ ', standalone ? 'false && ' : '')
   .replace('<!-- script -->', () => '<script>' + js + '</script>')
   .replace('<!-- license -->', () => '<!-- Three.js\n' + license + '-->');
+if (standalone) {
+  await mkdir('offline', { recursive: true });
+  await writeFile('offline/Vse-doma-07.html', html);
+  console.log('offline/Vse-doma-07.html • ' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB');
+  process.exit(0);
+}
 await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 await writeFile('dist/index.html', html);
@@ -38,6 +58,7 @@ if (process.argv.includes('--serve')) {
       'west',
       'island',
       'actors',
+      'porch',
       'locals',
       'wake',
       'doorstep',

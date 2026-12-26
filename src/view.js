@@ -1,9 +1,11 @@
+import { resolution } from './resolution.js';
+import { silhouette } from './silhouette.js';
 import { harbourLife } from './harbour-life.js';
 import { seaWeather, letterPose, maya, ledge } from './neighbours.js';
 import { surge } from './surge.js';
 import { isPort, cart } from './port.js';
 import { archipelago } from './archipelago.js';
-import { direct, answer, streetLens } from './direction.js';
+import { direct, answer, streetLens, echoFront } from './direction.js';
 import { acting, doorway } from './story.js';
 import { makeVillage } from './village.js';
 import { travelX, STATION } from './town.js';
@@ -60,6 +62,7 @@ export function createView(canvas, capture = false) {
   const coast = coastline(scene),
     dog = makeDog(scene),
     baker = makeBaker(scene);
+  const hatch = !capture && silhouette(dog.root);
   const bird = gull(scene, true),
     observer = gull(scene),
     ridge = new T.Vector3(),
@@ -114,11 +117,14 @@ export function createView(canvas, capture = false) {
     mesh.rotation.x = -Math.PI * 0.5;
     return mesh;
   });
+  const reach = echoFront(0).angle;
+  const crescent = new T.RingGeometry(0.95, 1, 42, 1, -reach, 2 * reach);
+  const circle = new T.RingGeometry(0.963, 1, 80);
   const echoes = Array.from({ length: 2 }, () => {
     const band = shape(
       scene,
-      new T.RingGeometry(0.963, 1, 80),
-      new T.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, side: T.DoubleSide, depthWrite: false }),
+      circle,
+      new T.MeshBasicMaterial({ color: 0xffefb4, transparent: true, side: T.DoubleSide, depthWrite: false }),
     );
     band.rotation.x = -Math.PI * 0.5;
     band.castShadow = false;
@@ -197,26 +203,30 @@ export function createView(canvas, capture = false) {
     ray.rotation.z = Math.PI / 2 + s * 0.49;
     ray.castShadow = false;
   }
-  function resize() {
+  const quality = resolution();
+  function resize(delta) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (w === renderWidth && h === renderHeight) return;
+    if (!w || !h) return;
+    const dpr = capture
+      ? 1
+      : Math.min(window.devicePixelRatio || 1, quality(delta), Math.sqrt(2300000 / (w * h)));
+    if (w === renderWidth && h === renderHeight && dpr === renderer.getPixelRatio()) return;
     renderWidth = w;
     renderHeight = h;
     aspect = w / h;
     portrait = aspect <= 1;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2300000 / (w * h)));
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
+    renderer.setDrawingBufferSize(w, h, dpr);
   }
   function onEvent(e, t) {
-    if (e.type === 'bark') {
+    if (e.type === 'bark' && e.range !== 0) {
       const m = waves[ripple++ % waves.length];
       m.position.set(e.x, 0.106, e.z);
+      m.userData.range = e.range ?? RANGE;
       m.userData.start = t;
       m.visible = true;
     }
-    if (['land', 'safe'].includes(e.type)) {
+    if (['wetFoot', 'splash'].includes(e.type)) {
       for (let i = 0; i < 9; i++) {
         const d = drops[splash++ % drops.length],
           a = i * 2.399;
@@ -232,8 +242,8 @@ export function createView(canvas, capture = false) {
       }
     }
   }
-  function render(g, title, t, zoom, photo) {
-    resize();
+  function render(g, title, t, zoom, photo, delta = 0) {
+    resize(delta);
     const d = g.dog;
     tracks(g);
     const spot = g.guide;
@@ -262,7 +272,7 @@ export function createView(canvas, capture = false) {
     beam.visible = dusk > 0;
     beam.material.opacity = 0.145 * dusk * (1 - 0.66 * beamFacing ** 8);
     beacon.material.opacity = 0.46 + 0.227 * dusk + 0.882 * dusk * Math.max(0, beamFacing) ** 14;
-    coast.horizon.visible = coast.light.visible = dusk > 0;
+    coast.horizon.visible = coast.light.visible = dusk > 0 && !(g.phase === 'signal' && g.age < 4.26);
     coast.horizon.material.opacity = dusk;
     coast.light.material.opacity = dusk;
     coast.light.position.x = -0.95 + Math.sin(t * 1.41) * 0.089;
@@ -309,7 +319,7 @@ export function createView(canvas, capture = false) {
     sky.color.lerp(rainFill, shelter * 0.6);
     coast.ocean.color.multiplyScalar(1 - 0.247 * shelter);
     scene.fog.color.setHex(inside ? 0xde8f4c : rain > 0.55 ? 0x687b97 : 0x879db5);
-    scene.background.setHex(dusk > 0.411 ? 0x996c82 : 0x9db6c1);
+    scene.background.copy(scene.fog.color);
     life.update(g, t, targetX, targetZ, h * aspect, title);
     rising(g, t, targetX, targetZ);
     if (port || targetX > -6 || capture) {
@@ -346,6 +356,12 @@ export function createView(canvas, capture = false) {
     camera.far = distance + 118;
     scene.fog.near = distance + 2.9;
     scene.fog.far = distance + (title ? 23 : Math.max(43, h * 1.45));
+    if (g.phase === 'bath' && g.leapAt != null) {
+      // A low bank of rain beyond the rope separates the roof from the harbour.
+      const u = g.time - g.leapAt;
+      const focus = smooth(u / 0.41) * (1 - smooth((u - 0.86) / 1.13));
+      scene.fog.far = mix(scene.fog.far, distance + 12.8, focus);
+    }
     coast.world.visible = coast.quay.visible = targetX > -20 && targetX < 16 + (h * aspect) / 2;
     const arm = Math.cos(pitch) * distance;
     camera.position.set(
@@ -378,11 +394,11 @@ export function createView(canvas, capture = false) {
         : d,
       t,
       g.time - g.lastBark,
-      intro ? 0 : 1 - zoom + win,
+      intro ? 0 : 1 - zoom,
       {
-        ...acting(g),
-        notice: g.phase === 'threshold' ? 0.87 : attention * (g.phase === 'homeward' ? 0.18 : 0.77),
+        notice: attention * (g.phase === 'homeward' ? 0.18 : 0.77),
         glance: attention * Math.sin(bearing) * 0.71,
+        ...acting(g),
       },
     );
     if (port) dog.root.position.y = d.height || 0;
@@ -392,11 +408,19 @@ export function createView(canvas, capture = false) {
     echoes.forEach((band, i) => {
       band.visible = beats[i] !== undefined;
       if (!band.visible) return;
-      const radius = 0.202 + beats[i] * (win ? 5.31 : 3.214);
+      band.geometry = win ? crescent : circle;
+      if (win) {
+        const wave = echoFront(beats[i]);
+        band.position.set(wave.x, 0.138, wave.z);
+        band.scale.setScalar(wave.radius);
+        band.material.opacity = wave.opacity;
+        return;
+      }
+      const radius = 0.202 + beats[i] * 3.214;
       band.position.set(
-        win ? -3.253 : STATION + (intro ? -1.137 : inside ? -0.412 : 0),
+        STATION + (intro ? -1.137 : inside ? -0.412 : 0),
         inside ? 0.163 : intro ? 0.081 : 0.186,
-        win ? -9.023 : intro ? 1.082 : inside ? -1.864 : 0.184,
+        intro ? 1.082 : inside ? -1.864 : 0.184,
       );
       band.scale.setScalar(radius);
       band.material.opacity = 0.976 * (1 - smooth(beats[i] / 0.762));
@@ -407,7 +431,7 @@ export function createView(canvas, capture = false) {
       const h =
         g.houses[i] ??
         (port && i === 2 ? { id: 'bath', age: g.age, squash: 0, jump: false, ...cart(g) } : undefined);
-      v.update(h, t, g.phase, g.age);
+      v.update(h, t, g.phase, g.age, g);
       if (!h) return;
       const hidden =
         !title &&
@@ -420,13 +444,13 @@ export function createView(canvas, capture = false) {
     });
     const b = g.houses[0],
       flap = g.phase === 'call' || g.phase === 'return';
-    const high = g.phase === 'call' ? 0 : g.phase === 'return' ? smooth(g.age / 1.15) : 1;
+    const high = !flap ? 1 : g.bakery.shut === null ? 0 : smooth((g.time - g.bakery.shut) / 0.69);
     buildings[0].peak.getWorldPosition(ridge);
     const hop =
       Math.max(0, landing(b)) * 0.589 +
       (b.mode === 'bump' ? 0.26 * Math.sin(Math.PI * smooth(b.age / 0.84)) : 0);
     bird.root.position.set(
-      -0.31 + Math.sin(t * 2.6) * 0.34,
+      -0.09 + Math.sin(t * 2.6) * 0.24,
       1.6 + 0.113 * Math.cos(t * 4.3) + Math.sin(Math.PI * high) * 1.01,
       1.24 + 0.268 * Math.sin(t * 2),
     );
@@ -439,6 +463,7 @@ export function createView(canvas, capture = false) {
     observer.root.rotation.y = -0.741 + 0.34 * Math.sin(1.94 * t);
     const smoking = g.houses[2] || (port && targetX > 40) ? buildings[2] : buildings[0];
     const origin = smoking.stack.getWorldPosition(chimney);
+    const steam = g.houses[2] ? Math.max(0, landing(g.houses[2], 0.13)) : 0;
     puff.forEach((m, i) => {
       const v = (t * 0.535 + i / 7) % 1;
       const drift = 0.98 * v * v + 0.25 * v;
@@ -448,7 +473,7 @@ export function createView(canvas, capture = false) {
         origin.z - 0.14 * v,
       );
       m.rotation.z = v * 1.912 + 0.253 * Math.sin(t * 1.66 + i * 7);
-      const size = 0.19 * Math.sin(Math.PI * Math.pow(v, 0.826));
+      const size = (0.19 + steam * 0.221) * Math.sin(Math.PI * Math.pow(v, 0.826));
       m.scale.set(size * 1.44, size * 0.897, size);
     });
     const barkAge = g.time - g.lastBark;
@@ -467,7 +492,7 @@ export function createView(canvas, capture = false) {
         m.visible = false;
         continue;
       }
-      m.scale.setScalar(0.52 + (RANGE - 0.52) * Math.min(1, v * 1.41));
+      m.scale.setScalar(0.52 + (m.userData.range - 0.52) * Math.min(1, v * 1.41));
       m.material.opacity = 1 - smooth((v - 0.52) * 2.1);
     }
     for (const m of drops) {
@@ -486,6 +511,9 @@ export function createView(canvas, capture = false) {
       const size = 0.063 * (1 - v * 0.8);
       m.scale.set(size, size * 1.42, size);
     }
+    if (hatch)
+      hatch.visible =
+        !title && ['call', 'return', 'herd', 'port', 'rescue', 'bath', 'walk', 'homeward'].includes(g.phase);
     if (title) village.home.person.root.visible = false;
     renderer.render(scene, camera);
   }

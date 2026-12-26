@@ -1,9 +1,10 @@
 import { catPose } from './neighbours.js';
 import { localSprite } from './canvas-neighbours.js';
-import { boards, cellW, cellH } from './storyboard.js';
-import { answer } from './direction.js';
-import { smooth } from './motion.js';
+import { boards, cellW, cellH, plateH, project, earFrames, patchSize, listeningPatch } from './storyboard.js';
+import { direct, answer, porchShot, echoFront, listeningShot } from './direction.js';
 import { STATION } from './town.js';
+import { acting } from './story.js';
+import { smooth } from './motion.js';
 
 const sheetFor = {
   wake: 'wake',
@@ -51,29 +52,37 @@ export function paintScene(ctx, images, g, photo, width, height) {
   if (!alpha) return;
   ctx.save();
   ctx.globalAlpha = alpha;
-  const scale = Math.min(width / cellW, height / cellH);
-  // Keep the entire door and both paws in the safe frame on tall displays.
+  const sourceH = plateH(name);
+  // One uniform scale for the porch, dog and cat. On narrow screens the
+  // extra rows reveal roof and water above and below the landscape frame.
+  const tall = sourceH > cellH && width < height;
+  const scale = tall
+    ? Math.min(width / (name === 'room' ? 562 : 472), height / cellH)
+    : Math.min(width / cellW, height / cellH);
+  const slide = g.phase === 'threshold' ? smooth((g.dog.x - STATION - 0.47) / 1.08) : 0;
+  const center = tall ? (name === 'room' ? 409 : 329 + slide * 68) : cellW / 2;
+  const overscan = (sourceH - cellH) / 2;
   const bg = ctx.createLinearGradient(0, 0, 0, height);
   bg.addColorStop(0, name === 'room' ? '#452636' : '#192e48');
   bg.addColorStop(0.55, '#1b2435');
   bg.addColorStop(1, '#0e2032');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
-  ctx.translate((width - cellW * scale) * 0.5, (height - cellH * scale) * 0.5);
+  ctx.translate(width * 0.5 - center * scale, (height - cellH * scale) * 0.5);
   ctx.scale(scale, scale);
   ctx.beginPath();
-  ctx.rect(0, 0, cellW, cellH);
+  ctx.rect(0, -overscan, cellW, sourceH);
   ctx.clip();
   ctx.drawImage(
     images[name],
     (index % 2) * cellW,
-    Math.floor(index / 2) * cellH,
+    Math.floor(index / 2) * sourceH,
     cellW,
-    cellH,
+    sourceH,
     0,
-    0,
+    -overscan,
     cellW,
-    cellH,
+    sourceH,
   );
   if (name === 'room' && g.folk.cat === 4)
     localSprite(ctx, images, 4, 5, 205, 225 + 4 * Math.sin(time * 2.503), 116);
@@ -83,7 +92,13 @@ export function paintScene(ctx, images, g, photo, width, height) {
       localSprite(ctx, images, 5, (i + index) % 6, anchor, 390 + 16 * Math.sin(i * 1.53 + time), 31);
     }
   }
-  if (g.photo && photo) {
+  if (photo) {
+    if (name === 'wake') {
+      const shot = direct({ ...g, age: stamps[index] }, cellW / cellH, porchShot(cellW / cellH));
+      const pos = project(shot, STATION + 0.192, 1.098, -0.25);
+      const px = cellH / shot.h;
+      mount(ctx, photo, cellW / 2 + pos.x * px, cellH / 2 + pos.y * px, 0.646 * px);
+    }
     if (name === 'room') mount(ctx, photo, 630, 159, 89);
     if (name === 'doorstep' && index === 0) mount(ctx, photo, 437, 221, 81);
     if (name === 'boarding' && index > 3)
@@ -102,26 +117,93 @@ export function paintScene(ctx, images, g, photo, width, height) {
   if (name === 'doorstep') {
     const d = g.dog;
     // Orthographic projection of the live dog in the doorway plate.
-    const dx = d.x - STATION + 0.34,
-      dz = d.z - 0.688;
-    const x = 352 + 127 * (dx * 0.989 - dz * 0.1465);
-    const y =
-      248 + 127 * (1.107 * 0.958 + (dx * 0.1465 + dz * 0.989) * 0.288) - 16 * smooth((0.729 - d.z) / 0.61);
+    const shot = porchShot(cellW / cellH);
+    const pixels = cellH / shot.h;
+    const pos = project(shot, d.x, 0.142 * smooth((0.729 - d.z) / 0.61), d.z);
+    const x = cellW / 2 + pixels * pos.x,
+      y = cellH / 2 + pixels * pos.y;
     if (g.phase === 'reply' && g.folk.cat === 4 && time < 3.07) {
       const k = catPose(g),
-        kx = k.x - STATION + 0.34,
-        kz = k.z - 0.688;
-      const cy = 248 + 127 * ((1.107 - k.y) * 0.958 + (kx * 0.1465 + kz * 0.989) * 0.288);
+        cat = project(shot, k.x, k.y, k.z);
       ctx.save();
       ctx.globalAlpha *= 1 - smooth((time - 2.66) / 0.41);
-      localSprite(ctx, images, 4, Math.floor(k.pace) % 5, 352 + 127 * (kx * 0.989 - kz * 0.1465), cy, 127);
+      localSprite(
+        ctx,
+        images,
+        4,
+        Math.floor(k.pace) % 5,
+        cellW / 2 + cat.x * pixels,
+        cellH / 2 + cat.y * pixels,
+        pixels,
+      );
       ctx.restore();
     }
     const dir = ((Math.round((d.yaw * 4) / Math.PI) % 8) + 8) % 8;
     const frame = g.time - g.lastBark < 0.31 ? 3 : d.speed < 0.12 ? 0 : Math.sin(d.gait * 1.396) > 0 ? 1 : 2;
     if (g.time - g.lastBark < 0.48)
       ring(ctx, x, y, 43 + 420 * (g.time - g.lastBark), 1 - (g.time - g.lastBark) / 0.48);
-    ctx.drawImage(images.actors, dir * 160, 864 + frame * 160, 160, 160, x - 158, y - 234, 316, 316);
+    const unit = pixels / 116;
+    const pose = acting(g).hesitate > 0.34 ? 4 : frame;
+    ctx.drawImage(
+      images.porch,
+      dir * 160,
+      pose * 160,
+      160,
+      160,
+      x - 80 * unit,
+      y - 125 * unit,
+      160 * unit,
+      160 * unit,
+    );
+  }
+  ctx.restore();
+}
+
+// Use one projected crop for all eight ear, head and shoulder poses. The
+// distant knock is drawn live in the water, independently of the plate.
+export function paintLookout(ctx, image, g, width, height, opacity) {
+  const shot = listeningShot(width / height);
+  const w = image.width,
+    h = image.height - patchSize;
+  const pixels = w / 24;
+  const scale = Math.max(width / w, height / h, height / (shot.h * pixels));
+  const time = g.phase === 'back' ? Infinity : g.age;
+  let frame = 0;
+  while (frame < earFrames.length - 1 && time > (earFrames[frame] + earFrames[frame + 1]) / 2) frame++;
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.translate(width / 2, height / 2);
+  ctx.scale(scale, scale);
+  ctx.drawImage(image, 0, 0, w, h, -w / 2, -h / 2, w, h);
+  const { x, y } = listeningPatch;
+  ctx.drawImage(
+    image,
+    frame * patchSize,
+    h,
+    patchSize,
+    patchSize,
+    x - w / 2,
+    y - h / 2,
+    patchSize,
+    patchSize,
+  );
+  ctx.strokeStyle = '#fff2bb';
+  ctx.lineWidth = 6.4;
+  for (const age of answer(g)) {
+    const wave = echoFront(age);
+    ctx.globalAlpha = wave.opacity;
+    ctx.beginPath();
+    for (let i = -10; i <= 10; i++) {
+      const a = (i * wave.angle) / 10;
+      const pos = project(
+        shot,
+        wave.x + Math.cos(a) * wave.radius,
+        0.138,
+        wave.z + Math.sin(a) * wave.radius,
+      );
+      ctx.lineTo(pos.x * pixels, pos.y * pixels);
+    }
+    ctx.stroke();
   }
   ctx.restore();
 }

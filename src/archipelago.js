@@ -1,3 +1,4 @@
+import { chickHop } from './reactions.js';
 import {
   group,
   bake,
@@ -15,7 +16,22 @@ import {
   milk,
 } from './shapes.js';
 import { gull } from './cast.js';
-import { links, nodes, vanes, bells, docks, nest, mooring, ferry, onBoard, Z, cargoPose } from './port.js';
+import { yardModel, signalFlag, stageYard } from './yard-model.js';
+import {
+  buoy as bellBuoy,
+  gangway,
+  links,
+  nodes,
+  vanes,
+  bells,
+  docks,
+  nest,
+  mooring,
+  ferry,
+  onBoard,
+  Z,
+  cargoPose,
+} from './port.js';
 import { smooth, tau } from './motion.js';
 import { mix } from './math.js';
 
@@ -310,15 +326,13 @@ function shipyard(k) {
       [0, 5.32, 0],
       [2.11, 5.228, 0],
       [4.239, 5.191, 0],
-      [4.239, 2.589, 0],
     ],
     0.04,
   );
-  ring(crane, tar, 4.251, 2.342, 0, 0.24, 0.062, 5.18);
-  house(k, 4.896, -4.564, 2.45, 1.663, 0xd1643b, spruce);
+  stageYard(group(k, -nodes[4].x, 0, -nodes[4].z));
   for (const s of sides) {
     for (let i = 0; i < 3; i++)
-      ring(k, ink, 5.65 * s, 0.146 + 0.253 * i, 3.43, 0.418, 0.144).rotation.x = Math.PI / 2;
+      ring(k, ink, 5.91 * s, 0.129 + 0.169 * i, 4.02, 0.302, 0.091).rotation.x = Math.PI / 2;
   }
   for (const v of docks) {
     const q = group(k, v.x - 17, 0.024, v.z - nodes[4].z);
@@ -555,6 +569,28 @@ export function archipelago(scene) {
   );
   const call = glow(moving, mooring.x, 1.289, Z - 1.16, 4.2);
   const ferryboat = boat(moving);
+  const flag = signalFlag(moving);
+  const plank = group(moving, 55.96, 0.184, Z);
+  for (let i = 0; i < 7; i++) box(plank, i % 2 ? sand : teak, i * 0.25, 0, 0, 0.246, 0.109, 2.03);
+  for (const side of sides) box(plank, milk, 0.75, 0.067, 0.877 * side, 1.72, 0.033, 0.117);
+  bake(plank);
+  const yard = yardModel(moving);
+  const hook = ring(moving, tar, 0, 0, 0, 0.209, 0.062, 5.18);
+  const answer = group(moving);
+  cyl(answer, red, 0, 0.179, 0, 0.208, 0.412, 0.559, 9);
+  cyl(answer, milk, 0, 0.332, 0, 0.279, 0.309, 0.126, 9);
+  cyl(answer, ink, 0, 0.601, 0, 0.049, 0.048, 0.464, 6);
+  ell(answer, gold, 0, 0.858, 0, 0.237, 0.223, 0.223);
+  bake(answer);
+  const reply = glow(moving, bellBuoy.x, 0.8, bellBuoy.z, 3.98);
+  const wind = Array.from({ length: 6 }, (_, i) => {
+    const k = group(moving);
+    for (let n = 0; n < 3; n++)
+      ell(k, n === 0 ? 0xfed884 : milk, 0.097 * n, 0, 0.199 * n, 0.614 - 0.118 * n, 0.037, 0.059);
+    const crest = bake(k);
+    crest.children[0].castShadow = false;
+    return crest;
+  });
   const froth = sides.flatMap((s) =>
     Array.from({ length: 4 }, () => ell(moving, milk, 0, 0, 0, 1, 0.041, 0.19)),
   );
@@ -576,6 +612,25 @@ export function archipelago(scene) {
 
   function update(g, t, x, z, width) {
     const p = g.port;
+    yard.update(g, t);
+    plank.visible = g.phase === 'rescue' || (g.phase === 'sail' && g.age > 5.85);
+    plank.rotation.z = -0.091 + gangway(g);
+    const beat = g.time - (p.reply ?? -10);
+    answer.position.set(bellBuoy.x, g.water * 0.513 - 0.52 + 0.086 * Math.sin(t * 4.12), bellBuoy.z);
+    answer.rotation.z = 0.123 * Math.cos(4.39 * t);
+    reply.visible = beat < 1.46;
+    reply.material.opacity = 1.77 * Math.sin(beat * 9.15) ** 2;
+    wind.forEach((v, i) => {
+      const u = (t * (0.392 + 0.066 * p.live) + i * 0.419) % 1;
+      const out = i >= 3;
+      v.visible = out ? p.finished[0] : p.live > 0;
+      v.position.set(
+        out ? 23.83 + 3.46 * u : 8.29 + 2.01 * u,
+        g.water * 0.513 - 0.48,
+        vanes[0].z + 0.79 * ((i % 3) - 1) + 0.14 * Math.sin(i + 3 * t),
+      );
+      v.scale.x = Math.sin(u * Math.PI) * (0.88 + p.live * 0.14);
+    });
     back.visible = g.phase === 'walk';
     const spin = p.finished[0] ? Math.max(0, g.time - p.millStart) : 0;
     rotor.rotation.z = -(0.72 + t * 0.023 + spin * 2.7);
@@ -606,28 +661,28 @@ export function archipelago(scene) {
       cargo[i].position.set(x, y, z);
       cargo[i].rotation.z = pose.roll;
       freight[i].position.set(x, y + 1.62, z);
-      freight[i].visible = v.done && v.age >= 0.4 && !p.finished[2];
+      freight[i].visible = pose.line && v.age < 1.16;
       const line = lines[i];
-      line.visible = pose.line;
-      if (line.visible) {
-        const end = cargo[i].position.clone();
-        end.y += 1.38;
-        line.position.set(16.07, 5.19, 15.81);
-        const delta = end.clone().sub(line.position);
-        line.scale.y = delta.length();
-        line.position.lerp(end, 0.5);
-        line.quaternion.setFromUnitVectors(line.up, delta.normalize());
-      }
+      const end = pose.hook;
+      hook.position.set(end.x, end.y, end.z);
+      hook.rotation.z = 0.148 * Math.cos(t * 2.6);
+      line.position.set(16.07, 5.19, 15.81);
+      const delta = hook.position.clone().sub(line.position);
+      delta.y += 0.199;
+      line.scale.y = delta.length();
+      line.position.addScaledVector(delta, 0.5);
+      line.quaternion.setFromUnitVectors(line.up, delta.normalize());
     });
     mum.flap(t, p.selected === 3 && g.time - p.stamp < 2.6);
     mum.root.rotation.y = -0.699 + 0.286 * Math.sin(1.83 * t);
     p.chicks.forEach((c, i) => {
       const bird = flock[i],
         jump = Math.max(0, Math.sin((c.walk ? 12 : 3.58) * t + i * 2.17));
-      bird.root.position.set(c.x, (c.walk ? 0.295 : 0.186) * jump, c.z);
+      const hop = chickHop(g, c, i);
+      bird.root.position.set(c.x, (c.walk ? 0.295 : 0.186) * jump + hop, c.z);
       bird.root.scale.setScalar(p.finished[3] ? 0.686 : 0.788);
       bird.root.rotation.y = c.yaw ?? 0.68 * Math.cos(t + i);
-      bird.flap(t + i, c.walk || jump > 0.59);
+      bird.flap(t + i, c.walk || hop > 0.044 || jump > 0.59);
       shadeSpots[i].position.set(c.x, 0.03, c.z);
     });
     flying.forEach((bird, i) => {
@@ -645,6 +700,10 @@ export function archipelago(scene) {
     ferryboat.visible = g.phase !== 'walk';
     ferryboat.position.set(pos.x, 0.016 * Math.sin(t * 3.627), pos.z);
     ferryboat.rotation.z = 0.013 * Math.sin(t * 3.3);
+    flag.visible = ferryboat.visible && p.finished[2];
+    flag.position.set(pos.x - 1.837, 1.966 + ferryboat.position.y, pos.z - 1.36);
+    flag.rotation.y = 0.264 * Math.sin(5.3 * t);
+    flag.rotation.z = 0.073 * Math.sin(3.77 * t);
     froth.forEach((v, i) => {
       v.visible = onBoard(g);
       if (!v.visible) return;
@@ -660,5 +719,21 @@ export function archipelago(scene) {
       v.rotation.y = late ? Math.PI / 2 : s * 0.184;
     });
   }
-  return { root, land, moving, back, update, rotor, chimes, cargo, ferryboat, mum, flock };
+  return {
+    root,
+    land,
+    moving,
+    back,
+    update,
+    rotor,
+    chimes,
+    cargo,
+    ferryboat,
+    mum,
+    flock,
+    yard,
+    flag,
+    plank,
+    answer,
+  };
 }

@@ -1,3 +1,6 @@
+import { answerBark } from './reactions.js';
+import { waiting } from './waiting.js';
+import { BAKER, tickBakery } from './market.js';
 import { neighbours, neighboursTick, help, neighbourHint } from './neighbours.js';
 import { createPort, isPort, portHint, portTick, portBark } from './port.js';
 import { locked, stepStory, storyHint, callStation, highWater } from './story.js';
@@ -51,7 +54,8 @@ export class Harbour {
     this.viewed = false;
     this.tracks = [];
     this.flour = 0;
-    this.baker = { x: -1.55, z: 1.55 };
+    this.baker = { ...BAKER };
+    this.bakery = waiting();
     this.houses = [house('bakery', -1.6, 'waiting'), house('kiosk', 1.6, 'waiting')];
     this.events = [];
     this.lastBark = -10;
@@ -76,8 +80,9 @@ export class Harbour {
     this.lastBark = -10;
     this.hintTime = 0;
   }
-  emit(type, at) {
-    this.events.push({ type, x: at.x, z: at.z });
+  emit(type, at, detail) {
+    if (type === 'bark') answerBark(this, detail, RANGE);
+    this.events.push({ type, x: at.x, z: at.z, ...(at.id && { id: at.id }), ...detail });
   }
   enter(phase) {
     this.phase = phase;
@@ -108,13 +113,16 @@ export class Harbour {
     return { x: clamp(h.x + offset, -5.36, 5.36), z: h.z + 2.39 };
   }
 
+  get canCallBaker() {
+    return this.phase === 'call' && distance(this.dog, this.baker) <= RANGE;
+  }
+
   get message() {
     const town = neighbourHint(this) ?? portHint(this) ?? storyHint(this) ?? townHint(this);
     if (town !== null) return town;
-    if (this.hintTime > 0) return this.hint;
+    if (this.hintTime > 0 && !this.canCallBaker) return this.hint;
     if (this.phase === 'call') {
-      if (distance(this.dog, this.baker) > RANGE)
-        return this.keyboard ? 'Стрелками подбеги к пекарю' : 'Веди пальцем к пекарю';
+      if (!this.canCallBaker) return this.keyboard ? 'Стрелками подбеги к пекарю' : 'Веди пальцем к пекарю';
       return this.keyboard ? 'Нажми пробел, чтобы позвать пекаря' : 'Коснись экрана, чтобы позвать пекаря';
     }
     const spot = this.guide;
@@ -158,7 +166,7 @@ export class Harbour {
     const near = targets.sort((a, b) => distance(a, this.dog) - distance(b, this.dog))[0];
     this.face = near ? Math.atan2(near.x - this.dog.x, near.z - this.dog.z) : this.dog.yaw;
     if (this.phase === 'call') {
-      if (distance(this.dog, this.baker) <= RANGE) this.enter('return');
+      if (this.canCallBaker) this.enter('return');
       else this.say('Подбеги к пекарю поближе');
       return;
     }
@@ -168,6 +176,10 @@ export class Harbour {
       const d = distance(h, this.dog);
       if (h.mode === 'wind' && d <= RANGE + 0.15) {
         h.jump = true;
+        // The second bark commits this trajectory. A missed jump must
+        // never swing the camera away from a player still choosing a side.
+        if (h.id === 'bath' && h.z + h.dz * STRIDE * 1.35 <= LINE && this.leapAt == null)
+          this.leapAt = this.time;
         hit = true;
       } else if (h.mode === 'idle' && d <= RANGE && d > 0.01) {
         change(h, 'wind');
@@ -222,7 +234,7 @@ export class Harbour {
       this.bumps++;
       change(rival, 'bump');
       change(h, 'bump');
-      this.say('Тесно! Отправь их по очереди', 3.3);
+      this.hintTime = 0;
     } else change(h, 'queue');
   }
 
@@ -238,7 +250,7 @@ export class Harbour {
       case 'step': {
         const t = Math.min(a / (h.jump ? 0.62 : 0.5), 1);
         h.squash = 0.22 * Math.max(0, 1 - t * 6);
-        h.height = Math.sin(t * Math.PI) * (h.jump ? 1.18 : 0.25);
+        h.height = h.jump ? 1.18 * 4 * t * (1 - t) : Math.sin(t * Math.PI) * 0.25;
         h.gait += DT * 11;
         h.x = mix(h.ox, h.tx, ease(t));
         h.z = mix(h.oz, h.tz, ease(t));
@@ -273,11 +285,16 @@ export class Harbour {
       case 'bump': {
         const to = Math.sign(h.home);
         const t = ease(Math.min(1, a / 0.5));
-        const u = ease(clamp((a - 1.32) / 0.72, 0, 1));
-        h.x = mix(mix(h.ox, to * 1.03, t), h.home, u);
-        h.z = mix(mix(h.oz, -2.8, t), 0, u);
-        h.height = 0.3 * Math.sin(u * Math.PI);
-        if (a >= 2.04) change(h, 'idle');
+        const yieldStep = h.id === 'kiosk' ? ease((a - 1.03) / 0.33) : 0;
+        const u = ease((a - 1.38) / 0.66);
+        h.x = mix(mix(h.ox, to * 1.11, t) + 0.48 * yieldStep, h.home, u);
+        h.z = mix(mix(h.oz, -2.8, t) + 0.55 * yieldStep, 0, u);
+        h.height = 0.19 * Math.sin(yieldStep * Math.PI) + 0.3 * Math.sin(u * Math.PI);
+        if (a >= 2.04) {
+          change(h, 'idle');
+          h.landed = 0;
+          if (h.id === 'kiosk') this.say('Отправь их по очереди', 1.68);
+        }
         break;
       }
       case 'arrival':
@@ -358,19 +375,9 @@ export class Harbour {
       leaveTracks(this);
       return;
     }
-    if (this.phase === 'call') {
-      this.baker.x = -1.52 + Math.sin(this.time * 2.6) * 0.32;
-    }
-    if (this.phase === 'return') {
-      const t = clamp(this.age / 1.15, 0, 1);
-      this.baker.z = 1.55 - 1.38 * ease(t);
-      if (t === 1) {
-        this.enter('herd');
-        for (const h of this.houses) {
-          change(h, 'idle');
-          this.emit('land', h);
-        }
-      }
+    if ((this.phase === 'call' || this.phase === 'return') && tickBakery(this, DT)) {
+      this.enter('herd');
+      for (const h of this.houses) change(h, 'idle');
     }
     for (const h of this.houses) {
       // Only a grounded heel strike makes a footfall. A jump has one separate landing.

@@ -9,7 +9,7 @@ function wokeUp() {
   const game = new Harbour('quay');
   game.bark();
   assert.equal(game.phase, 'return');
-  advance(game, 105);
+  advance(game, 125); // Includes the two knocks when barking on the very first tick.
   assert.equal(game.phase, 'herd');
   assert.deepEqual(
     game.houses.map((h) => h.mode),
@@ -41,9 +41,12 @@ test('A bark has a limited radius. Calling the baker unlocks both houses', () =>
   advance(game, 110, -1);
   game.bark();
   assert.equal(game.phase, 'return');
-  advance(game, 70);
+  advance(game, 87); // This time the knocks have already sounded.
   assert.equal(game.phase, 'herd');
-  assert.equal(game.events.filter((e) => e.type === 'land').length, 2);
+  assert.deepEqual(
+    game.events.filter((e) => e.type === 'land').map((e) => e.x),
+    [-1.6],
+  );
 });
 test('Standing directly between the buildings sends both into a recoverable jam', () => {
   const game = wokeUp();
@@ -160,10 +163,136 @@ test('Diagonal input is normalized and the dog stays on the quay', () => {
 test('After a pause paw prints give a valid starting point for just one house', () => {
   const game = wokeUp();
   assert.equal(game.guide, null);
-  advance(game, 220);
+  advance(game, Math.ceil(4 / DT));
   const marker = game.guide;
   assert.ok(marker);
   assert.equal(game.houses.filter((h) => Math.hypot(marker.x - h.x, marker.z - h.z) <= RANGE).length, 1);
   game.bark();
   assert.equal(game.guide, null);
+});
+
+test('Baker sway never moves the call radius or leaves stale instructions', () => {
+  const g = new Harbour('quay');
+  Object.assign(g.dog, { x: -4.65, z: 2.55 });
+  for (let i = 0; i < 165; i++) {
+    g.tick();
+    assert.match(g.message, /позвать пекаря/);
+  }
+  g.dog.x = g.baker.x - RANGE - 0.0001;
+  g.dog.z = g.baker.z;
+  g.bark();
+  assert.equal(g.phase, 'call');
+  advance(g, 9);
+  g.dog.x += 0.0001;
+  assert.match(g.message, /позвать пекаря/);
+  g.bark();
+  assert.equal(g.phase, 'return');
+});
+
+test('Even the earliest call lets both knocks, turn, door, lamp and leading toe play in order', async () => {
+  const { bakerPose } = await import('../src/market.js');
+  const g = new Harbour('quay'),
+    cues = [];
+  const first = {};
+  g.bark();
+  for (let i = 0; i < 130; ++i) {
+    if (i % 7 === 0 && i < 114) g.bark();
+    g.tick(i < 6 ? -1 : 0, 0);
+    for (const e of g.events) if (e.type !== 'bark') cues.push([e.type, i]);
+    g.events.length = 0;
+    const pose = bakerPose(g);
+    for (const field of ['knock', 'turn', 'closed', 'lit', 'toe', 'lift', 'ready'])
+      if (pose[field] > 0) first[field] ??= i;
+    if (!pose.closed) assert.equal(pose.lift, 0);
+  }
+  assert.ok(g.dog.x < -3.72, 'movement stays live');
+  assert.deepEqual(
+    cues.map(([type]) => type),
+    ['listen', 'knock', 'knock', 'latch', 'foot', 'land'],
+  );
+  assert.ok(Math.abs((cues[2][1] - cues[1][1]) * DT - 0.43) < DT);
+  assert.deepEqual(Object.keys(first), ['knock', 'turn', 'closed', 'lit', 'toe', 'lift', 'ready']);
+  assert.equal(first.turn, cues[2][1]);
+  assert.equal(first.closed, cues[3][1]);
+  assert.equal(g.phase, 'herd');
+  assert.ok(g.houses.every((h) => h.mode === 'idle'));
+});
+
+test('One bark winds up precisely the houses within earshot, including the boundary', () => {
+  const edge = Math.sqrt(RANGE ** 2 - 1.6 ** 2);
+  for (const [x, z, heard] of [
+    [0, edge + 0.001, []],
+    [0, edge - 0.001, ['bakery', 'kiosk']],
+    [-1.6, RANGE, ['bakery']],
+    [1.6, RANGE, ['kiosk']],
+  ]) {
+    const g = wokeUp();
+    Object.assign(g.dog, { x, z });
+    g.bark();
+    const listeners = g.houses.filter((h) => h.mode === 'wind');
+    assert.deepEqual(
+      listeners.map((h) => h.id),
+      heard,
+    );
+    for (const h of listeners) {
+      assert.ok(h.dz < 0);
+      assert.ok(Math.abs(Math.hypot(h.dx, h.dz) - 1) < 1e-8);
+    }
+  }
+});
+
+test('Canvas has a valid plate during wake, then two raised treads and a distinct first lift', async () => {
+  const { bakerPose, bakeryFrame } = await import('../src/market.js');
+  const plate = (g) => bakeryFrame(bakerPose(g));
+  assert.equal(plate(new Harbour()), 3);
+  const g = new Harbour('quay');
+  const frames = [plate(g)];
+  g.bark();
+  for (let i = 0; i < 130; ++i) {
+    g.tick();
+    if (frames.at(-1) !== plate(g)) frames.push(plate(g));
+  }
+  assert.deepEqual(frames, [3, 5, 3, 5, 3, 6, 7, 8, 9, 10, 0]);
+});
+
+test('The paper reaches the baker, then the kiosk tips its awning and gives way before the retry hint', async () => {
+  const { exchange } = await import('../src/market.js');
+  const { streetLens } = await import('../src/direction.js');
+  const g = wokeUp();
+  advance(g, 42, 1);
+  const view = () => streetLens(g, 844 / 390, 0, 0, 0, 0);
+  const initial = view();
+  g.bark();
+  advance(g, 60);
+  const [bakery, kiosk] = g.houses;
+  assert.equal(kiosk.mode, 'bump');
+  assert.equal(g.message, '');
+  advance(g, 48);
+  const catching = exchange(bakery);
+  assert.ok(catching.flight > 0.6 && catching.hand > 0.9);
+  assert.equal(exchange(kiosk).tip, 0);
+  assert.ok(view().h < initial.h);
+  advance(g, 29);
+  assert.ok(exchange(kiosk).tip > 0.8);
+  assert.ok(kiosk.z > bakery.z + 0.45);
+  assert.equal(g.message, '');
+  advance(g, 47);
+  assert.ok(g.houses.every((h) => h.mode === 'idle'));
+  assert.match(g.message, /по очереди/);
+  assert.deepEqual(view(), initial);
+});
+
+test('Boot impact reaches the roof before the loose sign and settles to rest', async () => {
+  const { landing } = await import('../src/motion.js');
+  const g = new Harbour('quay');
+  g.bark();
+  advance(g, 116);
+  const h = g.houses[0];
+  assert.ok(landing(h) > 0);
+  assert.ok(landing(h, 0.034) > 0);
+  assert.equal(landing(h, 0.114), 0);
+  advance(g, 6);
+  assert.ok(landing(h, 0.114) > 0);
+  advance(g, 36);
+  assert.equal(landing(h, 0.114), 0);
 });

@@ -1,5 +1,17 @@
 import { mix } from './math.js';
 import { smooth } from './motion.js';
+import { waiting } from './waiting.js';
+import {
+  crateStart,
+  craneMark,
+  makeYard,
+  pushYard,
+  yardClear,
+  yardHint,
+  yardTarget,
+  tickYard,
+} from './yard.js';
+export { cargoPose } from './yard.js';
 
 export const Z = 2.55,
   INSPECT = 6.7,
@@ -34,7 +46,9 @@ export const patterns = [
   [1, 0, 2],
   [2, 0, 1, 0],
 ];
-export const docks = [point(16, 19), point(18, 19)];
+// The final call is an optional encore, never a condition for sailing.
+export const requiredRounds = patterns.length - 1;
+export const docks = [craneMark];
 export const nest = point(42, 14.4),
   mooring = point(42.4, 0);
 export const lost = [point(33.9, 14.5), point(36, 20.05), point(41.5, 20.5)];
@@ -52,17 +66,19 @@ export function createPort() {
     selected: -1,
     flash: -1,
     flashTime: 0,
-    rot: [0, 2, 2, 3],
+    rot: [turns[0], 0, turns[2], 3],
     turning: [0, 0, 0, 0],
-    live: 0,
+    live: 1,
     round: 0,
     correct: 0,
     play: -1,
     listening: false,
-    crates: [point(14, 15), point(20, 15)].map((p) => ({ ...p, from: p, age: 1, done: false })),
+    crates: [{ ...crateStart, from: crateStart, age: 1, done: false }],
+    yard: makeYard(),
+    watch: waiting(),
     chicks: lost.map((p) => ({ ...p, found: false })),
     path: [],
-    bath: { ...point(63.6, 0), fromX: 63.6, age: 1 },
+    bath: { ...point(63.6, 0), id: 'bath', fromX: 63.6, fromZ: Z, age: 2, step: 0 },
     stamp: 0,
     news: '',
     toast: 0,
@@ -85,7 +101,6 @@ const solids = [
   [12.19, Z - 21.64, 1.377, 1.148],
   [22.06, Z - 20.775, 1.453, 1.292],
   [11.83, Z + 13.26, 1.1, 1.02],
-  [21.896, Z + 12.436, 1.57, 1.1],
   [41.925, Z - 4.48, 1.93, 1.439],
   [42, Z + 14.4, 1.03, 1.03],
   ...bells.map((b) => [b.x, Z - 21.464, 1.334, 0.741]),
@@ -96,6 +111,7 @@ function note(g, text, t = 2.2) {
 }
 export function finish(g, j) {
   const p = g.port;
+  if (p.finished[j]) return;
   p.finished[j] = true;
   if (j === 0) p.millStart = g.time;
   p.stamp = g.time;
@@ -106,7 +122,7 @@ export function finish(g, j) {
   if (p.finished.every(Boolean)) g.emit('horn', mooring);
   note(
     g,
-    ['Мельница снова крутится!', 'Колокольня ответила!', 'Груз принят!', 'Все птенцы в гнезде!'][j],
+    ['Мельница снова крутится!', 'Колокольня ответила!', 'Сторожка подняла флаг!', 'Все птенцы в гнезде!'][j],
     2.65,
   );
 }
@@ -115,16 +131,12 @@ export function portMove(g, x, z, dt) {
     p = g.port;
   const len = Math.hypot(x, z);
   const step = (dt * 4.75) / Math.max(1, len);
+  const bath = g.phase === 'rescue' ? cart(g) : null;
   const valid = (u, v) => {
-    if (g.phase === 'rescue' && distance({ x: u, z: v }, { x: p.bath.x, z: Z }) < 1.38) return false;
+    if (bath && distance({ x: u, z: v }, bath) < Math.min(1.38, distance(d, bath))) return false;
     // Slide past the main buildings without losing the dog behind a roof.
     if (u > 10 && solids.some(([cx, cz, w, h]) => Math.abs(u - cx) < w && Math.abs(v - cz) < h)) return false;
-    if (
-      !p.finished[2] &&
-      g.phase === 'port' &&
-      p.crates.some((o) => Math.abs(u - o.x) < 0.935 && Math.abs(v - o.z) < 0.935)
-    )
-      return false;
+    if (v > 13 && u < 24 && !yardClear(g, u, v)) return false;
     if (g.phase === 'port' && u <= 5.81) return u >= -5.81 && v >= -3.55 && v <= 4.25;
     if (g.phase === 'walk' && u <= 5.81) return v >= -3.55 && v <= 4.25;
     return passable(u, v, g.phase === 'walk');
@@ -146,18 +158,14 @@ function attract(g, obj) {
   const d = g.dog;
   g.face = Math.atan2(obj.x - d.x, obj.z - d.z);
 }
-function rotate(g) {
-  const p = g.port,
-    d = g.dog,
-    j = nearest(d, vanes);
-  if (distance(d, vanes[j]) > 1.92) return note(g, 'Ближе к стрелке на настиле');
-  attract(g, vanes[j]);
+function rotate(g, j) {
+  const p = g.port;
   p.rot[j] = (p.rot[j] + 1) % 4;
   p.turning[j] += 0.24;
   p.live = 0;
-  while (p.live < 4 && p.rot[p.live] === turns[p.live]) p.live++;
+  while (p.live < turns.length && p.rot[p.live] === turns[p.live]) p.live++;
   g.emit('latch', vanes[j]);
-  if (p.live === 4) finish(g, 0);
+  if (p.live === turns.length) finish(g, 0);
 }
 function listen(p) {
   p.play = 0;
@@ -165,16 +173,13 @@ function listen(p) {
   p.correct = 0;
   p.listening = true;
 }
-function ringBell(g) {
-  const p = g.port,
-    d = g.dog;
-  if (p.listening) return;
-  const i = nearest(d, bells);
-  if (distance(d, bells[i]) > 2.36) {
+function ringBell(g, i) {
+  const p = g.port;
+  if (p.finished[1] && !p.encore) {
+    p.encore = true;
     listen(p);
     return;
   }
-  attract(g, bells[i]);
   if (i !== patterns[p.round][p.correct]) {
     note(g, 'Ещё раз. Следи за вспышками', 1.8);
     listen(p);
@@ -182,90 +187,128 @@ function ringBell(g) {
   }
   p.flash = i;
   p.flashTime = 0.51;
-  g.emit('bell', bells[i]);
+  g.emit('bell', bells[i], { tone: i });
   if (++p.correct === patterns[p.round].length) {
-    if (++p.round === patterns.length) finish(g, 1);
-    else {
+    p.correct = 0;
+    p.round++;
+    if (p.round === requiredRounds) finish(g, 1);
+    else if (p.round === patterns.length) {
+      p.encore = false;
+      p.reply = g.time;
+      g.emit('horn', buoy);
+    } else {
       listen(p);
       p.play = -0.69;
       note(g, 'Верно! Слушай дальше', 1.34);
     }
   }
 }
-function push(g) {
-  const p = g.port,
+
+export const buoy = point(44.95, -19.2);
+const crossing = [0, 1.01, 1.55];
+function bathTarget(g) {
+  const b = g.port.bath,
     d = g.dog;
-  const c = p.crates.filter((b) => !b.done).sort((a, b) => distance(a, d) - distance(b, d))[0];
-  if (!c || distance(c, d) > 2.17) return note(g, 'Гавкни рядом с ящиком');
-  if (c.age < 0.41) return;
-  const dx = c.x - d.x,
-    dz = c.z - d.z;
-  if (Math.hypot(dx, dz) < 0.44) return note(g, 'Отступи на шаг от ящика');
-  const horiz = Math.abs(dx) > Math.abs(dz);
-  const dest = { x: c.x + (horiz ? 2 * Math.sign(dx) : 0), z: c.z + (horiz ? 0 : 2 * Math.sign(dz)) };
-  attract(g, c);
-  if (
-    Math.abs(dest.x - 17) > 3.01 ||
-    Math.abs(dest.z - Z - 17) > 2.01 ||
-    p.crates.some((o) => o !== c && distance(o, dest) < 1)
-  ) {
-    return note(g, 'Зайди с другой стороны');
-  }
-  c.from = { x: c.x, z: c.z };
-  Object.assign(c, dest);
-  c.age = 0;
-  c.done = docks.some((o) => distance(o, c) < 0.05);
-  g.emit(c.done ? 'rope' : 'land', c);
-  if (p.crates.every((o) => o.done)) {
-    p.craneStart = g.time;
-    finish(g, 2);
-  }
+  if (b.step === 2 || b.age < crossing[b.step]) return;
+  const dx = d.x - b.x,
+    dz = d.z - b.z;
+  return {
+    at: b,
+    reach: 3.35,
+    side: b.step === 0 ? dx >= 0.9 && Math.abs(dz) <= 2.21 : dz >= 0.9 && Math.abs(dx) <= 1.63,
+  };
 }
-function callChick(g) {
-  const p = g.port,
-    d = g.dog;
-  const chick = p.chicks.find((c) => !c.found && distance(d, c) < 2.33);
-  if (!chick)
-    return note(
-      g,
-      p.chicks.every((c) => c.found) ? 'Подведи их к большой чайке' : 'Подойди к птенцу и гавкни',
-    );
+function bathHint(g) {
+  const target = bathTarget(g);
+  if (!target) return '';
+  const b = target.at;
+  if (!target.side) return b.step === 0 ? 'Обеги баню и встань справа  →' : 'Трап качнулся. Зайди снизу  ↓';
+  if (distance(g.dog, b) > target.reach) return 'Ближе к бане';
+  return b.step === 0 ? 'Лаем направь баню к трапу  ←' : 'Гавкни, чтобы выровнять заход  ↑';
+}
+function pushBath(g) {
+  const b = g.port.bath;
+  b.fromX = b.x;
+  b.fromZ = b.z;
+  b.step++;
+  b.x = b.step === 1 ? 60.7 : 54.04;
+  b.z = b.step === 1 ? Z + 0.83 : Z;
+  b.age = 0;
+}
+function callChick(g, chick) {
+  const p = g.port;
   chick.found = true;
   chick.follow = p.chicks.filter((c) => c.found).length;
   chick.since = g.time;
-  attract(g, chick);
   g.emit('gull', chick);
 }
+
+// Share the actual receiver, range and side of approach with the hint,
+// the bark ripple and the action. Silence in a demonstration is intentional.
+export function portTarget(g) {
+  if (g.phase === 'rescue') return bathTarget(g);
+  if (g.phase !== 'port') return;
+  const p = g.port,
+    d = g.dog,
+    n = nodes[sector(d)];
+  if (n === nodes[6] && p.finished.every(Boolean)) return { at: mooring, reach: 2.43 };
+  if (n.job === 1 && p.inTower && !p.listening && p.round < patterns.length) {
+    const index = nearest(d, bells);
+    return { at: bells[index], index, reach: 2.36 };
+  }
+  if (n.job === undefined || p.finished[n.job]) return;
+  if (n.job === 0) {
+    const index = nearest(d, vanes);
+    return { at: vanes[index], index, reach: 1.92 };
+  }
+  if (n.job === 2) return yardTarget(g);
+  if (n.job === 3) {
+    const left = p.chicks.filter((c) => !c.found);
+    if (left.length) return { at: left[nearest(d, left)], reach: 2.33 };
+  }
+}
+export const hears = (g, target) => target && distance(g.dog, target.at) <= target.reach;
 export function portBark(g) {
   const p = g.port,
-    d = g.dog;
+    d = g.dog,
+    t = portTarget(g);
+  const close = hears(g, t);
   g.lastBark = g.time;
   g.face = d.yaw;
-  g.emit('bark', d);
-  if (g.phase === 'walk') return;
-  if (g.phase === 'rescue') {
-    const b = p.bath;
-    if (b.age < 0.64) return;
-    attract(g, b);
-    if (distance(d, b) > 3.35) return note(g, 'Подбеги к бане поближе');
-    if (d.x - b.x < 0.9 || Math.abs(d.z - Z) > 2.21) return note(g, 'Зайди справа, чтобы гнать баню влево');
-    b.fromX = b.x;
-    b.x -= 2.2;
-    b.age = 0;
+  p.range = close ? t.reach : 0;
+  g.emit('bark', d, { range: p.range });
+  if (!t) return;
+  p.toast = 0;
+  if (!close) {
+    if (t.at === mooring) note(g, 'Гавкни у красного круга справа');
+    if (nodes[sector(d)].job === 1 && (!p.finished[1] || p.encore)) listen(p);
     return;
   }
-  const n = nodes[sector(d)];
-  if (n === nodes[6] && p.finished.every(Boolean)) {
-    if (distance(d, mooring) > 2.43) return note(g, 'Гавкни у красного круга справа');
+  attract(g, t.at);
+  if (g.phase === 'rescue') {
+    if (t.side) pushBath(g);
+    return;
+  }
+  if (t.at === mooring) {
     p.from = { ...d };
-    p.toast = 0;
     g.enter('sail');
     g.emit('horn', d);
     return;
   }
-  if (n.job === undefined || p.finished[n.job]) return;
-  p.toast = 0;
-  [rotate, ringBell, push, callChick][n.job](g);
+  switch (nodes[sector(d)].job) {
+    case 0:
+      rotate(g, t.index);
+      break;
+    case 1:
+      ringBell(g, t.index);
+      break;
+    case 2:
+      pushYard(g);
+      break;
+    case 3:
+      callChick(g, t.at);
+      break;
+  }
 }
 export function ferry(g) {
   const a = g.age;
@@ -311,12 +354,13 @@ function updateBell(g, dt) {
   const near = distance(g.dog, nodes[3]) <= 5.94;
   if (!near) {
     p.inTower = false;
+    p.encore = false;
     p.listening = false;
     p.flash = -1;
     return;
   }
   if (!p.inTower) {
-    listen(p);
+    if (!p.finished[1]) listen(p);
     p.inTower = true;
   }
   if (p.listening) {
@@ -328,7 +372,7 @@ function updateBell(g, dt) {
       if (before < cue && p.play >= cue) {
         p.flash = melody[i];
         p.flashTime = 0.624;
-        g.emit('bell', bells[p.flash]);
+        g.emit('bell', bells[p.flash], { tone: p.flash });
       }
     }
     if (p.play > melody.length * 0.974 + 0.71) p.listening = false;
@@ -378,15 +422,20 @@ export function portTick(g, x, z, dt) {
     const b = p.bath;
     const prev = b.age;
     b.age += dt;
-    if (prev < 0.63 && b.age >= 0.63) {
-      g.emit('land', b);
-      if (b.x < 55.1) {
+    const duration = crossing[b.step];
+    if (b.step && prev < duration && b.age >= duration) {
+      if (b.step === 2) {
+        g.emit('wetFoot', b);
         p.from = { ...g.dog };
         p.toast = 0;
         g.enter('sailhome');
         return true;
       }
+      g.emit('land', b);
+      g.emit('rope', b);
     }
+    if (b.step && b.age < duration && Math.floor(b.age * 3.1) !== Math.floor(prev * 3.1))
+      g.emit('foot', { id: 'bath', ...cart(g) });
   }
   if (p.selected >= 0 && g.time - p.stamp > 0.31 && (Math.hypot(x, z) > 0.1 || p.departure > 0))
     p.departure = Math.min(1, p.departure + dt * 2.7);
@@ -394,7 +443,10 @@ export function portTick(g, x, z, dt) {
   for (let i = 0; i < 4; i++) p.turning[i] = Math.max(0, p.turning[i] - dt);
   for (const box of p.crates) box.age += dt;
   if ((p.flashTime -= dt) <= 0) p.flash = -1;
-  if (!p.finished[1]) updateBell(g, dt);
+  if (g.phase === 'port') {
+    updateBell(g, dt);
+    if (tickYard(g, dt)) finish(g, 2);
+  }
   follow(g, dt);
   return true;
 }
@@ -412,14 +464,23 @@ export function cart(g) {
       gait: g.age * 11,
     };
   }
-  const u = smooth(b.age / 0.632);
+  const u = b.step ? Math.min(1, b.age / crossing[b.step]) : 1;
+  const board = b.step === 2;
+  const progress = smooth(board ? (u - 0.12) / 0.88 : u);
   return {
-    x: mix(b.fromX, b.x, u),
-    z: Z,
-    height: 0.59 * Math.sin(u * Math.PI),
+    x: mix(b.fromX, b.x, progress),
+    z: mix(b.fromZ, b.z, board ? smooth(u / 0.42) : progress),
+    height: (board ? 0.17 * progress : 0) + 0.16 * Math.sin(u * Math.PI) ** 2,
+    squash: !board && b.step ? Math.sin(Math.PI * smooth((b.age - 0.77) / 0.6)) * 0.23 : 0,
     mode: u < 1 ? 'step' : 'idle',
-    gait: b.age * 11,
+    gait: b.age * 13,
   };
+}
+export function gangway(g) {
+  const b = g.port.bath;
+  if (b.step !== 1) return 0;
+  const a = Math.max(0, b.age - 0.72);
+  return 0.25 * Math.sin(9 * a) * Math.exp(-1.39 * a) + 0.069 * smooth(a / 0.41);
 }
 
 // Route across the connected piers. Each edge has a visible line of
@@ -461,12 +522,13 @@ export function portHint(g) {
         ? 'Паром ждёт четыре огня'
         : 'Баня осталась за проливом';
   if (onBoard(g)) return '';
-  if (g.phase === 'rescue') {
-    const b = p.bath;
-    if (b.age < 0.61) return '';
-    if (d.x - b.x < 0.9) return 'Обеги баню и встань справа  →';
-    if (distance(d, b) > 3.35) return 'Ближе к бане';
-    return 'Лаем загони баню на паром  ←';
+  if (g.phase === 'rescue') return bathHint(g);
+  const target = portTarget(g),
+    close = hears(g, target);
+  if (p.finished[1] && p.inTower && p.round < patterns.length && g.phase === 'port') {
+    if (p.encore)
+      return p.listening ? 'Послушай ещё раз' : 'На бис  ·  ' + p.correct + ' / ' + patterns[p.round].length;
+    if (close) return 'Ещё один рисунок? Гавкни у колокола';
   }
   if (g.phase === 'walk') return sector(d) === 0 ? '←  К площади' : nodes[sector(d)].name;
   const path = route(g),
@@ -486,39 +548,23 @@ export function portHint(g) {
   if (distance(n, d) > 6.78) return n.name + '  ' + arrow(n.x - d.x, n.z - d.z);
   if (n.job === 0) {
     const v = vanes[p.live];
-    return distance(v, d) < 1.92
+    return close && target.at === v
       ? 'Гавкай, чтобы повернуть стрелку'
       : 'Веди свет по дорожке  ' + arrow(v.x - d.x, v.z - d.z);
   }
   if (n.job === 1) {
     if (!p.inTower) return 'Подбеги к колоколам';
     if (p.listening) return 'Запомни порядок вспышек';
-    return 'Повтори лаем у колоколов  ·  ' + p.correct + ' / ' + patterns[p.round].length;
+    return (
+      (close ? 'Повтори лаем  ·  ' : 'Подойди к колоколу  ·  ') + p.correct + ' / ' + patterns[p.round].length
+    );
   }
-  if (n.job === 2) return 'Лаем сдвинь ящики на полосатые метки';
+  if (n.job === 2) return yardHint(g);
   if (n.job === 3) {
     const count = p.chicks.filter((c) => c.found).length;
     return count === 3
       ? 'Отведи птенцов к гнезду  ' + arrow(nest.x - d.x, nest.z - d.z)
-      : 'Позови птенцов по одному  ·  ' + count + ' / 3';
+      : (close ? 'Гавкни у птенца  ·  ' : 'Подбеги к птенцу  ·  ') + count + ' / 3';
   }
-  return distance(d, mooring) < 2.43 ? 'Гавкни, чтобы отплыть' : 'Паром готов  →';
-}
-
-// One shared rig for both renderers. The crane takes its load to the hook
-// only after the two placement tests have succeeded.
-export function cargoPose(g, index) {
-  const b = g.port.crates[index],
-    u = smooth(b.age / 0.41);
-  const time = g.time - (g.port.craneStart ?? g.time);
-  const lift = smooth((time - 0.54) / 0.84),
-    haul = smooth((time - 1.21) / 1.53);
-  const drop = smooth((time - 2.65) / 0.64);
-  return {
-    x: mix(mix(b.from.x, b.x, u), 16.061, haul),
-    z: mix(mix(b.from.z, b.z, u), 15.81, haul),
-    y: 0.053 + 0.26 * Math.sin(u * Math.PI) + (lift - drop) * 2.247 + index * haul * 1.487,
-    roll: 0.081 * Math.sin(2 * Math.PI * u) + 0.096 * Math.sin(haul * Math.PI),
-    line: g.port.finished[2] && time < 3.52,
-  };
+  return close ? 'Гавкни, чтобы отплыть' : 'Паром готов  →';
 }

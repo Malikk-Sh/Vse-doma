@@ -1,3 +1,4 @@
+import { bakerPose } from './market.js';
 import { DOG_SCALE, KEEPER_SCALE } from './motion.js';
 import { legPose, smooth } from './motion.js';
 import * as T from 'three';
@@ -44,7 +45,7 @@ export function makeDog(scene) {
     belly = group(body);
   const fur = 0x30313e,
     cream = 0xfff0ce,
-    vest = 0xde4323;
+    vest = 0xfa4420;
   loft(belly, fur, [
     [-0.64, 0.58, 0, 0],
     [-0.508, 0.65, 0.25, 0.24],
@@ -94,7 +95,7 @@ export function makeDog(scene) {
   );
   loft(
     belly,
-    0xffdb9c,
+    0xffebbd,
     [
       [-0.073, 0.701, 0.323, 0.334],
       [0.08, 0.706, 0.322, 0.337],
@@ -417,9 +418,14 @@ export function makeDog(scene) {
       flop.rotation.z = -0.131 + run * wave * 0.374 - bark * 0.56 + twitch * 0.128;
       ear.rotation.z =
         0.097 + 0.52 * nap - 0.46 * flinch + wave * run * 0.119 + 0.166 * listen + twitch * 0.24;
+      const cocked = acting.alertEar || 0;
+      ear.rotation.y = -0.93 * cocked;
+      ear.rotation.x = -0.41 + 0.52 * cocked;
+      flop.rotation.z += 0.95 * cocked;
+      head.rotation.z -= 0.28 * cocked;
       for (const leg of legs) {
         const { front, side, upper, lower, foot } = leg;
-        const showPaw = front && side > 0 ? listen * (1 - run) : 0;
+        const showPaw = front && side > 0 ? Math.max(listen, acting.hesitate || 0) * (1 - run) : 0;
         const p = legPose(front, side, stride, run, showPaw, lift);
         // Fold the rear hocks underneath him, with the forepaws stretched out on the rug.
         if (rest) {
@@ -480,17 +486,16 @@ export function makeBaker(scene) {
   return {
     root,
     update(g, t) {
-      const returning = g.phase === 'return';
-      root.visible = returning || g.phase === 'call';
-      root.position.set(g.baker.x, 0, g.baker.z);
-      const surprise = returning ? Math.sin(Math.PI * smooth(g.age / 0.41)) : 0;
-      const yaw = 1.04 + Math.cos(t * 2.6) * 0.16;
-      root.rotation.y = yaw + (Math.PI - yaw) * (returning ? smooth((g.age - 0.12) / 0.4) : 0);
-      root.position.y = surprise * 0.218;
-      torso.rotation.z = Math.sin(t * 8) * 0.047 - surprise * 0.18;
-      torso.rotation.x = -0.266 * surprise;
-      torso.position.y = Math.abs(Math.sin(t * 8)) * 0.068;
-      shoes[0].rotation.x = Math.sin(t * 8) * 0.62;
+      const p = bakerPose(g);
+      root.visible = (g.phase === 'return' || g.phase === 'call') && p.visible;
+      root.position.set(p.x, p.jolt * 0.194, p.z);
+      const yaw = 0.86 + Math.cos(t * 2.6) * 0.163;
+      root.rotation.y = yaw - (yaw + 2.28) * p.turn - 0.47 * p.stride;
+      torso.rotation.z = Math.sin(t * 8) * 0.047 - p.jolt * 0.21;
+      torso.rotation.x = -0.24 * p.jolt + 0.613 * p.duck;
+      const pace = Math.sin(t * 8 + p.stride * 7) * (1 - 0.8 * (p.turn - p.stride));
+      torso.position.y = Math.abs(pace) * 0.068 - 0.19 * p.duck;
+      shoes[0].rotation.x = pace * 0.62;
       shoes[1].rotation.x = -shoes[0].rotation.x;
     },
   };

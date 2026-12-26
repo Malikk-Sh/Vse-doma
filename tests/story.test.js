@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
 import { STATION } from '../src/town.js';
 import { doorPose, acting, startDay, knocks, WAKE, highWater } from '../src/story.js';
+import { project } from '../src/storyboard.js';
 import { direct, cameraMask, answer } from '../src/direction.js';
 
 function run(g, t, x = 0, z = 0) {
@@ -168,12 +169,22 @@ test('Matching porch framings, common knock rhythm and a visible wipe in portrai
   const g = sill(),
     opening = new Harbour();
   opening.age = 3.1;
-  for (const aspect of [390 / 844, 1, 16 / 9, 2.4]) {
+  for (const aspect of [360 / 800, 390 / 844, 1, 16 / 9, 844 / 390, 2.4]) {
     const base = { x: 0, y: 0, z: 0, pitch: 0.6, yaw: 0, h: 8 };
+    g.dog.x = STATION;
     const intro = direct(opening, aspect, { ...base });
     const door = direct(g, aspect, { ...base });
     assert.deepEqual(intro, door);
-    assert.ok(door.h * aspect >= 4.94 - 1e-5);
+    assert.ok(door.h * aspect >= 4.36 - 1e-5);
+    for (const offset of [-1.61, 0, 1.61]) {
+      g.dog.x = STATION + offset;
+      const frame = direct(g, aspect, { ...base });
+      for (const z of [0.34, 3.13]) {
+        const feet = project(frame, g.dog.x, 0, z);
+        assert.ok(Math.abs(feet.x) + 0.44 < (frame.h * aspect) / 2);
+        assert.ok(feet.y + 0.24 < frame.h / 2);
+      }
+    }
   }
   for (const pair of Object.values(knocks)) assert.ok(Math.abs(pair[1] - pair[0] - 0.43) < 1e-6);
   g.enter('win');
@@ -181,4 +192,41 @@ test('Matching porch framings, common knock rhythm and a visible wipe in portrai
   assert.ok(acting(g).paw > 0.85);
   g.age = 3.05;
   assert.ok(acting(g).paw < -0.8);
+});
+
+test('First the ear, then the head. The incoming wave stays off the planks and clear of all boots', async () => {
+  const { listening, clearMat } = await import('../src/story.js');
+  const { echoFront } = await import('../src/direction.js');
+  const [first, second] = knocks.lookout;
+  const ear = listening(first + 0.13);
+  assert.equal(ear.alertEar, 1);
+  assert.equal(ear.glance, 0);
+  assert.ok(listening(second).glance < -0.81);
+  assert.ok(listening(second + 0.54).yaw < 0);
+  for (let t = 0; t < 0.76; t += DT) {
+    const arc = echoFront(t);
+    assert.ok(arc.x + arc.radius < -1);
+    assert.ok(arc.z - arc.radius * Math.sin(arc.angle) > -9);
+    assert.ok(arc.radius < echoFront(t + DT).radius);
+  }
+  assert.equal(clearMat({ phase: 'reply', age: 2.5 }), 0);
+  assert.equal(clearMat({ phase: 'reply', age: 3.26 }), 1);
+  assert.equal(clearMat(sill()), 1);
+});
+
+test('Moving away from a just-lit signal blends back into the same gameplay camera', async () => {
+  const { eastCamera } = await import('../src/direction.js');
+  const { nodes } = await import('../src/port.js');
+  const g = new Harbour('quay');
+  g.enter('port');
+  for (const aspect of [360 / 800, 390 / 844, 844 / 390, 16 / 9]) {
+    for (const node of nodes.filter((n) => n.job != null)) {
+      Object.assign(g.dog, { x: node.x, z: node.z });
+      Object.assign(g.port, { selected: node.job, stamp: g.time - 1, departure: 0.99999 });
+      const near = eastCamera(g, aspect);
+      g.port.departure = 1;
+      const far = eastCamera(g, aspect);
+      for (const k of Object.keys(near)) assert.ok(Math.abs(near[k] - far[k]) < 0.001);
+    }
+  }
 });

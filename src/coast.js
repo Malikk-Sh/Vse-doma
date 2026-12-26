@@ -186,10 +186,26 @@ export function coastline(scene) {
   const choice = (a) => a[Math.floor(rand() * a.length)];
   // Layered flat silhouettes in the shallows counter the sharp silhouettes on land.
   const ocean = new T.MeshBasicMaterial({ map: paintSea() });
+  // The wide shots see past the painted sky on three sides and down onto
+  // the sea behind it. Feather the actual mesh, outside the clamped UVs.
+  const sky = new T.PlaneGeometry(36, 16, 12, 12);
+  const uv = sky.attributes.uv;
+  const tint = [];
+  for (let i = 0; i < uv.count; i++) {
+    // Narrow the bottom row to 1/3 m, keeping the sun's rim in focus.
+    const u = uv.getX(i),
+      v = uv.getY(i) ** 2;
+    uv.setY(i, v);
+    sky.attributes.position.setY(i, 16 * (v - 0.5));
+    const side = T.MathUtils.smoothstep(Math.min(u, 1 - u), 0, 0.25);
+    const top = 1 - T.MathUtils.smoothstep(v, 0.35, 0.9);
+    tint.push(1, 1, 1, v === 0 ? 0 : side * top);
+  }
+  sky.setAttribute('color', new T.Float32BufferAttribute(tint, 4));
   const horizon = shape(
     scene,
-    new T.PlaneGeometry(36, 16),
-    new T.MeshBasicMaterial({ map: paintSunset(), transparent: true, depthWrite: false }),
+    sky,
+    new T.MeshBasicMaterial({ map: paintSunset(), vertexColors: true, transparent: true, depthWrite: false }),
     0,
     7.44,
     -20.3,
@@ -203,16 +219,17 @@ export function coastline(scene) {
     -15.8,
   );
   light.rotation.x = -Math.PI * 0.5;
-  horizon.scale.set(2, 3, 1);
+  horizon.scale.set(4, 3, 1);
   const sunset = horizon.material.map;
   sunset.wrapS = sunset.wrapT = T.ClampToEdgeWrapping;
-  sunset.repeat.set(2, 3);
-  sunset.offset.x = -0.5;
+  sunset.repeat.set(4, 3);
+  sunset.offset.x = -1.5;
   horizon.castShadow = light.castShadow = false;
   horizon.renderOrder = light.renderOrder = -2;
   const sea = shape(scene, new T.PlaneGeometry(200, 150), ocean, 0, -0.565, 0);
-  sea.scale.y = 3;
-  ocean.map.repeat.y *= 3;
+  // The oblique flyover looks well past x=100 on very wide or tall phones.
+  sea.scale.set(3, 3, 1);
+  ocean.map.repeat.multiplyScalar(3);
   sea.rotation.x = -Math.PI * 0.5;
   sea.castShadow = false;
   function rock(x, z, r) {

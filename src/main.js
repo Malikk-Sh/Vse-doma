@@ -1,3 +1,4 @@
+import { guidance } from './guidance.js';
 import { weather } from './weather.js';
 import { Z, route, nodes } from './port.js';
 import { locked, startDay } from './story.js';
@@ -17,6 +18,7 @@ const sky = weather($('weather'));
 const saves = checkpoints();
 if (saves.available) $('start').lastChild.textContent = 'Продолжить';
 const photos = album();
+const guide = guidance();
 let canvas = $('world');
 let view;
 try {
@@ -113,12 +115,12 @@ function stage() {
     );
   }
 }
-function start(e) {
+function start(e, fresh = false) {
   if (view.loading) return;
   sound.enable();
   resetInput();
-  game = (title && saves.restore()) || new Harbour();
-  if (game.phase === 'wake') saves.clear();
+  game = (!fresh && title && saves.restore()) || new Harbour();
+  if (fresh) saves.clear();
   game.keyboard = e?.type === 'keydown';
   lag = 0;
   zoom = 1;
@@ -127,7 +129,7 @@ function start(e) {
   $('tip').textContent = '';
   document.activeElement?.blur();
 }
-for (const id of ['start', 'reset', 'again']) $(id).onclick = start;
+for (const id of ['start', 'again']) $(id).onclick = start;
 $('stroll').onclick = () => {
   resetInput();
   game.stroll();
@@ -135,24 +137,49 @@ $('stroll').onclick = () => {
   document.body.className = 'running';
   document.activeElement?.blur();
 };
-const settings = initSettings(sound, () => {
-  resetInput();
-  since = 0;
-});
+const settings = initSettings(
+  sound,
+  () => {
+    resetInput();
+    since = 0;
+  },
+  (event) => start(event, true),
+  () => !view.loading && (title ? saves.available : game.phase !== 'win'),
+);
+const dragDistance = 8;
+const moved = (p, e) => Math.hypot(e.clientX - p.x, e.clientY - p.y) >= dragDistance;
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (settings.open || title || pointer || e.button !== 0 || locked(game)) return;
+  if (settings.open || title || e.button !== 0 || locked(game)) return;
+  const touch = e.pointerType === 'touch';
+  if (pointer) {
+    // Only an established drag can take a second finger. Commit the bark
+    // on release so a cancelled touch or a pinch cannot trigger a jump.
+    if (!pointer.touch || !touch || pointer.tap || pointer.id === e.pointerId) return;
+    if (!pointer.drag) {
+      pointer.multi = true;
+      return;
+    }
+    canvas.setPointerCapture(e.pointerId);
+    pointer.tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (!e.isPrimary) return;
   game.keyboard = false;
   canvas.setPointerCapture(e.pointerId);
-  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
+  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, touch, drag: false };
   sound.enable();
 };
 canvas.onpointermove = (e) => {
+  if (pointer?.tap?.id === e.pointerId) {
+    if (moved(pointer.tap, e)) pointer.tap = null;
+    return;
+  }
   if (pointer?.id !== e.pointerId) return;
   const x = e.clientX - pointer.x,
     z = e.clientY - pointer.y,
     len = Math.hypot(x, z);
-  if (!pointer.drag && len < 8) return;
+  if (!pointer.drag && len < dragDistance) return;
   pointer.drag = true;
   const size = Math.max(32, Math.min(innerHeight, innerWidth) * 0.102, len);
   dx = x / size;
@@ -163,15 +190,28 @@ canvas.onpointermove = (e) => {
   $('knob').style.transform = 'translate(' + dx * 29 + 'px,' + dz * 29 + 'px)';
 };
 canvas.onpointerup = (e) => {
+  if (pointer?.tap?.id === e.pointerId) {
+    if (!moved(pointer.tap, e)) game.bark();
+    pointer.tap = null;
+    return;
+  }
   if (pointer?.id !== e.pointerId) return;
-  if (!pointer.drag) game.bark();
+  if (!pointer.drag && !pointer.multi && !moved(pointer, e)) game.bark();
   release();
 };
 canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+  if (pointer?.tap?.id === e.pointerId) pointer.tap = null;
   if (pointer?.id === e.pointerId) release();
 };
 window.addEventListener('keydown', (e) => {
-  if (settings.open || e.ctrlKey || e.altKey || e.metaKey || e.target.tagName === 'BUTTON') return;
+  if (
+    settings.open ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    (e.target.tagName === 'BUTTON' && e.code !== 'KeyR')
+  )
+    return;
   if (
     ![
       'KeyW',
@@ -190,11 +230,10 @@ window.addEventListener('keydown', (e) => {
     return;
   e.preventDefault();
   if (e.repeat) return;
-  if (
-    e.code === 'KeyR' ||
-    ((title || document.body.classList.contains('won')) && ['Enter', 'Space'].includes(e.code))
-  )
+  if (e.code === 'KeyR') return settings.requestRestart();
+  if ((title || document.body.classList.contains('won')) && ['Enter', 'Space'].includes(e.code))
     return start(e);
+  if (!title) sound.enable();
   if (title) return;
   if (game.phase === 'wake' && ['Enter', 'Space'].includes(e.code)) return skipIntro();
   game.keyboard = true;
@@ -203,17 +242,33 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', resetInput);
+// A rotation invalidates the origin of a drag. A held key cannot re-arm
+// movement through a repeat event after rotation, blur or pause.
+window.matchMedia('(orientation: portrait)').addEventListener?.('change', resetInput);
+window.screen.orientation?.addEventListener?.('change', resetInput);
 document.addEventListener('visibilitychange', () => {
   sound.pause(document.hidden || settings.open);
   resetInput();
   since = 0;
 });
 const down = (a, b) => Number(keys.has(a) || keys.has(b));
+let pausedFrame = false;
+window.addEventListener('resize', () => {
+  pausedFrame = false;
+});
 function frame(now) {
-  const delta = since && !settings.open ? clamp((now - since) / 1000, 0, 0.1) : 0;
+  // Keep the last frame on the compositor under the menu. A rotation
+  // still needs one redraw, even while the clock is stopped.
+  if (document.hidden || (settings.open && pausedFrame && !view.loading)) {
+    since = 0;
+    requestAnimationFrame(frame);
+    return;
+  }
+  pausedFrame = settings.open && !view.loading;
+  const delta = since && !settings.open && !document.hidden ? clamp((now - since) / 1000, 0, 0.1) : 0;
   since = now;
   elapsed += delta;
-  if (!title && !settings.open) {
+  if (!title && !settings.open && !document.hidden) {
     lag += delta;
     zoom = Math.min(1, zoom + delta * 1.25);
     while (lag >= DT) {
@@ -230,12 +285,12 @@ function frame(now) {
     saves.update(game);
     sound.update(game);
     game.events.length = 0;
-    const message = zoom === 1 ? game.message : '';
+    const message = zoom === 1 ? guide(game) : '';
     if ($('tip').textContent !== message) $('tip').textContent = message;
     stage();
   }
   photos.update(game, title);
-  view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom), photos.print);
+  view.render(game, title, elapsed, zoom * zoom * (3 - 2 * zoom), photos.print, delta);
   sky(game, elapsed, title);
   requestAnimationFrame(frame);
 }

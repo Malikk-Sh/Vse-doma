@@ -1,4 +1,6 @@
-import { boards, cellW, cellH } from '../src/storyboard.js';
+import { porchShot } from '../src/direction.js';
+import { listening } from '../src/story.js';
+import { boards, cellW, cellH, plateH, earFrames, patchSize, listeningPatch } from '../src/storyboard.js';
 import { STATION } from '../src/town.js';
 import { memoryPortrait } from './memory.js';
 // Only bundled by render2d.cjs. Use the same meshes, lights and animations
@@ -80,7 +82,8 @@ window.paintWest = () => {
 window.paintFinal = () => {
   g = new Harbour('quay');
   g.phase = 'lookout';
-  g.age = 3;
+  g.age = earFrames[0];
+  g.water = 1;
   g.dog = { x: 0, z: -8.97, yaw: 0.35, gait: 0, speed: 0 };
   g.houses.push({ ...g.houses[1], id: 'bath' });
   g.houses.forEach((h, i) => Object.assign(h, { x: [-2.95, -0.7, 1.48][i], z: -10.65, mode: 'safe' }));
@@ -92,8 +95,24 @@ window.paintFinal = () => {
   renderer.setSize(1536, 1920, false);
   Object.assign(camera, { left: -12, right: 12, top: 15, bottom: -15 });
   camera.updateProjectionMatrix();
+  // Render the listening poses at the very same scale as the island.
+  // Keep the dog off the plate so the first gesture can precede the turn.
+  const sheet = document.createElement('canvas');
+  sheet.width = 1536;
+  sheet.height = 1920 + patchSize;
+  const ctx = sheet.getContext('2d');
+  dog.root.visible = false;
   renderer.render(scene, camera);
-  return webp(canvas, 0.82);
+  ctx.drawImage(canvas, 0, 0);
+  dog.root.visible = true;
+  const { x, y } = listeningPatch;
+  for (const [i, age] of earFrames.entries()) {
+    const pose = listening(age);
+    dog.update({ ...g.dog, yaw: pose.yaw }, 15, 20, 0, pose);
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, x, y, patchSize, patchSize, i * patchSize, 1920, patchSize, patchSize);
+  }
+  return webp(sheet, 0.862);
 };
 window.paintPort = (x) => {
   g = new Harbour('quay');
@@ -138,19 +157,77 @@ window.paintProps = () => {
   scene.children.forEach((o) => (o.visible = !!o.isLight));
   const sheet = document.createElement('canvas');
   sheet.width = 1152;
-  sheet.height = 768;
+  sheet.height = 3840;
   const ctx = sheet.getContext('2d');
-  setCam(384, 384, 192, 56);
-  for (const [i, obj] of items.entries()) {
+  function snap(i, obj, posed = false) {
     const item = obj.clone();
     item.visible = true;
     item.position.set(0, 0, 0);
-    item.rotation.set(0, 0, 0);
+    if (!posed) item.rotation.set(0, 0, 0);
     scene.add(item);
     renderer.render(scene, camera);
     ctx.drawImage(canvas, (i % 3) * 384, Math.floor(i / 3) * 384);
     scene.remove(item);
   }
+  setCam(384, 384, 192, 56);
+  for (const [i, obj] of items.entries()) snap(i, obj);
+
+  // The cabin needs extra headroom for the flag. Keep the same ground
+  // anchor for all the new sprites, including the signalwoman's walk.
+  setCam(384, 384, 272, 56);
+  const rest = {
+    x: 0,
+    z: 0,
+    floor: 0,
+    turn: 0,
+    rock: 0,
+    hop: 0,
+    landing: 0,
+    stride: 0,
+    lift: 0,
+    toe: 0,
+    open: 0,
+    knock: 0,
+    ripple: 0,
+    lit: 0,
+    snag: 0,
+    flag: 0,
+    stage: 'cargo',
+    worker: { visible: false },
+  };
+  const raised = { lit: 1, toe: 1, lift: 1 };
+  const turned = { ...raised, turn: 1 };
+  const signal = { ...turned, stage: 'lit', flag: 1 };
+  const cabin = [
+    {},
+    { knock: 1 },
+    { open: 1 },
+    { open: 0.75, snag: 1 },
+    { lit: 1 },
+    { lit: 1, toe: 1, lift: 0.28 },
+    raised,
+    { ...raised, stride: 0.96 },
+    { ...raised, stride: -0.96 },
+    turned,
+    { ...turned, stride: 0.96 },
+    { ...turned, stride: -0.96 },
+    { ...turned, flag: 0.55 },
+    signal,
+    signal,
+  ];
+  for (const [i, pose] of cabin.entries()) {
+    rig.yard.animate({ ...rest, ...pose }, i === 14 ? 0.857 : 0.295);
+    snap(6 + i, rig.yard.root, true);
+  }
+  const worker = rig.yard.worker;
+  for (const [i, yaw] of [0, 0, 1.57, 1.57, 0.69, 3.14].entries()) {
+    worker.update(i % 2 ? 0.599 : 0.188, yaw, i < 2 ? 1.18 : 0, i < 2 ? 0 : 1);
+    worker.root.rotation.x = i === 5 ? 0.41 : 0;
+    snap(21 + i, worker.root, true);
+  }
+  snap(27, rig.flag);
+  snap(28, rig.plank);
+  snap(29, rig.answer);
   scene.children.forEach((o, i) => (o.visible = saved[i]));
   scene.background = bg;
   scene.fog = fog;
@@ -218,7 +295,7 @@ window.paintAtlas = () => {
   scene.children.forEach((o) => (o.visible = !!o.isLight));
   renderer.shadowMap.enabled = false;
   const sheet = document.createElement('canvas');
-  sheet.width = 1792;
+  sheet.width = 2816;
   sheet.height = 1664;
   const ctx = sheet.getContext('2d');
   dog.root.visible = false;
@@ -229,18 +306,30 @@ window.paintAtlas = () => {
   setCam(256, 288, 228, 50);
   buildings.forEach((b, i) => {
     const house = g.houses[i];
-    for (let n = 0; n < (i === 2 ? 7 : 5); n++) {
-      const mode = ['idle', 'step', 'step', 'waiting', i === 2 ? 'safe' : 'bump', 'approach', 'approach'][n];
+    // Additional frames cover the invitation, hinge, lit window and first
+    // boots. Pose the same joints as the live renderer on their real timings.
+    const count = [11, 7, 7][i];
+    for (let n = 0; n < count; n++) {
+      let mode = ['idle', 'step', 'step', 'waiting', i === 2 ? 'safe' : 'bump', 'approach', 'approach'][n];
+      if (!i && n >= 5) mode = 'waiting';
+      if (i === 1 && n >= 5) mode = n === 5 ? 'waiting' : 'bump';
       Object.assign(house, {
         mode,
         x: 0,
         z: 0,
         height: 0,
-        age: 0.84,
+        age: i === 1 && n === 5 ? 0.468 : n === 6 ? 1.382 : 0.958,
         gait: (n === 1 || n === 5 ? 1.08 : 4.22) / styles[house.id].cadence,
       });
-      b.update(house, 2, 'herd', 2);
-      bird.root.visible = i === 0 && n !== 3;
+      // For the live guest the step rises before the baker turns. A shut
+      // door, lit window, first toe and lift each have a separate exposure.
+      g.bakery.start = 0;
+      g.bakery.shut = n >= 7 ? 1.37 : null;
+      g.time = [0, 0, 0, 0, 0, 0.112, 1.296, 1.421, 1.578, 1.746, 1.895][n];
+      g.phase = n === 6 ? 'return' : 'call';
+      g.age = g.time - 0.7;
+      b.update(house, 2, 'herd', 2, g);
+      bird.root.visible = i === 0 && mode !== 'waiting';
       b.peak.getWorldPosition(bird.root.position);
       bird.flap(1, false);
       snap(256 * n, 288 * i);
@@ -267,11 +356,14 @@ window.paintAtlas = () => {
       snap(160 * k, 864 + j * 160);
     }
   dog.root.visible = false;
-  g.phase = 'call';
-  g.baker.x = g.baker.z = 0;
-  for (let i = 0; i < 2; i++) {
-    baker.update(g, 0.2 + i * 0.4);
-    snap(160 * i, 1504);
+  g.bakery = { start: 0, shut: null };
+  for (const [i, age] of [0.2, 0.42, 0.71, 0.98, 1.33, 1.5].entries()) {
+    g.phase = i >= 4 ? 'return' : 'call';
+    g.time = age;
+    g.age = age - 1.03;
+    baker.update(g, age);
+    baker.root.position.set(0, 0, 0);
+    snap(160 * (i < 2 ? i : i + 2), 1504);
   }
   baker.root.visible = false;
   bird.root.visible = true;
@@ -347,7 +439,8 @@ window.paintSequence = (name) => {
     sheet = document.createElement('canvas'),
     ctx = sheet.getContext('2d');
   sheet.width = cellW * 2;
-  sheet.height = cellH * Math.ceil(frames.length / 2);
+  const h = plateH(name);
+  sheet.height = h * Math.ceil(frames.length / 2);
   frame(cellW, cellH);
   for (const [index, age] of frames.entries()) {
     const phase = { doorstep: 'reply', boarding: 'board', room: 'win' }[name] || name;
@@ -371,7 +464,17 @@ window.paintSequence = (name) => {
       dog.root.visible = false;
       renderer.render(scene, camera);
     }
-    ctx.drawImage(canvas, (index % 2) * cellW, Math.floor(index / 2) * cellH);
+    if (h !== cellH) {
+      // Overscan around the original focal plane. This changes neither the
+      // projection scale nor the anchors of the interactive sprites.
+      camera.top *= h / cellH;
+      camera.bottom *= h / cellH;
+      camera.updateProjectionMatrix();
+      renderer.setSize(cellW, h, false);
+      renderer.render(scene, camera);
+    }
+    ctx.drawImage(canvas, (index % 2) * cellW, Math.floor(index / 2) * h);
+    renderer.setSize(cellW, cellH, false);
   }
   if (name === 'doorstep') {
     // Same scale and pitch as the west plate. Only the empty porch changes.
@@ -382,7 +485,47 @@ window.paintSequence = (name) => {
     setCam(cellW, cellH, cellH / 2, 48);
     camera.position.x = STATION;
     renderer.render(scene, camera);
-    ctx.drawImage(canvas, cellW, cellH * 2);
+    ctx.drawImage(canvas, cellW, sheet.height - h + (h - cellH) / 2);
   }
   return webp(sheet, 0.818);
+};
+
+// Inside the porch close-up Buksir fills twice as many pixels as on the
+// street. Bake at the porch pitch, including his small hesitation.
+window.paintPorch = () => {
+  const sheet = document.createElement('canvas');
+  const ctx = sheet.getContext('2d');
+  sheet.width = 8 * 160;
+  sheet.height = 5 * 160;
+  const shot = porchShot(cellW / cellH);
+  setCam(160, 160, 125, 116);
+  const arm = Math.cos(shot.pitch) * 34;
+  camera.position.set(arm * Math.sin(shot.yaw), 34 * Math.sin(shot.pitch), arm * Math.cos(shot.yaw));
+  camera.lookAt(0, 0, 0);
+  scene.fog = scene.background = null;
+  renderer.setClearColor(0, 0);
+  renderer.shadowMap.enabled = false;
+  scene.children.forEach((o) => (o.visible = !!o.isLight));
+  dog.root.visible = true;
+  sun.target.position.set(0, 0, 0);
+  sun.position.set(4.7, 6.33, -7.04);
+  for (let row = 0; row < 5; row++)
+    for (let col = 0; col < 8; col++) {
+      dog.update(
+        {
+          x: 0,
+          z: 0,
+          speed: row === 1 || row === 2 ? 1 : 0,
+          yaw: (col * Math.PI) / 4,
+          gait: (row === 1 ? 1.11 : 4.25) / 1.396,
+        },
+        1.42,
+        row === 3 ? 0.045 : 4,
+        0,
+        { notice: 0.87, hesitate: row === 4 ? 1 : 0 },
+      );
+      renderer.render(scene, camera);
+      ctx.drawImage(canvas, col * 160, row * 160);
+    }
+  return webp(sheet, 0.925);
 };

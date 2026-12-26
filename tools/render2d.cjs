@@ -12,7 +12,6 @@ async function bakeAssets() {
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1760 } });
     page.on('pageerror', (err) => console.error(err.message));
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
     for (const [name, render] of Object.entries({
       cover: () => window.paintTitle(1280, 720),
       portrait: () => window.paintTitle(600, 1200),
@@ -30,8 +29,12 @@ async function bakeAssets() {
       locals: () => window.paintNeighbours(),
       actors: () => window.paintAtlas(),
       poses: () => window.paintPoses(),
+      porch: () => window.paintPorch(),
     })) {
       if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue;
+      // Each plate changes lighting, visibility and camera state in its own scene.
+      await page.goto('about:blank');
+      await page.addScriptTag({ content: bundle.outputFiles[0].text });
       const buffer = Buffer.from(await page.evaluate(render), 'base64');
       await writeFile((name === 'poses' ? 'src/' : 'public/') + name + '.webp', buffer);
       console.log(name, buffer.length);

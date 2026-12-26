@@ -1,6 +1,6 @@
 # Все дома́ · Звуковая партитура
 
-В версии 0.6.0 все эффекты звучат из записей. В каталоге `src/audio` лежат короткие фрагменты, которые встраиваются в игру при сборке. Прибой, дождь и рояль из `public` загружаются с того же сайта после нажатия «Играть». В самой игре нет обращений к YouTube, Freesound или Wikimedia Commons.
+В версии 0.7.0 все эффекты звучат из записей. В каталоге `src/audio` лежат короткие фрагменты, которые встраиваются в игру при сборке. Прибой, дождь и рояль из `public` загружаются с того же сайта после нажатия «Играть». В самой игре нет обращений к YouTube, Freesound или Wikimedia Commons.
 
 ## Музыка
 
@@ -8,29 +8,44 @@
 
 | Файл в игре | Публикация записи | Сцена и монтаж |
 | --- | --- | --- |
-| `port.mp3` | [Variatio 7 a 1 ovvero 2 Clav.](https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach-_-Open-_Goldberg_Variations,_BWV_988_(Piano)_-_08_Variatio_7_a_1_ovvero_2_Clav.mp3) | Площадь и порт. Фрагмент с начала, 64,7 с. Во время сигналов колокольни громкость падает. |
-| `aria.mp3` | [Aria](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_01_Aria.ogg) | Возвращение к станции. Фрагмент с 0,62 с, длительность 74 с. Перед ответом станции рояль затихает. |
+| `port.mp3` | [Variatio 7 a 1 ovvero 2 Clav.](https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach-_-Open-_Goldberg_Variations,_BWV_988_(Piano)_-_08_Variatio_7_a_1_ovvero_2_Clav.mp3) | Двор, площадь и порт. Первые 64,7 с звучат по кругу. При осмотре фотографий и во время урока колоколов рояль отступает на второй план. |
+| `aria.mp3` | [Aria](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_01_Aria.ogg) | Вход в дом. Фрагмент с 0,62 с длиной 74 с. Из начальной паузы оставлены 130 мс. Первая нота следует за светом лампы, запись звучит один раз. |
 
 [Исполнение с партитурой на YouTube](https://www.youtube.com/watch?v=15ezpwCHtJs) послужило ориентиром при подборе музыки. Звуковые файлы взяты из публикаций в таблице. Начало и конец фрагментов сглажены, дорожки перекодированы в MP3.
 
+## Два удара и последний шаг
+
+Утром рояль впервые слышен на мостике к фотоавтомату. На выходе из двора музыка стихает ещё до стука у булочной. Когда дома трогаются в путь, та же запись продолжается с текущего места.
+
+Буксир отвечает у двери мягче, а при быстром повторе лает короче и выше. Высота каждого из двух голосов слегка меняется в пределах 3,1 %. На время лая рояль стихает на 5 дБ и за полсекунды возвращается к прежней громкости. Уровень прибоя при этом остаётся прежним.
+
+На крыльце слышно, как Зина стучит шваброй. Ступеньки булочной и сторожки повторяют этот ритм с интервалом 0,43 с. Ещё перед первым ударом приглушаются море, дождь и музыка. Пока звучит пара, Буксир перестаёт цокать по доскам. У маяка звук приходит слева, со стороны дороги к станции. Фильтр со срезом на 1860 Гц смягчает далёкий стук. У двери снова слышна полная атака дерева. Разница сохраняется в моно.
+
+У мельницы щелчок слышен на исходе поворота лопасти. Следом звучит звонок. Если это последний огонь, паром отвечает гудком. У башни каждый колокол звучит точно на вспышке, в том числе когда за последним ответом сразу начинается новый показ. Первые 0,72 с после каждого огня отданы ответу гавани. Затем рояль звучит чуть ближе. За четыре огня он набирает 3 дБ при любом порядке прохождения.
+
+На обратном мосту рояль молчит. Вода слышна под лапами на затопленной площади, на досках один раз отзывается скрип. Под навесом дождь тише. Если Буксир остаётся снаружи, музыка ждёт сколько угодно. Входом управляет игрок.
+
+В `src/audio/score.js` каждая пьеса получает один источник Web Audio. При нулевом уровне фонограмма продолжает идти. Прибой зациклен в памяти через AudioBufferSourceNode. Так браузеру не приходится перематывать MP3 на каждом стыке. Дождь играет потоком. Пауза или уход в фон останавливают часы контекста и поток дождя. При смене пьесы старый источник выключается. Новая игра также убирает хвосты эффектов. Если загрузка пьесы не удалась, эффекты и вторая пьеса остаются доступны. Озвученные события связаны с анимацией и в WebGL, и в Canvas.
+
 ## Полевые записи и эффекты
 
-Каждая запись в этой таблице опубликована на Freesound под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Прибой вырезан с 92-й секунды, длительность фрагмента 42 с. В коротких записях выделены отдельные события, убран низкочастотный гул, выровнены пики и сделаны короткие затухания. Короткие эффекты сведены в моно, их панорама зависит от положения действия относительно Буксира.
+Каждая запись в этой таблице опубликована на Freesound под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Из 42 секунд прибоя с отметки 1 мин 32 с собрана петля длиной 36,8 с. В коротких записях выделены отдельные события, убран низкочастотный гул, выровнены пики и сделаны короткие затухания. Короткие эффекты сведены в моно, их панорама зависит от положения действия относительно Буксира.
 
 | Файл | Автор и источник | В игре |
 | --- | --- | --- |
 | `sea.mp3` | felix.blume · [Waves and seagulls on the beach close to Lisbon](https://freesound.org/people/felix.blume/sounds/468452/) | Прибой с чайками |
 | `rain.mp3` | soundrecorder7 · [Light Rain](https://freesound.org/people/soundrecorder7/sounds/167034/) | Дождь над переправой. Фрагмент с 0,62 с длиной 25 с, плавный вход и выход |
+| `steam.mp3` | soundrecorder7 · [Light Rain](https://freesound.org/people/soundrecorder7/sounds/167034/) | Шипение пара у бани. Вырезано из записи этого же дождя |
 | `bark.mp3` | kwahmah_02 · [Single Dog Bark](https://freesound.org/people/kwahmah_02/sounds/277058/) | Лай Буксира |
 | `answer.mp3` | JovianSounds · [Single Dog Bark (King Charles Spaniel)](https://freesound.org/people/JovianSounds/sounds/502655/) | Другой оттенок лая и ответ у порога |
-| `boot.mp3`, `deck.mp3` | Vrymaa · [Footsteps Boots – Hardwood, walk](https://freesound.org/people/Vrymaa/sounds/734600/) | Чередование сапог при ходьбе домов |
-| `board.mp3` | IENBA · [Footsteps on wood floor](https://freesound.org/people/IENBA/sounds/485421/) | Лапы на настиле |
+| `boot.mp3`, `deck.mp3` | Vrymaa · [Footsteps Boots – Hardwood, walk](https://freesound.org/people/Vrymaa/sounds/734600/) | Тяжёлые шаги булочной, короткие удары киоска, шаги сторожки, бани и станции |
+| `board.mp3` | IENBA · [Footsteps on wood floor](https://freesound.org/people/IENBA/sounds/485421/) | Лапы на настиле и удар поставленного ящика |
 | `horn.mp3` | coalcon · [Ship Horn – Fog Horn – Cruise Ship Grand Princess](https://freesound.org/people/coalcon/sounds/636075/) | Сигнал прилива и отправление парома |
 | `shutter.mp3` | chrisvink · [Shutter click Canon EOS 5D Mark II or III](https://freesound.org/people/chrisvink/sounds/270435/) | Затвор фотоавтомата |
 | `click.mp3` | Clagnar · [Camera shutter click](https://freesound.org/people/Clagnar/sounds/554268/) | Щелчки таймера |
-| `splash.mp3` | qubodup · [Water Splash 2](https://freesound.org/people/qubodup/sounds/210427/) | Выход из воды и приземление |
+| `splash.mp3` | qubodup · [Water Splash 2](https://freesound.org/people/qubodup/sounds/210427/) | Кораблик, паром, мокрый сапог и вода под лапами |
 | `bell.mp3` | manofham · [Classic Bike Bell, Single Ding 1](https://freesound.org/people/manofham/sounds/701042/) | Удар звонка с тремя скоростями воспроизведения для трёх колоколов |
-| `rope.mp3` | mikewest · [Large rope pulley operated](https://freesound.org/people/mikewest/sounds/394222/) | Блоки крана и паром |
+| `rope.mp3` | mikewest · [Large rope pulley operated](https://freesound.org/people/mikewest/sounds/394222/) | Блоки крана, трение груза и паром |
 | `gull.mp3` | Vurca · [Seagull](https://freesound.org/people/Vurca/sounds/318092/) | Чайки над водой и птенцы |
 
 ## Дверь станции
@@ -40,5 +55,25 @@
 | Файл | Автор и источник | В игре |
 | --- | --- | --- |
 | `knock.mp3` | stephan · [Knocking on wood or door](https://commons.wikimedia.org/wiki/File:Knocking_on_wood_or_door.ogg) | Два стука |
-| `creak.mp3` | leonmire · [Squeaky door](https://commons.wikimedia.org/wiki/File:Squeaky_door.ogg) | Скрип петель |
+| `creak.mp3` | leonmire · [Squeaky door](https://commons.wikimedia.org/wiki/File:Squeaky_door.ogg) | Скрип петель, пирса и перекос бани при посадке |
 | `latch.mp3` | stephan · [Springlocked cellar door](https://commons.wikimedia.org/wiki/File:Springlocked_cellar_door.ogg) | Защёлка и поворот стрелки |
+
+## Как повторить монтаж и проверить звук
+
+Для прибоя сначала декодируем фонограмму из версии 0.6. Это позволяет точно отрезать участки с затуханием в начале и конце MP3. Последние две секунды основной части плавно смешиваем с отрезком, который в исходной записи звучал прямо перед её началом. В обеих частях стыка по 100 мс среднеквадратичный уровень одинаковый, −20,85 дБ относительно полной шкалы. Команды сохраняют результат во временный каталог.
+
+```sh
+tmp=$(mktemp -d)
+git show 1f02cc2:public/sea.mp3 > "$tmp/original.mp3"
+ffmpeg -i "$tmp/original.mp3" -c:a pcm_f32le "$tmp/sea.wav"
+ffmpeg -ss 3 -t 36.8 -i "$tmp/sea.wav" -ss 1 -t 2 -i "$tmp/sea.wav" \
+  -filter_complex 'acrossfade=d=2:c1=qsin:c2=qsin' -b:a 96k "$tmp/sea.mp3"
+```
+
+Для шипения взяты 0,81 с из `public/rain.mp3` с отметки 21,6 с. Два фильтра убирают низкие частоты. Затухание начинается через 0,28 с и длится чуть больше полусекунды. Повторить обработку можно из корня проекта.
+
+```sh
+ffmpeg -i public/rain.mp3 -af 'atrim=start=21.6:duration=0.81,asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,highpass=f=1900,highpass=f=1900,lowpass=f=10200,volume=9dB,afade=in:d=0.024,afade=out:st=0.28:d=0.53' -ar 32000 -b:a 80k src/audio/steam.mp3
+```
+
+Команда `node --test tests/sound.test.js` проверяет переходы, отклик на лай и огни, высоты колоколов, паузу, перезапуск, ошибки загрузки и выбор материала. С Playwright и Chromium можно дополнительно запустить `node tests/sound.browser.cjs`. При использовании системного браузера укажите путь к нему в `CHROMIUM_PATH`. Проверка собирает звуковой модуль отдельно в памяти, декодирует реальные MP3 и измеряет сигнал в Web Audio в обычном режиме и на моновыходе. Первый прогон измеряет прибой с обеих сторон стыка на выходе Web Audio, до изменения громкости в игре. Во втором прогоне запрос портовой пьесы намеренно прерывается. Акустику телефонного динамика и баланс в наушниках следует оценить на самих устройствах.

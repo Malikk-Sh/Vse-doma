@@ -1,10 +1,11 @@
 import { stops, floats } from './neighbours.js';
 import { Harbour } from './game.js';
 import { highWater } from './story.js';
-import { Z, nodes, turns, nest } from './port.js';
+import { Z, nodes, turns, nest, requiredRounds, patterns, sector } from './port.js';
+import { restoreYard, yardMilestone } from './yard.js';
 
 // Store milestones, never live objects, timers, user input or pixels.
-// A reload within this tab resumes on solid ground, outside the cutscene.
+// Always resume on solid ground, outside the cutscene.
 const key = 'vse-doma/port-1';
 const stages = ['port', 'rescue', 'bath', 'homeward'];
 function read(raw) {
@@ -44,20 +45,19 @@ function load(v) {
   g.photo = pose(v.photo);
   p.finished = [...v.lights];
   if (p.finished[0]) {
-    p.live = 4;
+    p.live = turns.length;
     p.rot = [...turns];
     p.millStart = 0;
   }
-  if (p.finished[1]) p.round = 3;
-  if (p.finished[2]) {
-    p.craneStart = 0;
-    for (const b of p.crates) b.done = true;
-  }
+  if (p.finished[1]) p.round = v.encore === true ? patterns.length : requiredRounds;
+  else if (Number.isInteger(v.round) && v.round > 0 && v.round < requiredRounds) p.round = v.round;
+  restoreYard(g, v.yard);
   if (p.finished[3])
     p.chicks.forEach((b, i) =>
       Object.assign(b, { found: true, follow: i + 1, x: nest.x + 1.64 * (i - 1), z: nest.z + 0.64 }),
     );
-  const site = nodes.find((n) => n.job === v.last && p.finished[n.job]);
+  const site =
+    v.onYard && !p.finished[2] ? nodes[4] : nodes.find((n) => n.job === v.last && p.finished[n.job]);
   const dock = g.phase === 'rescue';
   const inPort = g.phase === 'port';
   Object.assign(g.dog, {
@@ -88,20 +88,45 @@ function load(v) {
   return g;
 }
 
-export function checkpoints(storage = () => window.sessionStorage) {
-  let saved = null,
-    previous;
+// Accessing the storage object itself can throw, as can individual writes.
+function fetchSave(storage) {
   try {
-    saved = read(storage().getItem(key));
+    return read(storage().getItem(key));
   } catch {
-    /* Session storage can be disabled. */
+    return null;
+  }
+}
+function writeSave(storage, value) {
+  try {
+    storage().setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function removeSave(storage) {
+  try {
+    storage().removeItem(key);
+  } catch {}
+}
+const savedAt = (v) => (Number.isSafeInteger(v?.savedAt) ? v.savedAt : 0);
+export function checkpoints(storage = () => window.localStorage, session = () => window.sessionStorage) {
+  let saved = fetchSave(storage),
+    previous;
+  const tab = fetchSave(session);
+  // An old untimed tab must not roll back a later game. A newer session
+  // checkpoint may be the only copy after a failed localStorage write.
+  if (tab && (!saved || savedAt(tab) > savedAt(saved))) {
+    saved = tab;
+    if (writeSave(storage, saved)) removeSave(session);
+  } else if (tab) {
+    removeSave(session);
   }
   function clear() {
     saved = null;
     previous = null;
-    try {
-      storage().removeItem(key);
-    } catch {}
+    removeSave(storage);
+    removeSave(session);
   }
   return {
     get available() {
@@ -112,21 +137,33 @@ export function checkpoints(storage = () => window.sessionStorage) {
     update(g) {
       if (g.phase === 'win' && saved) return clear();
       if (!stages.includes(g.phase)) return;
-      const id = g.phase + g.port.finished.filter(Boolean).length + ':' + g.folk.letter + ':' + g.folk.cat;
+      const yard = yardMilestone(g.port);
+      const id = [
+        g.phase,
+        g.port.finished.filter(Boolean).length,
+        g.folk.letter,
+        g.folk.cat,
+        yard,
+        g.port.round,
+      ].join(':');
       if (previous === id) return;
       previous = id;
       saved = {
+        savedAt: Math.max(Date.now(), savedAt(saved) + 1),
         phase: g.phase,
         lights: [...g.port.finished],
+        yard,
+        onYard: g.phase === 'port' && sector(g.dog) === 4,
+        round: g.port.round,
+        encore: g.port.round === patterns.length,
         letter: g.folk.letter,
         cat: g.folk.cat,
         onPier: g.phase === 'port' && g.dog.x >= 21 && g.dog.x < 34 && Math.abs(g.dog.z - Z) < 2.57,
         last: g.port.selected >= 0 ? g.port.selected : (saved?.last ?? -1),
         photo: g.photo,
       };
-      try {
-        storage().setItem(key, JSON.stringify(saved));
-      } catch {}
+      if (writeSave(storage, saved)) removeSave(session);
+      else writeSave(session, saved);
     },
   };
 }

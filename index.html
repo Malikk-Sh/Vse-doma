@@ -14,7 +14,7 @@
     <title>Все дома́ · Рыбья коса</title>
     <link rel="icon" href="data:," />
     <script>
-      if (location.protocol !== 'file:') {
+      if (/* web build */ location.protocol !== 'file:') {
         document.querySelector('link[rel="icon"]').href = './lighthouse.svg';
         for (const [rel, href] of [
           ['manifest', './game.webmanifest'],
@@ -161,8 +161,7 @@
       }
       #mute:not(.off) #muteX,
       #mute.off #volume,
-      .title #reset,
-      .won #reset {
+      [hidden], #reset[hidden] {
         display: none;
       }
       #tip {
@@ -572,8 +571,19 @@
         border-radius: 32px;
         font-size: 14px;
       }
-      .cinema #reset {
-        display: none;
+      #reset, #confirmReset {
+        min-height: 44px;
+        margin: 6px auto 0;
+        padding: 6px 12px;
+        background: transparent;
+        font-size: 16px;
+        color: #ffce9d;
+        font-weight: 580;
+      }
+      #restartPrompt { text-align: center; line-height: 1.5 }
+      #cancelReset { margin: 16px auto 12px; font-size: 17px }
+      @media (max-height: 420px) {
+        #reset { margin-top: 3px }
       }
       .opening #skip {
         display: flex;
@@ -616,7 +626,7 @@
   <body class="title">
     <canvas
       id="world"
-      aria-label="Рыбья коса. Веди пальцем для бега, коснись для лая. На клавиатуре — стрелки и пробел."
+      aria-label="Рыбья коса. Веди пальцем для бега, коснись для лая. На бегу можно коснуться вторым пальцем. На клавиатуре — стрелки и пробел."
     ></canvas>
     <canvas id="weather" aria-hidden="true" style="pointer-events:none"></canvas>
     <div id="veil"></div>
@@ -727,9 +737,6 @@
         </button>
       </section>
       <div id="bar">
-        <button class="round" id="reset" title="Начать заново" aria-label="Начать заново">
-          <svg viewBox="0 0 24 24"><path d="M4 10A8.3 8.3 0 1 1 5 17M4 4V10H10" /></svg>
-        </button>
         <button
           class="round"
           id="openSettings"
@@ -758,28 +765,36 @@
     </main>
     <dialog id="settings" aria-labelledby="settingsTitle">
       <h2 id="settingsTitle">Настройки</h2>
-      <button id="fullscreen" class="row" role="switch" aria-checked="false" aria-describedby="screenHelp">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5" /></svg>
-        Полный экран
-      </button>
-      <p id="screenHelp" role="status"></p>
-      <button id="mute" class="row" role="switch" aria-checked="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9H7L12 5V19L7 15H3Z" />
-          <path id="volume" d="M16 9Q18.6 12 16 15M19 6Q24 12 19 18" />
-          <path id="muteX" d="M16 10L21 15M16 15L21 10" />
-        </svg>
-        Весь звук
-      </button>
-      <button id="music" class="row" role="switch" aria-checked="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M8 17V6L20 3V15M8 10L20 7" />
-          <ellipse cx="5" cy="18" rx="3" ry="2.5" />
-          <ellipse cx="17" cy="16" rx="3" ry="2.5" />
-        </svg>
-        Музыка
-      </button>
-      <button class="play" id="done">Готово</button>
+      <section id="preferences">
+        <button id="fullscreen" class="row" role="switch" aria-checked="false" aria-describedby="screenHelp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5" /></svg>
+          Полный экран
+        </button>
+        <p id="screenHelp" role="status"></p>
+        <button id="mute" class="row" role="switch" aria-checked="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9H7L12 5V19L7 15H3Z" />
+            <path id="volume" d="M16 9Q18.6 12 16 15M19 6Q24 12 19 18" />
+            <path id="muteX" d="M16 10L21 15M16 15L21 10" />
+          </svg>
+          Весь звук
+        </button>
+        <button id="music" class="row" role="switch" aria-checked="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 17V6L20 3V15M8 10L20 7" />
+            <ellipse cx="5" cy="18" rx="3" ry="2.5" />
+            <ellipse cx="17" cy="16" rx="3" ry="2.5" />
+          </svg>
+          Музыка
+        </button>
+        <button class="play" id="done" autofocus>Готово</button>
+        <button id="reset" hidden>Начать сначала…</button>
+      </section>
+      <section id="restartPrompt" hidden>
+        <p>Сохранённый прогресс будет стёрт.</p>
+        <button class="play" id="cancelReset">Отмена</button>
+        <button id="confirmReset">Стереть и начать сначала</button>
+      </section>
     </dialog>
     <div id="problem" role="alert" hidden>
       Для игры нужен WebGL 2. Открой файл в браузере с включённым аппаратным ускорением.
