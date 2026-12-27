@@ -1,5 +1,26 @@
-import { sellerSpot, sellerWave, gullFlight, fishLeap, buoyLift, featherDrift } from './reactions.js';
-import { floats, buoy, catPose, ready, tidePhase, letterPose, maya, captain, ledge } from './neighbours.js';
+import { clothesline } from './shore.js';
+import { seabird } from './flock.js';
+import {
+  sellerSpot,
+  sellerWave,
+  fishStall,
+  gullFlight,
+  fishLeap,
+  buoyLift,
+  featherDrift,
+} from './reactions.js';
+import {
+  floats,
+  buoy,
+  catPose,
+  tidePhase,
+  sailPose,
+  toyPose,
+  mayaPose,
+  maya,
+  captain,
+  ledge,
+} from './neighbours.js';
 import { flood } from './weather.js';
 
 const s = Math.sin(0.592),
@@ -81,31 +102,132 @@ export function drawLocals(ctx, images, g, t, port) {
     ctx.restore();
   }
   if (port) {
-    cast(0, maya, !!f.letter);
+    for (let i = 0; i < 4; i++) {
+      const b = seabird(t, i);
+      ctx.save();
+      ctx.translate(b.x, y(b.z, b.y));
+      ctx.strokeStyle = '#fff4d7';
+      ctx.lineWidth = 0.065;
+      const flap = b.flap ? 0.16 * Math.sin(13 * t + i) : -0.086;
+      ctx.beginPath();
+      ctx.moveTo(-0.34, flap);
+      ctx.quadraticCurveTo(-0.14, -0.12, 0, 0);
+      ctx.quadraticCurveTo(0.12, -0.12, 0.34, flap);
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = 0; i < 4; i++) {
+      const cloth = clothesline(d, t, i);
+      const h = 1.38 * (c * Math.cos(cloth.lift) - s * Math.sin(cloth.lift));
+      ctx.save();
+      ctx.translate(cloth.x, y(-8.32, cloth.y));
+      ctx.rotate(-cloth.sway);
+      for (let j = 0; j < 6; j++) {
+        ctx.fillStyle = i === 2 ? (j % 2 ? '#f7b347' : '#ef9b3a') : j % 2 ? '#ffeed7' : '#ead7c5';
+        ctx.fillRect(-0.59 + 0.197 * j, 0, 0.206, h + 0.025 * Math.cos(j * 2.4));
+      }
+      ctx.fillStyle = '#965231';
+      for (const side of [-1, 1]) ctx.fillRect(side * 0.5, -0.05, 0.05, 0.13);
+      ctx.restore();
+    }
+    const girl = mayaPose(g);
+    if (girl.reach > 0.03) {
+      ctx.save();
+      ctx.translate(girl.x, y(girl.z));
+      ctx.rotate(-girl.reach * 0.99);
+      ctx.translate(-girl.x, -y(girl.z));
+      cast(0, girl, true, true);
+      ctx.restore();
+    } else cast(0, girl, !!f.letter, f.letter === 1 && girl.walk < 0.04);
+    const lights = g.port.finished.filter(Boolean).length;
+    const bx = lights < 2 ? 20.41 : 21.47,
+      bz = lights < 2 ? -0.18 : -3.67;
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#ffae13';
+      ctx.fillRect(bx + 0.27 * s, y(bz, 0.37), 0.19, 0.33);
+      shape(bx + 0.27 * s + 0.15, y(bz, 0.064), 0.17, 0.084, '#e78d06');
+    }
+    const afloat = lights === 4,
+      basinY = y(afloat ? 7.46 : 4.84, afloat ? -0.147 + 0.043 * Math.sin(t * 3.21) : 0.02);
+    const basinX = 11.03 + (afloat ? 0.46 * Math.sin(t) : 0);
+    shape(basinX, basinY, 0.37, 0.189, '#265968');
+    shape(basinX, basinY - 0.09, 0.346, 0.131, '#8ebfca');
+    if (afloat) {
+      ctx.beginPath();
+      ctx.moveTo(10.83, y(5.55, 0.08));
+      ctx.lineTo(basinX, basinY);
+      ctx.strokeStyle = '#de984c';
+      ctx.lineWidth = 0.043;
+      ctx.stroke();
+    }
+    const { cover, visitor } = fishStall(g);
+    if (visitor) {
+      const n = 384 / 56;
+      ctx.drawImage(
+        images.props,
+        768,
+        384,
+        384,
+        384,
+        visitor.x - n / 2,
+        y(visitor.z, visitor.y) - n / 2,
+        n,
+        n,
+      );
+    }
+    if (cover > 0.56) {
+      ctx.fillStyle = '#387581';
+      ctx.fillRect(12.48, y(-0.28, 0.68), 1.96, 0.345);
+    }
     cast(1, captain, f.letter === 5);
     const hello = sellerWave(g) > 0.44;
     cast(2, sellerSpot, hello, hello && d.x < sellerSpot.x);
-    if (!f.letter && g.phase === 'port') signal(maya.x, maya.z, 1.56);
+    if (!f.letter && g.phase === 'port') signal(girl.x, girl.z, 1.56);
     for (const i of floats.keys()) {
       const { x, z } = buoy(i);
-      const active = f.letter === i + 1,
-        on = active && ready(g);
-      const b = y(
-        z,
-        -0.374 +
-          0.513 * g.water +
-          buoyLift(g, i) +
-          (active ? 0.181 : 0.064) * Math.sin(tidePhase(g) * tau - 1.66),
-      );
+      const b = y(z, -0.374 + 0.513 * g.water + buoyLift(g, i) + 0.064 * Math.sin(tidePhase(g) * tau - 1.66));
       shape(x, b, 0.214, 0.127, '#dc502b');
       shape(x, b - 0.133, 0.143, 0.092, '#fff3d4');
-      if (active) {
-        shape(x, b - 0.249, on ? 0.487 : 0.26, on ? 0.469 : 0.27, on ? '#ffc45499' : '#ffd97333');
-        shape(x, b - 0.249, 0.123, 0.114, on ? '#fffbd6' : '#bf933b');
-      }
     }
-    const p = letterPose(g);
+    const p = toyPose(g),
+      v = sailPose(g);
+    if (g.phase === 'sail' && f.letter === 5) {
+      p.x = 44.43 - 0.45 * g.age;
+      p.y = g.water * 0.513 - 0.468;
+      p.z = 0.38;
+      p.launch = 0;
+      v.x = p.x;
+      v.z = 0.38;
+      v.y = p.y + 0.15;
+    }
+    if (p.launch > 0.1) {
+      ctx.strokeStyle = '#ffe1a3';
+      ctx.lineWidth = 0.028;
+      ctx.beginPath();
+      ctx.moveTo(maya.x, y(maya.z, 0.76));
+      ctx.lineTo(p.x, y(p.z, p.y));
+      ctx.stroke();
+    }
     localSprite(ctx, images, 5, frame, p.x, y(p.z, p.y));
+    ctx.save();
+    ctx.translate(v.x, y(v.z, v.y));
+    ctx.rotate(-v.angle);
+    ctx.scale(v.k, v.k);
+    ctx.fillStyle = '#f13821';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0.65, 0);
+    ctx.lineTo(0, -0.746);
+    ctx.fill();
+    ctx.fillStyle = '#fff7e2';
+    ctx.fillRect(0, -0.237, 0.49, 0.109);
+    ctx.restore();
+    if (f.letter === 5) {
+      ctx.fillStyle = '#ff4731';
+      ctx.fillRect(captain.x + 0.39, y(captain.z, 2.1), 0.59, 0.337);
+      ctx.fillStyle = '#fff6d2';
+      ctx.fillRect(captain.x + 0.39, y(captain.z, 1.94), 0.59, 0.088);
+    }
   } else {
     const a = gullFlight(g);
     const size = 384 / 56;

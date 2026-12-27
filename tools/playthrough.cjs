@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
     ]) {
       const tape = JSON.parse(
         execFileSync(process.execPath, [
-          'tools/route-09.mjs',
+          'tools/route-10.mjs',
           '--tape',
           ...(stories ? ['--stories'] : []),
           ...(ridge ? ['--ridge'] : []),
@@ -33,7 +33,7 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', (err) => errors.push(err.message));
       const url = 'http://localhost/offline.html';
-      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-09.html' }));
+      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-10.html' }));
       page.on('request', (req) => {
         if (req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
       });

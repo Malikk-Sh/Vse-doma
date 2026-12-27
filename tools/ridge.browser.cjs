@@ -7,9 +7,12 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const gl = process.argv.includes('--webgl');
 const dir = process.env.OUTPUT || 'captures';
+const market = process.argv.includes('--market');
 const visit = process.argv.includes('--visit');
 const tram = visit || process.argv.includes('--tram');
-const url = (process.env.GAME_URL || 'http://localhost/standalone.html') + (visit ? '?start=tram' : '');
+const url =
+  (process.env.GAME_URL || 'http://localhost/standalone.html') +
+  (visit ? '?start=tram' : market ? '?start=market' : '');
 const portrait = { width: 390, height: 844 },
   landscape = { width: 844, height: 390 };
 (async () => {
@@ -36,7 +39,7 @@ const portrait = { width: 390, height: 844 },
         return;
       if (m.type() === 'error') errors.push(m.text().slice(0, 200));
     });
-    if (!process.env.GAME_URL) await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-09.html' }));
+    if (!process.env.GAME_URL) await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-10.html' }));
     page.on('request', (req) => {
       if (!process.env.GAME_URL && req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
     });
@@ -74,7 +77,10 @@ const portrait = { width: 390, height: 844 },
     const start = async (opening = false) => {
       await page.waitForFunction(() => !document.getElementById('start').disabled, null, { polling: 100 });
       assert.equal(await page.evaluate(() => !!document.getElementById('world').getContext('webgl2')), gl);
-      assert.match(await get('start'), visit && opening ? /К трамваю/ : /Продолжить/);
+      assert.match(
+        await get('start'),
+        visit && opening ? /К трамваю/ : market && opening ? /На рынок/ : /Продолжить/,
+      );
       await page.keyboard.press('Enter');
       await clock(0);
     };
@@ -85,6 +91,61 @@ const portrait = { width: 390, height: 844 },
       await clock(n);
       await page.keyboard.up(code);
     };
+    if (market) {
+      const current = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('vse-doma/shore-visit')));
+      const main = () => page.evaluate(() => localStorage.getItem('vse-doma/port-1'));
+      const original = await main();
+      await clock(2);
+      assert.equal(await get('count'), '0 / 4');
+      await keys('ArrowRight', 80);
+      await shot('rope');
+      await button('openSettings');
+      await page.locator('#settings').waitFor({ state: 'visible' });
+      await clock(4);
+      // The application clears held keys on orientation change. Do not send
+      // the next key until Chromium has delivered the real media event.
+      await page.evaluate(() => {
+        window.rotated = false;
+        matchMedia('(orientation: landscape)').addEventListener(
+          'change',
+          () => {
+            window.rotated = true;
+          },
+          { once: true },
+        );
+      });
+      await page.setViewportSize(landscape);
+      await page.waitForFunction(() => window.rotated, null, { polling: 50 });
+      await clock(3);
+      await button('done');
+      await page.locator('#settings').waitFor({ state: 'hidden' });
+      await clock(2);
+      await shot('market-wide');
+      await keys('ArrowRight', 239);
+      await keys('ArrowUp', 27);
+      await clock(20);
+      await shot('sail');
+      assert.match(await get('tip'), /Ухвати край/);
+      await page.touchscreen.tap(499, 192);
+      await clock(27);
+      assert.equal((await current()).sail, 'carried');
+      await page.reload({ timeout: 90000 });
+      await start();
+      await clock(5);
+      assert.equal((await current()).sail, 'carried');
+      await keys('ArrowRight', 157);
+      await clock(91);
+      await shot('launched');
+      assert.equal((await current()).sail, 'returned');
+      assert.equal((await current()).version, 2);
+      assert.equal(await main(), original);
+      assert.deepEqual(errors, []);
+      console.log(
+        gl ? 'WebGL2' : 'Canvas',
+        'Market, rotation, single tap, reload with cloth, launch and save isolation passed.',
+      );
+      return;
+    }
     if (tram) {
       const read = () =>
         page.evaluate(
@@ -202,12 +263,12 @@ const portrait = { width: 390, height: 844 },
     await shot('birds');
     await page.keyboard.press('Space');
     await clock(5);
-    assert.match(await course(), /82 -29L82 0L82 29/);
+    assert.match(await course(), /88\.41 -26\.69L88\.41 0L88\.41 26\.69$/);
     assert.equal(await get('count'), '1 / 4');
     await shot('marked');
     await page.reload({ timeout: 90000 });
     await start();
-    assert.match(await course(), /82 29/);
+    assert.match(await course(), /88\.41 26\.69$/);
     assert.doesNotMatch(await get('tip'), /отметить/);
     assert.deepEqual(errors, []);
     console.log(

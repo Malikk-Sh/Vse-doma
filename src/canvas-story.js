@@ -88,10 +88,17 @@ export function paintScene(ctx, images, g, photo, width, height) {
   if (name === 'room' && g.folk.cat === 4)
     localSprite(ctx, images, 4, 5, 205, 225 + 4 * Math.sin(time * 2.503), 116);
   if (name === 'voyage' && g.folk.letter === 5 && index >= 4) {
-    for (let i = 0; i < 6; i++) {
-      const anchor = 22 + i * 34 + 70 * (a - 3.06);
-      localSprite(ctx, images, 5, (i + index) % 6, anchor, 390 + 16 * Math.sin(i * 1.53 + time), 31);
-    }
+    const u = 134 + 70 * (a - 3.06),
+      v = 390 + 16 * Math.sin(time);
+    localSprite(ctx, images, 5, index % 6, u, v, 31);
+    ctx.fillStyle = '#ff3928';
+    ctx.beginPath();
+    ctx.moveTo(u, v - 5);
+    ctx.lineTo(u + 14, v - 5);
+    ctx.lineTo(u, v - 22);
+    ctx.fill();
+    ctx.fillStyle = '#ffebc1';
+    ctx.fillRect(u, v - 11, 9, 2.7);
   }
   if (name === 'room' && g.port.tram.story === 'safe') {
     ctx.save();

@@ -1,10 +1,13 @@
+import { bakerPose } from './market.js';
+import { MARKET, eastern, crouch } from './shore.js';
+import { steadyShadow } from './shadow.js';
 import { southernSky } from './squall.js';
 import { viewAcross } from './lookout.js';
 import { deck, footing, slope } from './terrain.js';
 import { resolution } from './resolution.js';
 import { silhouette } from './silhouette.js';
 import { harbourLife } from './harbour-life.js';
-import { seaWeather, letterPose, maya, ledge } from './neighbours.js';
+import { seaWeather, sailPose, maya, ledge } from './neighbours.js';
 import { surge } from './surge.js';
 import { isPort, cart } from './port.js';
 import { archipelago } from './archipelago.js';
@@ -60,23 +63,24 @@ export function createView(canvas, capture = false) {
   scene.add(bounce);
   scene.add(sun.target);
   let southern;
-  const village = makeVillage(scene);
+  const townRoot = group(scene);
+  const village = makeVillage(townRoot);
   const life = harbourLife(scene);
   const rising = surge(scene);
   let east, heights;
-  const coast = coastline(scene),
+  const coast = coastline(townRoot),
     dog = makeDog(scene),
     baker = makeBaker(scene);
   const hatch = !capture && silhouette(dog.root);
-  const bird = gull(scene, true),
-    observer = gull(scene),
+  const bird = gull(scene),
+    observer = gull(townRoot),
     ridge = new T.Vector3(),
     perch = new T.Vector3(-5.71, 0.642, -2.668);
-  observer.root.position.set(4.861, 0.793, 4.831);
-  const buildings = ['bakery', 'kiosk', 'bath'].map((id) => makeHouse(scene, id));
-  const beacon = glow(scene, 3.8, 3.79 * TOWER_HEIGHT, -11.44, 4.03);
+  observer.root.position.set(3.01, 0.798, 4.831);
+  const buildings = ['bakery', 'kiosk', 'bath'].map((id) => makeHouse(id === 'bath' ? scene : townRoot, id));
+  const beacon = glow(townRoot, 3.8, 3.79 * TOWER_HEIGHT, -11.44, 4.03);
   // A soft revolving shaft cut from the lamp, without costly volumetric fog.
-  const lantern = group(scene, 3.8, 3.74 * TOWER_HEIGHT, -12.355);
+  const lantern = group(townRoot, 3.8, 3.74 * TOWER_HEIGHT, -12.355);
   const beamGeo = new T.CylinderGeometry(0.13, 1.26, 12.4, 12, 1, true);
   const beamColor = [];
   const point = beamGeo.attributes.position;
@@ -178,10 +182,11 @@ export function createView(canvas, capture = false) {
         s = 0.67 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
       stamp.position.set(
         q.x + Math.cos(q.yaw) * q.side * 0.086,
-        deck(q.x, q.z) + 0.093,
+        (eastern(g) ? deck(q.x, q.z) : 0) + 0.042,
         q.z - Math.sin(q.yaw) * q.side * 0.086,
       );
-      stamp.rotation.set(-Math.atan(slope(q.x, q.z)), q.yaw, 0);
+      const tilting = eastern(g) ? footing(q) : { pitch: 0, roll: 0 };
+      stamp.rotation.set(tilting.pitch, q.yaw, tilting.roll, 'XZY');
       stamp.scale.setScalar(s);
       stamp.updateMatrix();
       trail.setMatrixAt(i, stamp.matrix);
@@ -267,7 +272,9 @@ export function createView(canvas, capture = false) {
     const follow = bridgeFollow(g);
     const center = travelX(g);
     const west = smooth(-center / 10.64);
-    village.update(g, t, center, photo);
+    const offset = eastern(g) ? MARKET : 0;
+    townRoot.position.x = offset;
+    village.update(g, t, offset ? 0 : center, photo);
     const focus = sailing ? -10 : mix(center, 0, win);
     sun.target.position.set(focus, 0, 0);
     sun.position.set(focus + 7.7 - dusk * 3, 9.18 - 2.85 * dusk, -3.27 - 3.77 * dusk);
@@ -279,7 +286,7 @@ export function createView(canvas, capture = false) {
     beam.visible = dusk > 0;
     beam.material.opacity = 0.145 * dusk * (1 - 0.66 * beamFacing ** 8);
     beacon.material.opacity = 0.46 + 0.227 * dusk + 0.882 * dusk * Math.max(0, beamFacing) ** 14;
-    coast.horizon.visible = coast.light.visible = dusk > 0 && !(g.phase === 'signal' && g.age < 4.26);
+    coast.horizon.visible = coast.light.visible = dusk > 0;
     coast.horizon.material.opacity = dusk;
     coast.light.material.opacity = dusk;
     coast.light.position.x = -0.95 + Math.sin(t * 1.41) * 0.089;
@@ -331,29 +338,32 @@ export function createView(canvas, capture = false) {
     scene.fog.color.setHex(inside ? 0xde8f4c : rain > 0.55 ? 0x687b97 : 0x879db5);
     if (across) scene.fog.color.setHex(rain > 0.18 ? 0xb6acb2 : 0xe9c9ae);
     scene.background.copy(scene.fog.color);
-    life.update(g, t, targetX, targetZ, h * aspect, title);
+    life.update(g, t, targetX, targetZ, h * aspect, title, offset);
     rising(g, t, targetX, targetZ);
     if (port || targetX > -6 || capture) {
       east ??= archipelago(scene);
       east.root.visible = true;
+      east.root.position.x = port ? 0 : -MARKET;
       east.update(g, t, targetX, targetZ, h * aspect);
     } else if (east) east.root.visible = false;
     if (port) {
       const level = deck(targetX, targetZ);
       sun.target.position.set(targetX, level, targetZ);
       sun.position.set(targetX + 7.7 - dusk * 3, level + 9.18 - 2.85 * dusk, targetZ - 3.27 - 3.77 * dusk);
-      coast.horizon.position.x = targetX;
-      coast.light.position.x = targetX - 1;
+      coast.horizon.position.x = targetX - offset;
+      coast.light.position.x = targetX - offset - 1;
     }
-    const onHill = port && (targetZ < 0 || g.phase === 'signal') && !across && !capture;
+    steadyShadow(sun);
+    const onHill = port && ((targetZ < 0 && targetX > 4) || g.phase === 'signal') && !across && !capture;
     if (onHill) heights ??= buildTram(scene);
     if (heights) {
       heights.root.visible = onHill;
       if (onHill) heights.update(g, t);
     }
     const inland = onHill ? smooth((-targetZ - 11) / 9) : 0;
-    coast.horizon.position.z = targetX > 7 ? -38 - 21 * inland : -34;
-    coast.light.position.z = targetX > 7 ? -29 - 20 * inland : -15.8;
+    const distanceEast = smooth((targetX - 1) / 13);
+    coast.horizon.position.z = -34 - distanceEast * (4 + 21 * inland);
+    coast.light.position.z = -15.8 - distanceEast * (13.2 + 20 * inland);
     // The atlas uses parallel projection. Live shots share its focal plane
     // but give near objects parallax against the town and the far shore.
     const distance = capture
@@ -381,7 +391,7 @@ export function createView(canvas, capture = false) {
       const focus = smooth(u / 0.41) * (1 - smooth((u - 0.86) / 1.13));
       scene.fog.far = mix(scene.fog.far, distance + 12.8, focus);
     }
-    coast.world.visible = coast.quay.visible = targetX > -20 && targetX < 16 + (h * aspect) / 2;
+    coast.world.visible = coast.quay.visible = Math.abs(targetX - offset) < 27 + h * aspect * 0.7;
     const arm = Math.cos(pitch) * distance;
     camera.position.set(
       targetX + arm * Math.sin(yaw),
@@ -398,7 +408,7 @@ export function createView(canvas, capture = false) {
     // Follow the sail or glance back at the kitten without steering the player.
     let interest;
     if (g.phase === 'call') interest = g.baker;
-    if (g.phase === 'port') interest = g.folk.letter ? letterPose(g) : maya;
+    if (g.phase === 'port') interest = g.folk.letter === 1 ? sailPose(g) : maya;
     if (onHill && d.z < -22) interest = heights.person.root.position;
     if (g.phase === 'homeward') interest = g.folk.cat ? g.folk.kit : ledge;
     const distanceToFriend = interest ? Math.hypot(d.x - interest.x, d.z - interest.z) : Infinity;
@@ -420,6 +430,11 @@ export function createView(canvas, capture = false) {
         notice: attention * (g.phase === 'homeward' ? 0.18 : 0.77),
         glance: attention * Math.sin(bearing) * 0.71,
         ...acting(g),
+        crouch: port ? crouch(d.x, d.z) : 0,
+        rest:
+          g.folk.letter === 2 && port
+            ? 0.83 * Math.sin(Math.PI * smooth((g.time - g.folk.mark - 0.18) / 0.56)) * (1 - smooth(d.speed))
+            : acting(g).rest,
         ground: port ? footing(d) : null,
       },
     );
@@ -452,7 +467,7 @@ export function createView(canvas, capture = false) {
       band.material.opacity = 0.976 * (1 - smooth(beats[i] / 0.762));
     });
     baker.update(g, t);
-    if (title) baker.root.visible = false;
+    if (title) baker.root.visible = baker.hat.visible = false;
     buildings.forEach((v, i) => {
       const h =
         g.houses[i] ??
@@ -475,14 +490,12 @@ export function createView(canvas, capture = false) {
     const hop =
       Math.max(0, landing(b)) * 0.589 +
       (b.mode === 'bump' ? 0.26 * Math.sin(Math.PI * smooth(b.age / 0.84)) : 0);
-    bird.root.position.set(
-      -0.09 + Math.sin(t * 2.6) * 0.24,
-      1.6 + 0.113 * Math.cos(t * 4.3) + Math.sin(Math.PI * high) * 1.01,
-      1.24 + 0.268 * Math.sin(t * 2),
-    );
+    const action = bakerPose(g);
+    bird.root.position.set(action.gullX, action.gullY, action.gullZ);
     bird.root.position.lerp(ridge, high);
     bird.root.position.y += hop;
-    bird.root.rotation.y = -0.63 + 0.151 * Math.sin(t * 2.91);
+    bird.root.rotation.y =
+      1.126 - action.swipe * 2.444 * (1 - high) - high * 1.79 + 0.151 * Math.sin(t * 2.91);
     bird.flap(t, (flap && !title) || hop > 0.064);
     bird.root.position.lerp(perch, 1 - zoom);
     observer.flap(t, false);

@@ -1,0 +1,50 @@
+npm run check:browser
+
+> vse-doma@0.10.0 check:browser
+> node tools/browser-check.cjs
+
+Keyboard, mouse, multitouch, focus, rotation, migration, reopen, cancel, restart, skip, ending and stroll passed
+PASS
+node tools/playthrough.cjs
+Direct 9836 [ 'won finale', '', '4 / 4' ] []
+Side stories 11183 [ 'won finale', '', '4 / 4' ] []
+Ridge 10495 [ 'won finale', '', '4 / 4' ] []
+Tram 13283 [ 'won finale', '', '4 / 4' ] []
+PASS
+node tests/sound.browser.cjs
+{
+  sea: {
+    windows: 80,
+    minimum: -25.10486332557832,
+    maximum: -20.860724089424924
+  }
+}
+{ line: { counts: [ 2, 3, 2, 2, 1, 1 ], peak: 0.26716548204421997 } }
+{
+  mono: false,
+  failPort: false,
+  distant: 0.21587516367435455,
+  nearby: 0.5798048973083496,
+  music: [ 'port', 'aria' ],
+  peak: 0.5798048973083496
+}
+{ line: { counts: [ 2, 3, 2, 2, 1, 1 ], peak: 0.2633599042892456 } }
+{
+  mono: true,
+  failPort: true,
+  distant: 0.24015302956104279,
+  nearby: 0.5800072550773621,
+  music: [ 'aria' ],
+  peak: 0.5800072550773621
+}
+PASS
+node tools/ridge.browser.cjs --tram
+Canvas Tram from the mill. Touch drag, rotation in transit, driver, reload, express, ticket and return passed.
+PASS
+node tools/ridge.browser.cjs --market
+Canvas Market, rotation, single tap, reload with cloth, launch and save isolation passed.
+PASS
+Canvas Legacy checkpoint, keyboard approach, tap, pause, rotation, drag, mouse, pin and reload passed offline.
+WebGL2 Legacy checkpoint, keyboard approach, tap, pause, rotation, drag, mouse, pin and reload passed offline.
+WebGL2 Market, rotation, single tap, reload with cloth, launch and save isolation passed.
+Graphics: zero initial plate requests, failed and cancelled 2D loading, 3D → 2D, reload and 2D → 3D, checkpoint, course, controls and orientation passed.

@@ -1,3 +1,4 @@
+import { cloth } from '../src/shore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
@@ -6,7 +7,7 @@ import { streetLens, eastCamera, direct } from '../src/direction.js';
 import { STATION, walkable } from '../src/town.js';
 import { highWater } from '../src/story.js';
 import { flood } from '../src/weather.js';
-import { floats, buoy, ready, letterPose, catPose, seaWeather, stops, ledge } from '../src/neighbours.js';
+import { sailPose, toyPose, catPose, seaWeather, stops, ledge } from '../src/neighbours.js';
 
 function wait(g, seconds) {
   for (let i = 0; i < Math.round(seconds / DT); i++) g.tick();
@@ -44,46 +45,103 @@ function callMaya(g) {
   g.bark();
   assert.equal(g.folk.letter, 1);
 }
-test('Only a bark near the current buoy on the crest advances the boat', () => {
-  const g = town();
-  callMaya(g);
-  run(g, floats[0]);
+function tug(g) {
+  run(g, cloth.x);
+  run(g, cloth.x, cloth.z + 0.28);
   g.bark();
-  assert.equal(g.folk.letter, 1);
-  wait(g, 1.5);
-  for (let i = 0; i < 180 && ready(g); i++) g.tick();
-  g.bark();
-  assert.equal(g.folk.letter, 1);
-  assert.match(g.message, /Подожди/);
-  run(g, floats[2]);
-  wait(g, 2);
-  g.bark();
-  assert.equal(g.folk.letter, 1);
-  assert.match(g.message, /Ближе/);
-  assert.equal(g.port.finished.some(Boolean), false);
-});
-test('Maya’s letter reaches the captain and rings once without supplying a ferry signal', () => {
-  const g = town();
-  callMaya(g);
-  for (const [i, x] of floats.entries()) {
-    run(g, x);
-    for (let j = 0; j < 260 && !g.message.includes('Сейчас'); j++) g.tick();
-    assert.match(g.message, /Сейчас/);
-    assert.ok(letterPose(g).x < buoy(i).x);
-    assert.ok(letterPose(g).z < buoy(i).z);
+  assert.equal(g.folk.letter, 2);
+}
+test('A single bark at the striped corner works at any tide, another bark does not duplicate it', () => {
+  for (const time of [0, 0.5, 1.3, 1.9, 2.77]) {
+    const g = town();
+    callMaya(g);
+    wait(g, time);
     g.bark();
-    assert.equal(g.folk.letter, 2 + i);
+    assert.equal(g.folk.letter, 1);
+    tug(g);
+    wait(g, 0.41);
+    g.bark();
+    assert.equal(g.folk.letter, 2);
+    assert.ok(sailPose(g).bark > 0.99);
+    wait(g, 0.42);
+    assert.ok(sailPose(g).bark < 0.01);
+    assert.equal(g.events.filter((e) => e.type === 'rope').length, 1);
+    assert.equal(g.port.finished.some(Boolean), false);
   }
-  wait(g, 1.53);
-  assert.match(g.message, /Папа получил/);
-  assert.equal(letterPose(g).held, 1);
-  assert.ok(g.folk.delivered > 0);
-  wait(g, 5);
-  assert.equal(g.events.filter((e) => e.type === 'bell').length, 1);
-  assert.equal(g.port.finished.some(Boolean), false);
+});
+test('Maya launches one tethered boat, no extra ferry signal, even if the sail was found first', () => {
+  for (const first of [false, true]) {
+    const g = town();
+    if (!first) callMaya(g);
+    tug(g);
+    wait(g, 1);
+    run(g, cloth.x);
+    run(g, 22);
+    wait(g, 2.5);
+    assert.match(g.message, /Мая/);
+    assert.equal(g.folk.letter, 5);
+    assert.equal(toyPose(g).launch, 1);
+    assert.ok(g.folk.delivered > 0);
+    assert.ok(Math.abs(sailPose(g).x - toyPose(g).x) < 0.1);
+    wait(g, 5);
+    run(g, 17);
+    run(g, 22);
+    g.bark();
+    assert.equal(g.events.filter((e) => e.type === 'bell').length, 1);
+    assert.equal(g.port.finished.some(Boolean), false);
+    run(g, 17);
+    run(g, 17, -14.45);
+    assert.equal(g.phase, 'port');
+  }
+});
+test('Old letter checkpoints resume on land, the new carried state survives reload and is playable', () => {
+  const storage = session();
+  for (let i = 0; i <= 5; i++) {
+    storage().setItem(
+      'vse-doma/port-1',
+      JSON.stringify({ phase: 'port', letter: i, onPier: true, lights: [true, false, true, false] }),
+    );
+    const g = checkpoints(storage).restore();
+    assert.equal(g.folk.letter, i === 5 ? 5 : +!!i);
+    assert.equal(g.dog.x, 17);
+    assert.deepEqual(g.port.finished, [true, false, true, false]);
+  }
+  const g = town();
+  tug(g);
+  checkpoints(storage).update(g);
+  const copy = checkpoints(storage).restore();
+  assert.equal(copy.folk.letter, 2);
+  run(copy, 22);
+  assert.equal(copy.folk.letter, 5);
+});
+test('The ferry takes priority. An unreturned sail stays on dry land for the walk', () => {
+  const g = town();
+  tug(g);
+  wait(g, 0.5);
+  run(g, cloth.x);
+  run(g, 18);
+  run(g, 18, 3.37);
+  run(g, 38, 3.37);
+  run(g, 42.4);
+  assert.equal(g.folk.letter, 2);
+  g.port.finished.fill(true);
+  g.bark();
+  assert.equal(g.phase, 'sail');
+  assert.equal(g.folk.letter, 1);
+  assert.ok(g.folk.dropped);
+  g.enter('win');
+  g.stroll();
+  run(g, -27);
+  run(g, 0); // walk the old town, then cross the local datum once
+  for (let k = 0; k < 100; k++) g.tick(1, 0);
+  assert.ok(g.port.east);
   run(g, 17);
-  run(g, 17, -14.45);
-  assert.equal(g.phase, 'port');
+  run(g, 39.34, 3.37);
+  g.bark();
+  assert.equal(g.folk.letter, 2);
+  wait(g, 0.45);
+  run(g, 22);
+  assert.equal(g.folk.letter, 5);
 });
 test('Reload at the pier and at each bridge keeps both errands and all signal flags', () => {
   const storage = session(),
@@ -93,7 +151,7 @@ test('Reload at the pier and at each bridge keeps both errands and all signal fl
   saves.update(g);
   const restore = () => checkpoints(storage).restore();
   const pier = restore();
-  assert.equal(pier.dog.x, floats[0]);
+  assert.equal(pier.dog.x, 17);
   assert.equal(pier.folk.letter, 1);
   const back = town('homeward');
   back.folk.letter = 5;
@@ -200,15 +258,17 @@ test('Storm progression follows signal milestones and the station can wait indef
   wait(g, 2);
   assert.equal(flood(g), 0);
 });
-test('Wide herding lens and follow camera keep both the dog and the active buoy in frame', () => {
+test('The handoff keeps the active cloth, boat and dog in frame', () => {
   const g = town();
   callMaya(g);
-  run(g, floats[1]);
-  g.folk.letter = 2;
+  tug(g);
+  wait(g, 0.5);
+  run(g, cloth.x);
+  run(g, 22);
   wait(g, 1.5);
   for (const aspect of [9 / 21, 9 / 16, 1, 16 / 9, 21 / 9]) {
     const shot = eastCamera(g, aspect);
-    for (const p of [letterPose(g), buoy(1), g.dog])
+    for (const p of [sailPose(g), toyPose(g), g.dog])
       assert.ok(Math.abs(shot.x - p.x) < (shot.h * aspect) / 2 - 0.4);
     const street = town('call');
     const narrow = streetLens(street, aspect, 0, 0, 0, 0);

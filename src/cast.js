@@ -1,3 +1,4 @@
+import { mix } from './math.js';
 import { pawCorrection, LIP, TOE } from './terrain.js';
 import { bakerPose } from './market.js';
 import { DOG_SCALE, KEEPER_SCALE } from './motion.js';
@@ -384,9 +385,10 @@ export function makeDog(scene) {
       root.position.set(d.x, y + (d.height || 0), d.z);
       // World-space deck tilt first, then the dog's bearing in its tangent plane.
       // All four feet and the contact shadow inherit the same orientation.
-      root.rotation.set(pitch, d.yaw, 0);
+      root.rotation.set(pitch, d.yaw, acting.ground?.roll || 0, 'XZY');
       head.scale.setScalar(1.039);
-      const run = d.speed,
+      const low = acting.crouch || 0;
+      const run = d.speed * (1 - 0.38 * low),
         stride = d.gait * 1.396,
         wave = Math.sin(stride),
         bark = Math.max(0, 1 - since / 0.34);
@@ -437,13 +439,21 @@ export function makeDog(scene) {
         flop.rotation.x = -0.35 * gust;
         ear.rotation.z += 0.17 * gust;
       } else flop.rotation.x = 0;
+      body.position.y -= 0.318 * low;
+      head.position.y -= 0.27 * low;
+      head.position.z += 0.124 * low;
+      head.rotation.x = mix(head.rotation.x, 0.156, low);
+      ear.rotation.x -= 0.93 * low;
+      flop.rotation.z -= 0.8 * low;
+      tail.rotation.x += 0.56 * low;
       for (const leg of legs) {
         const { front, side, upper, lower, foot } = leg;
         const showPaw = front && side > 0 ? Math.max(listen, acting.hesitate || 0) * (1 - run) : 0;
         const p = legPose(front, side, stride, run, showPaw, lift);
         if (
           acting.ground &&
-          ((d.z > LIP - 0.56 && d.z < TOE + 0.56) ||
+          ((d.x > -12 && d.x < 15.5 && d.z < 0.7) ||
+            (d.z > LIP - 0.56 && d.z < TOE + 0.56) ||
             (d.z < -15.64 && d.z > -24.16 && Math.abs(d.x - 27.5) < 3.1))
         ) {
           const along = (front ? 0.36 : -0.37) + p.ankleZ + 0.032;
@@ -452,6 +462,9 @@ export function makeDog(scene) {
           p.ankleY += adjustment;
           p.kneeY += 0.5 * adjustment;
         }
+        p.hipY -= 0.285 * low;
+        p.kneeY -= 0.112 * low;
+        p.kneeZ += (front ? -0.11 : 0.14) * low;
         // Fold the rear hocks underneath him, with the forepaws stretched out on the rug.
         if (rest) {
           const raised = front ? Math.max(0, paw * side) : 0;
@@ -485,20 +498,31 @@ export function makeBaker(scene) {
     hair = 0x683328;
   ell(torso, 0x414364, 0, 0.45, 0, 0.65, 0.46, 0.54);
   ell(torso, apron, 0, 0.68, 0, 0.75, 0.66, 0.61);
-  ell(torso, skin, 0, 1.22, 0, 0.82, 0.79, 0.78);
-  ell(torso, hair, 0, 1.24, -0.163, 0.84, 0.42, 0.55);
-  ell(torso, 0x682b31, 0, 1.039, 0.327, 0.258, 0.21, 0.128);
+  const face = group(root),
+    arms = [],
+    hat = group(scene);
+  cyl(hat, milk, 0, 0.083, 0, 0.302, 0.28, 0.238, 12);
+  for (const s of [-1, 0, 1]) ell(hat, 0xfffcf3, s * 0.21, 0.276 - 0.068 * Math.abs(s), 0, 0.41, 0.388, 0.57);
+  bake(hat);
+  ell(face, skin, 0, 1.22, 0, 0.82, 0.79, 0.78);
+  ell(face, hair, 0, 1.24, -0.163, 0.84, 0.42, 0.55);
+  ell(face, 0x682b31, 0, 1.039, 0.327, 0.258, 0.21, 0.128);
   for (const s of [-1, 1]) {
-    ell(torso, skin, s * 0.39, 1.19, 0, 0.16, 0.205, 0.152);
-    ell(torso, apron, s * 0.33, 0.79, 0.06, 0.24, 0.31, 0.27);
-    ell(torso, skin, s * 0.442, 0.9, 0.248, 0.18, 0.21, 0.445).rotation.x = -0.61;
-    ell(torso, skin, s * 0.455, 1.026, 0.409, 0.198, 0.208, 0.212);
-    ell(torso, milk, s * 0.107, 1.335, 0.33, 0.15, 0.207, 0.106);
-    ell(torso, ink, s * 0.097, 1.363, 0.375, 0.069, 0.092, 0.04);
-    ell(torso, hair, s * 0.132, 1.165, 0.376, 0.345, 0.148, 0.154).rotation.z = s * 0.275;
-    ell(torso, hair, s * 0.14, 1.458, 0.294, 0.179, 0.047, 0.067).rotation.z = -s * 0.2;
+    ell(face, skin, s * 0.39, 1.19, 0, 0.16, 0.205, 0.152);
+    const arm = group(root, 0.33 * s, 0.86, 0.06);
+    ell(arm, apron, 0, -0.091, 0, 0.266, 0.351, 0.28);
+    ell(arm, skin, 0, -0.344, 0.1, 0.181, 0.422, 0.216).rotation.x = -0.44;
+    ell(arm, skin, 0, -0.52, 0.184, 0.236, 0.214, 0.241);
+    arms.push(bake(arm));
+    ell(face, milk, s * 0.107, 1.335, 0.33, 0.15, 0.207, 0.106);
+    ell(face, ink, s * 0.097, 1.363, 0.375, 0.069, 0.092, 0.04);
+    ell(face, hair, s * 0.132, 1.165, 0.376, 0.345, 0.148, 0.154).rotation.z = s * 0.275;
+    ell(face, hair, s * 0.14, 1.458, 0.294, 0.179, 0.047, 0.067).rotation.z = -s * 0.2;
   }
-  ell(torso, 0xf77446, 0, 1.245, 0.424, 0.261, 0.227, 0.249);
+  ell(face, 0xf77446, 0, 1.245, 0.424, 0.261, 0.227, 0.249);
+  bake(face);
+  face.children[0].position.y = -1.148;
+  face.position.y = 1.148;
   bake(torso);
   shade(root, 0.83, 0.68);
   const shoes = [-0.14, 0.14].map((x) => {
@@ -510,15 +534,31 @@ export function makeBaker(scene) {
   root.scale.setScalar(KEEPER_SCALE);
   return {
     root,
+    hat,
     update(g, t) {
       const p = bakerPose(g);
+      hat.visible = (g.phase === 'call' || g.phase === 'return') && p.visible;
+      hat.position.set(p.hatX, p.hatY + 0.17 * p.jolt, p.hatZ);
+      hat.rotation.set(p.tilt, 0, -p.tilt);
       root.visible = (g.phase === 'return' || g.phase === 'call') && p.visible;
       root.position.set(p.x, p.jolt * 0.194, p.z);
-      const yaw = 0.86 + Math.cos(t * 2.6) * 0.163;
-      root.rotation.y = yaw - (yaw + 2.28) * p.turn - 0.47 * p.stride;
+      root.rotation.y = p.yaw;
+      face.rotation.set(
+        -p.look * 0.263 + 0.44 * p.grab + 0.49 * p.duck,
+        p.look * 0.38,
+        0.073 * p.stop * Math.sin(t * 4),
+      );
+      face.position.z = p.dash * 0.129 + 0.24 * p.duck;
+      face.position.y = 1.148 + 0.053 * p.dash - 0.169 * p.duck + 0.017 * p.stop * Math.sin(t * 5);
+      arms.forEach((v, i) => {
+        const side = i ? 1 : -1;
+        v.rotation.x =
+          -0.55 - (i ? 1.76 : 1.27) * p.reach - 1.85 * p.grab + side * Math.sin(t * 13) * p.dash * 0.57;
+        v.rotation.z = side * (0.28 + 0.58 * p.stop * (1 - p.stride) - 0.44 * p.grab);
+      });
       torso.rotation.z = Math.sin(t * 8) * 0.047 - p.jolt * 0.21;
-      torso.rotation.x = -0.24 * p.jolt + 0.613 * p.duck;
-      const pace = Math.sin(t * 8 + p.stride * 7) * (1 - 0.8 * (p.turn - p.stride));
+      torso.rotation.x = -0.24 * p.jolt + 0.422 * p.duck + 0.19 * p.dash;
+      const pace = Math.sin(t * 14.1) * (0.11 + 0.97 * p.dash + 0.94 * Math.sin(Math.PI * p.stride));
       torso.position.y = Math.abs(pace) * 0.068 - 0.19 * p.duck;
       shoes[0].rotation.x = pace * 0.62;
       shoes[1].rotation.x = -shoes[0].rotation.x;

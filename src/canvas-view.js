@@ -1,3 +1,4 @@
+import { mix } from './math.js';
 import { media } from './media.js';
 import { bakerPose, bakeryFrame, exchange } from './market.js';
 import { clamp, RANGE, WINDUP } from './game.js';
@@ -38,6 +39,7 @@ export function createCanvasView(canvas, problem) {
     [
       order[0],
       'quay',
+      'bank',
       'harbour',
       'ridge',
       'heights',
@@ -279,11 +281,11 @@ export function createCanvasView(canvas, problem) {
           const frame =
             baker.duck > 0.25
               ? 7
-              : baker.stride > 0.1
+              : baker.stride > 0.15
                 ? 6
-                : baker.turn > 0.7
+                : baker.grab > 0.2
                   ? 5
-                  : baker.turn > 0.1
+                  : baker.dash > 0.22
                     ? 4
                     : cycle;
           draw(frame * 160, 1504, 160, 160, x, y - baker.jolt * 0.194, 119);
@@ -405,10 +407,19 @@ export function createCanvasView(canvas, problem) {
           1504,
           160,
           160,
-          -0.09 + 0.24 * Math.sin(t * 2.6) - 1.51 * v,
-          -0.65 - 1.45 * v,
+          mix(baker.gullX, -1.62, v),
+          mix(baker.gullZ * sin - baker.gullY * 0.83, -2.14, v),
           119,
         );
+        if (baker.visible) {
+          ctx.save();
+          ctx.translate(baker.hatX, baker.hatZ * sin - baker.hatY * 0.83);
+          ctx.rotate(baker.tilt);
+          ctx.fillStyle = '#ffe8c7';
+          ctx.fillRect(-0.285, -0.25, 0.57, 0.239);
+          for (const j of [-1, 0, 1]) oval(j * 0.19, -0.29 + Math.abs(j) * 0.04, 0.216, 0.194, '#fffaf1');
+          ctx.restore();
+        }
       }
       ctx.restore();
       if (dusk > 0) {

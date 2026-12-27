@@ -1,3 +1,5 @@
+import { cord } from './passage.js';
+import { MARKET, crouch, eastern } from './shore.js';
 import { drawTram } from './canvas-tram.js';
 import { pennants, flyPennant } from './pennants.js';
 import { deck, slope, RISE, cutter } from './terrain.js';
@@ -46,13 +48,6 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   const view = eastCamera(g, w / h);
   const across = viewAcross(g);
   if (across) return panorama(ctx, images, g, w, h, t, across, view);
-  if (g.phase === 'signal' && g.age < 4.26) {
-    // Frame both approaches on narrow displays without crossing the end
-    // of the painted bay. The mist covers the last few metres at the edges.
-    const blend = smooth((g.age - 0.71) / 2.38) * smooth((1.1 - w / h) / 0.57);
-    view.x = mix(view.x, 27.5, blend);
-    view.h = mix(view.h, Math.min(view.h, 75), blend);
-  }
   const scale = h / view.h;
   const y = (z, up = 0) => s * z - c * up;
   const px = view.x - (w * 0.5) / scale,
@@ -77,7 +72,9 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     }
     ctx.restore();
   }
-  ctx.drawImage(images.quay, -15, -18, 30, 36);
+  const offset = eastern(g) ? MARKET : 0;
+  ctx.drawImage(images.quay, offset - 15, -18, 30, 36);
+  if (offset) ctx.drawImage(images.bank, -32, -20, 36.03, 40);
   ctx.drawImage(images.harbour, 4, -20, 36.025, 40);
   ctx.drawImage(images.outer, 40, -20, 36.025, 40);
   for (const sign of [-1, 1]) {
@@ -194,7 +191,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     if (g.phase === 'rescue' || (g.phase === 'sail' && g.age > 5.85))
       draw(28, 55.96, y(Z, 0.184), 0.091 - gangway(g));
   }
-  for (const i of [0, 1]) sprite(1024, i * 288, 256, 288, g.houses[i].x, y(g.houses[i].z), 228);
+  for (const i of [0, 1]) sprite(1024, i * 288, 256, 288, g.houses[i].x + offset, y(g.houses[i].z), 228);
   ctx.save();
   ctx.translate(0, -c * RISE);
   const stream = [{ x: 11.42, z: vanes[0].z }, ...vanes, { x: 22, z: vanes[3].z }];
@@ -414,7 +411,17 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   const frame = age < 0.3 ? 3 : d.speed > 0.12 ? step(d.gait * 1.396) : 0;
   const ramp = Math.abs(slope(d.x, d.z)) > 0.146;
   const dogY = deck(d.x, d.z) + (d.height || 0);
-  sprite((direction + (ramp ? 8 : 0)) * 160, 864 + frame * 160, 160, 160, d.x, y(d.z, dogY), 119);
+  const low = crouch(d.x, d.z) > 0.4;
+  sprite((direction + (low ? 16 : ramp ? 8 : 0)) * 160, 864 + frame * 160, 160, 160, d.x, y(d.z, dogY), 119);
+  if (Math.abs(d.x - MARKET - cord.x) < 0.41) {
+    const x = MARKET + cord.x;
+    ctx.beginPath();
+    ctx.moveTo(x, y(cord.ends[0], cord.top));
+    ctx.quadraticCurveTo(x + 0.038, y(2.55, 2 * cord.sag - cord.top), x, y(cord.ends[1], cord.top));
+    ctx.lineWidth = 0.085;
+    ctx.strokeStyle = '#fada91';
+    ctx.stroke();
+  }
   ctx.restore();
   ctx.fillStyle = 'rgba(232,94,59,' + duskAmount(g) * 0.112 + ')';
   ctx.fillRect(0, 0, w, h);

@@ -1,3 +1,4 @@
+import { bankHeight } from './shore.js';
 // The simulation moves entirely in X/Z. Only contacts with the deck sample this
 // surface. Water, the buoy and the ferry have their own datum.
 export const Z = 2.55;
@@ -19,9 +20,17 @@ function within(x, z) {
 // Integrate a trapezoidal grade: level tangents at each end, a constant
 // pitch between the two quadratic easements. Rise is exact at both joints.
 export function deck(x, z) {
+  if ((x > 43 && x < 51 && z < -7.32 && z > -19.1) || (x > 4.84 && x < 11.23 && z < -12.1 && z > -21.67))
+    return RISE;
   if (uphill(x, z)) {
     const u = gradeAt(z);
     return RISE + (HEIGHT - RISE) * u * u * (3 - 2 * u);
+  }
+  if (x >= -12.5 && x < 15.2 && z < -0.44 && z > -17.8) {
+    const village = bankHeight(x, z);
+    if (x <= 11 || z <= LIP) return village;
+    const k = (15.2 - x) / 4.2;
+    return village * k + deck(17, z) * (1 - k);
   }
   if (!within(x, z)) return 0;
   if (z <= LIP) return RISE;
@@ -32,6 +41,7 @@ export function deck(x, z) {
   return grade * (a - shoulder * 0.5);
 }
 export function slope(x, z) {
+  if (x >= -12.5 && x < 15.2 && z > -17.8) return (deck(x, z + 0.002) - deck(x, z - 0.002)) / 0.004;
   if (uphill(x, z)) {
     const u = gradeAt(z);
     return (-(HEIGHT - RISE) * 6 * u * (1 - u)) / 7.4;
@@ -39,9 +49,21 @@ export function slope(x, z) {
   return within(x, z) && z > LIP ? -grade * Math.min(1, (TOE - z) / shoulder, (z - LIP) / shoulder) : 0;
 }
 export function footing(d) {
-  const pitch = Math.atan(Math.abs(slope(d.x, d.z)));
-  const y = deck(d.x, d.z);
-  return { y, pitch, climb: (-Math.cos(d.yaw) * pitch) / Math.atan(grade), wind: Math.min(1, y / RISE) };
+  const dx = (deck(d.x + 0.005, d.z) - deck(d.x - 0.005, d.z)) / 0.01;
+  const dz = slope(d.x, d.z);
+  const pitch = dz ? -Math.atan(dz) : 0;
+  const roll = Math.atan(dx * Math.cos(pitch));
+  const y = deck(d.x, d.z),
+    bearing = dx * Math.sin(d.yaw) + dz * Math.cos(d.yaw);
+  const n = Math.hypot(dx, dz, 1);
+  return {
+    y,
+    pitch,
+    roll,
+    normal: [-dx / n, 1 / n, -dz / n],
+    climb: Math.atan(bearing) / Math.atan(grade),
+    wind: Math.min(1, y / RISE),
+  };
 }
 
 // A single little cutter tacks inside the basin between the two approaches.
@@ -49,18 +71,23 @@ export function footing(d) {
 export function cutter(t) {
   const a = t * 0.152 + 1.3;
   return {
-    x: 27.5 + 5.96 * Math.sin(a),
-    z: -6.15 + 0.63 * Math.cos(a),
-    yaw: Math.atan2(0.63 * Math.sin(a), 5.96 * Math.cos(a)),
+    x: 30.45 + 3.28 * Math.sin(a),
+    z: -6.15 + 0.53 * Math.cos(a),
+    yaw: Math.atan2(0.53 * Math.sin(a), 3.28 * Math.cos(a)),
   };
 }
 
 // Correct the small difference between the body's tangent plane and the
 // curved joint beneath a paw. Signed displacement is along the deck normal.
 export function pawCorrection(d, ground, side, along) {
-  const local = along * Math.cos(d.yaw) - side * Math.sin(d.yaw);
   const c = Math.cos(ground.pitch),
-    s = Math.sin(ground.pitch);
-  const z = d.z + local * c;
-  return (deck(d.x, z) - ground.y + local * s) / (c - slope(d.x, z) * s);
+    s = Math.sin(ground.pitch),
+    r = ground.roll || 0;
+  const u = side * Math.cos(d.yaw) + along * Math.sin(d.yaw);
+  const v = along * Math.cos(d.yaw) - side * Math.sin(d.yaw);
+  const x = d.x + u * Math.cos(r),
+    z = d.z + v * c + u * Math.sin(r) * s;
+  const h = ground.y + u * Math.sin(r) * c - v * s;
+  const [nx, ny, nz] = ground.normal ?? [0, c, s];
+  return (deck(x, z) - h) / (ny - slope(x, z) * nz + (nx * nx) / ny);
 }

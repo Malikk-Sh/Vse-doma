@@ -14,10 +14,12 @@ const bump = process.argv.includes('--bump');
 const output = process.env.OUTPUT || 'captures';
 const pattern = new RegExp(process.env.SHOTS || '.');
 const sizes = (process.env.SIZES || '390x844,844x390').split(',');
+const film = process.env.FILM;
+const rate = Number(process.env.FPS || 30);
 const samples = Number(process.env.SAMPLES || 0);
 const instructions = JSON.parse(
   execFileSync(process.execPath, [
-    'tools/route-09.mjs',
+    'tools/route-10.mjs',
     '--tape',
     ...(process.argv.includes('--tram') ? ['--tram'] : []),
     ...(stories ? ['--stories'] : []),
@@ -32,7 +34,13 @@ const script = buildSync({
     contents:
       src +
       `
-    window.probe = {
+    import {ShaderChunk} from 'three';
+    if(${!!process.env.BOUNDS})ShaderChunk.shadowmap_pars_fragment='#define SHADOW_BOUNDS 1\\n'+ShaderChunk.shadowmap_pars_fragment;
+    window.probe = {upper,lower,cut,
+      still(g) {
+       view.render(g,false,g.time,1,null,1/60);
+       return document.querySelector('#world').toDataURL('image/jpeg',.91).split(',')[1];
+      },
       get ready(){return !view.loading;},
       start, get game(){return game;},
       show(g) {
@@ -49,7 +57,12 @@ const script = buildSync({
   loader: { '.mp3': 'dataurl', '.webp': 'dataurl' },
 }).outputFiles[0].text;
 
-function record({ instructions, bump, stories }) {
+function record({ instructions, bump, stories, film, rate }) {
+  const filmRoll = (window.filmRoll = []);
+  let tick = 0;
+  function expose(g) {
+    if (tick++ % (60 / rate) === 0) filmRoll.push(structuredClone(g));
+  }
   const { game: g } = probe,
     frames = {};
   const register = (name, condition) => {
@@ -81,9 +94,29 @@ function record({ instructions, bump, stories }) {
     g.tick(x, z);
     g.events.length = 0;
     const { phase: p, age: a, dog: d, folk: f, port, houses } = g;
+    if (
+      (film === 'flight' && p === 'signal') ||
+      (film === 'market' && ((p === 'call' && d.x > -9) || p === 'return' || (p === 'herd' && a < 0.31)))
+    )
+      expose(g);
+    if (
+      film === 'sail' &&
+      p === 'port' &&
+      port.finished.every(Boolean) &&
+      d.z < 4 &&
+      d.x < 25 &&
+      (f.letter < 5 || g.time - f.mark < 2.86)
+    )
+      expose(g);
     const y = port.yard;
     register('morning', p === 'wake' && a > 3.32);
     register('start', p === 'call' && a > 0.24);
+    register('hat', p === 'call' && d.x > -7.78);
+    register('steal', p === 'call' && d.x > -6.34);
+    register('chase', p === 'call' && d.x > -3.39);
+    register('catch', p === 'return' && a > 0.26);
+    register('fix', p === 'return' && a > 0.49);
+    register('wipe', p === 'wake' && a > 0.74);
     register('photo', g.card?.type === 'print' && g.card.age > 0.36);
     register('bakery', p === 'call' && d.x > -3.6);
     register('rise', p === 'return' && g.bakery.shut != null && g.time - g.bakery.shut > 0.51);
@@ -91,6 +124,17 @@ function record({ instructions, bump, stories }) {
     register('paper', houses[0].mode === 'bump' && houses[0].age > 0.85);
     register('bow', houses[0].mode === 'bump' && houses[0].age > 1.31);
     register('fly', p === 'signal' && a > 3.14);
+    register('fork', p === 'port' && d.x > -14);
+    register('bridge', p === 'port' && d.x > -1);
+    register('shed', p === 'port' && d.x > 6.9);
+    register('river', p === 'port' && d.x > 10.5);
+    register('look', p === 'port' && d.x > -8);
+    register('stone', p === 'call' && d.x > -19.75);
+    register('rope', p === 'port' && d.x > -11.59);
+    register('bay', p === 'signal' && a >= 4.267);
+    register('fish', p === 'port' && d.x > 16);
+    register('garden', p === 'port' && d.x > -3.6);
+    register('snatch', p === 'call' && d.x > -5.55);
     const north = p === 'port' && d.z < 1;
     register('foot', north && d.x < 18);
     register('up', north && d.z < -3.2);
@@ -124,6 +168,14 @@ function record({ instructions, bump, stories }) {
     register('behind', y.stage === 'ready' && d.x > 20.3);
     register('corner', y.stage === 'corner' && y.age > 0.61);
     register('flag', y.stage === 'lit' && g.time - port.stamp > 0.52);
+    register('wind', f.slip && g.time - f.lostAt > 0.34);
+    register('reach', f.slip && g.time - f.lostAt > 0.849);
+    register('cover', f.coverAt != null && g.time - f.coverAt > 0.78);
+    register('tug', f.letter === 2 && g.time - f.mark > 0.16);
+    register('carry', f.letter === 2 && d.x > 10.23);
+    register('offering', f.letter === 5 && g.time - f.mark > 0.42);
+    register('toy', f.letter === 5 && g.time - f.mark > 2.31);
+    register('under', p === 'port' && d.x > 7.06 && d.x < 7.55 && d.z < 0.893);
     register('letter', p === 'port' && f.letter === 5 && g.time - f.mark > 1.31);
     register('ferry', p === 'sail' && a > 2);
     register('cape', p === 'rescue' && a > 0.95);
@@ -146,7 +198,7 @@ function record({ instructions, bump, stories }) {
       collision = true;
       for (let i = 0; i < 41; i++) step(1);
       step(0, 0, true);
-      // Keep this detour to two buoy periods so the letter still catches its wave.
+      // Return to the recorded street position before replaying the next bark.
       for (let i = 0; i < 253; i++) step();
       for (let i = 0; i < 41; i++) step(-1);
     }
@@ -164,7 +216,40 @@ function record({ instructions, bump, stories }) {
     frames[name] = structuredClone(walk);
     walk.tick(1, 0);
   }
-  window.frames09 = frames;
+  // Same controls and tick as normal gameplay. Do not recenter on
+  // junctions. Snapshot on the way back as well as on the outward leg.
+  const trail = Object.assign(new g.constructor(), structuredClone(frames.fork));
+  let n = 0;
+  let filming = false;
+  function steer(x, z, prefix) {
+    for (let i = 0; i < 800; i++) {
+      const dx = x - trail.dog.x,
+        dz = z - trail.dog.z,
+        r = Math.hypot(dx, dz);
+      if (r < 0.04) return;
+      trail.tick(dx / r, dz / r);
+      if (filming) expose(trail);
+      if (n++ % 24 === 0) frames['tour' + String(n).padStart(4, '0')] = structuredClone(trail);
+    }
+    throw Error('Obstruction ' + [x, z] + ' from ' + [trail.dog.x, trail.dog.z]);
+  }
+  steer(-18, 2.55);
+  for (let i = 0; i < 38; i++) trail.tick();
+  filming = film === 'routes';
+  for (const [j, lane] of [probe.upper, probe.lower].entries()) {
+    for (const back of [0, 1]) {
+      for (const [i, [x, z]] of (back ? [...lane].reverse() : lane).entries()) {
+        steer(x, z);
+        frames[(j ? 'low' : 'high') + back + '-' + i] = structuredClone(trail);
+      }
+      for (let i = 0; i < 43; i++) {
+        trail.tick();
+        if (filming) expose(trail);
+        if (n++ % 24 === 0) frames['tour' + String(n).padStart(4, '0')] = structuredClone(trail);
+      }
+    }
+  }
+  window.frames10 = frames;
   return Object.keys(frames);
 }
 
@@ -198,15 +283,73 @@ function record({ instructions, bump, stories }) {
       return !!document.querySelector('#world').getContext('webgl2');
     });
     assert.equal(isGL, !canvas);
-    const names = await page.evaluate(record, { instructions, bump, stories });
-    console.log('win', names.join(', '));
+    const names = await page.evaluate(record, { instructions, bump, stories, film, rate });
+    console.log('win', names.filter((n) => pattern.test(n)).join(', '));
+    if (process.env.CLEAN)
+      await page.addStyleTag({
+        content:
+          'body *:not(#world):not(:has(#world)){visibility:hidden!important} #world{visibility:visible!important}',
+      });
     for (const size of sizes) {
       const [width, height] = size.split('x').map(Number);
       await page.setViewportSize({ width, height });
+      if (film) {
+        const { spawn } = require('node:child_process');
+        const { once } = require('node:events');
+        const file = join(output, (canvas ? 'canvas' : 'gl') + '-' + film + '-' + size + '-' + rate + '.mp4');
+        const encoder = spawn(
+          'ffmpeg',
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-y',
+            '-f',
+            'image2pipe',
+            '-framerate',
+            String(rate),
+            '-vcodec',
+            'mjpeg',
+            '-i',
+            '-',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:v',
+            'libx264',
+            '-threads',
+            '2',
+            '-preset',
+            'veryfast',
+            '-crf',
+            '17',
+            '-movflags',
+            '+faststart',
+            file,
+          ],
+          { stdio: ['pipe', 'ignore', 'inherit'] },
+        );
+        const closed = once(encoder, 'close');
+        const total = await page.evaluate(() => filmRoll.length);
+        for (let i = 0; i < total; i += 8) {
+          const batch = await page.evaluate(
+            (i) =>
+              filmRoll
+                .slice(i, i + 8)
+                .map((g) => probe.still(Object.assign(new probe.game.constructor(), g))),
+            i,
+          );
+          for (const jpeg of batch)
+            if (!encoder.stdin.write(Buffer.from(jpeg, 'base64'))) await once(encoder.stdin, 'drain');
+        }
+        encoder.stdin.end();
+        assert.equal((await closed)[0], 0);
+        console.log(file, total);
+        continue;
+      }
       for (const name of names.filter((n) => pattern.test(n))) {
         const stats = await page.evaluate(
           ({ name, samples }) => {
-            probe.show(frames09[name]);
+            probe.show(frames10[name]);
             const el = document.getElementById('world'),
               gl = el.getContext('webgl2'),
               times = [];

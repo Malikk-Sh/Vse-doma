@@ -1,3 +1,5 @@
+import { MARKET, JOIN, eastern } from './shore.js';
+import { cord } from './passage.js';
 import { viewAcross, reveal, trumpets } from './lookout.js';
 import { deck } from './terrain.js';
 import { isPort, Z, INSPECT, ferry, sector, nodes } from './port.js';
@@ -153,6 +155,15 @@ export function streetLens(g, aspect, center, west, follow, widening) {
     pitch: 0.579 + 0.042 * busy - 0.083 * west - 0.043 * vertical,
     yaw: west * 0.071 + 0.037 * (1 - west) * (1 - follow),
   };
+  // Cross the datum with the same lens on both sides, even on a retreat.
+  if (g.phase === 'walk' && !eastern(g) && g.dog.x > 0) {
+    const harbour = eastCamera({ ...g, phase: 'port', dog: { ...g.dog, x: g.dog.x + MARKET } }, aspect);
+    harbour.x -= MARKET;
+    return blendShots(frame, harbour, smooth(g.dog.x / (JOIN - MARKET)));
+  }
+  const sand = smooth((g.dog.z - 3.66) / 2.69) * west;
+  frame.z = mix(frame.z, g.dog.z - 0.51, sand);
+  frame.x = mix(frame.x, g.dog.x, sand * 0.73);
   // The lens sinks with the knock, opening enough space for the first
   // boots and the dog. Leave the shot immediately if he runs away.
   const bakery = g.bakery;
@@ -201,8 +212,6 @@ function blendShots(from, to, t) {
 export function cameraMask(g) {
   const a = g.age;
   if (g.port?.survey) return 1 - smooth(Math.abs(g.port.survey.age - reveal) / 0.18);
-  if (g.phase === 'signal') return smooth((g.age - INSPECT + 0.54) / 0.54);
-  if (g.phase === 'port') return 1 - smooth(g.age / 0.56);
   if (g.phase === 'sailhome') return 1 - smooth(Math.abs(g.age - 4.4) / 0.398);
   if (g.phase === 'wake') return 1 - smooth(a / 0.37);
   if (g.phase === 'voyage') return smooth((a - VOYAGE + 0.457) / 0.453);
@@ -230,16 +239,21 @@ export function eastCamera(g, aspect, base) {
     p = g.port;
   const frame = (x, y, z, pitch, yaw, w, h) => ({ x, y, z, pitch, yaw, h: Math.max(h, w / aspect) });
   if (g.phase === 'signal') {
-    if (a < 4.26) {
-      const u = smooth(a / 4.66);
-      return blendShots(
-        base ?? frame(0, 0.26, -4.7, 0.592, 0, 13.47, 8.69),
-        frame(32.9, 1.45, -1.78, 0.579, -0.341, 44, 30),
-        u,
-      );
-    }
-    const u = smooth((a - 4.26) / 2.52);
-    return frame(62.65 + 0.37 * u, 1.43, Z, 0.244 + 0.125 * u, -0.442 + 0.244 * u, 12 - 5 * u, 7.23 - 2 * u);
+    // Both legs of the flight are parameterised arcs. Ease the clock only at
+    // the lighthouse, the steam and the landing, never at the old 4.26 cut.
+    const returning = a > 4.87;
+    const end = returning
+      ? eastCamera({ ...g, phase: 'port', age: 0 }, aspect)
+      : { ...streetLens({ ...g, phase: 'herd', age: 2 }, aspect, 0, 0, 1, 0), x: MARKET };
+    const u = smooth(returning ? (INSPECT - a) / (INSPECT - 4.87) : a / 4.87);
+    const arc = Math.sin(Math.PI * u);
+    const view = blendShots({ ...end }, frame(62.69, 1.56, Z, 0.304, -0.301, 7.86, 5.88), u);
+    view.z += (returning ? 5.12 : -2.3) * arc;
+    view.y += arc * 1.86;
+    view.pitch += arc * (returning ? 0.226 : 0.146);
+    view.yaw += arc * (returning ? 0.21 : -0.28);
+    view.h += arc * Math.max(returning ? 27 : 21, 27 / aspect);
+    return view;
   }
   const bank = viewAcross(g);
   if (bank) return acrossCamera(bank, aspect);
@@ -263,7 +277,11 @@ export function eastCamera(g, aspect, base) {
       17.64 - 5.73 * tall,
       10.45,
     );
-  if (g.phase === 'rescue') return cape();
+  if (g.phase === 'rescue') {
+    const v = cape();
+    v.z = mix(v.z, d.z - 0.63, smooth((d.z - 4.1) / 3.18));
+    return v;
+  }
   if (g.phase === 'sail' || g.phase === 'sailhome') {
     const f = ferry(g);
     if (g.phase === 'sailhome' && a >= 4.4) {
@@ -374,23 +392,94 @@ export function eastCamera(g, aspect, base) {
       return blendShots(normal, look, q);
     }
   }
-  if (g.phase === 'port' && g.folk.letter) {
-    const f = g.folk;
-    const edge =
-      smooth((d.x - 18.7) / 3.2) *
-      (1 - smooth((d.x - 32.25) / 3)) *
-      (1 - smooth((Math.abs(d.z - 1.6) - 1.22) / 2));
-    const active = f.letter < 5 ? 1 : 1 - smooth((g.time - f.mark - 2.52) / 1.446);
-    const k = edge * active * smooth((g.time - f.mark + (f.letter === 1 ? 0 : 1)) / 0.811);
-    if (k > 0) {
-      const catchLetter = f.letter === 5 ? smooth((g.time - f.mark) / 1.297) : 0;
-      const tracking = frame(d.x, 0.526, 0.743, 0.485, -0.17, 8.29, 5.388);
-      const handoff = frame(mix(d.x, 33.071, 0.61), 0.759, 1.316, 0.257, -0.192, 5.91, 4.077);
-      return blendShots(normal, blendShots(tracking, handoff, catchLetter), k);
-    }
+  const outskirts = Math.min(
+    ...nodes.slice(1).map((n) => Math.max(Math.abs(d.x - n.x) - 5.68, Math.abs(d.z - n.z) - 4.21)),
+  );
+  if (outskirts > 0.2 && (d.z > 23.9 || d.x < 10.65 || d.x > 44.1 || (d.x > 24 && d.x < 36 && d.z > 5.3))) {
+    const strength = smooth((outskirts - 0.19) / 2.41);
+    normal.x = mix(normal.x, d.x, strength);
+    normal.z = mix(normal.z, d.z - 0.49, strength);
   }
-  if (d.x < 8) {
-    return blendShots(streetLens(g, aspect, 0, 0, 0, 0), normal, smooth(d.x / 8));
+  if (d.x < 29 && d.z > -15.2 && d.z < 12) {
+    // Following the dog's velocity leaves room for the turn. Approach the
+    // older puzzle compositions continuously before any interactive target.
+    const u =
+      smooth((29 - d.x) / 8) *
+      smooth((d.z + 15.2) / 2.4) *
+      smooth((12 - d.z) / 6.7) *
+      (1 - smooth((d.x - 11) / 4) * smooth((-d.z + 2.55) / 5.7));
+    const rise = deck(d.x, d.z);
+    const street = frame(
+      d.x + (0.84 - 0.29 * tall) * (p.leadX || 0),
+      0.93 + 0.3 * tall + rise,
+      d.z - 0.72 + 0.59 * (p.leadZ || 0),
+      0.506 + 0.054 * tall,
+      0.037 - 0.116 * (p.leadX || 0) + 0.084 * Math.sin(d.x * 0.27),
+      10.96 - 3.1 * tall,
+      8.84,
+    );
+    const fork = smooth((d.x - MARKET + 1) / 4) * smooth((-6 - d.x) / 5);
+    street.x += fork * (1.29 - 0.36 * tall);
+    street.z -= fork * 1.14;
+    street.pitch -= 0.126 * fork;
+    street.yaw -= 0.104 * fork;
+    // Look past the foreground post. Return to the ordinary street lens
+    // on either side of the span, including when backing up.
+    const under = smooth((3.86 - Math.abs(d.x - MARKET - cord.x)) / 3.42) * smooth((d.z - 0.42) / 1.53);
+    if (under > 0)
+      blendShots(
+        street,
+        frame(
+          d.x + 0.47 * (p.leadX || 0),
+          0.842 + 0.3 * tall,
+          d.z - 0.68,
+          0.346 + 0.057 * tall,
+          -0.595,
+          7.88 - 2.66 * tall,
+          6.46,
+        ),
+        under,
+      );
+    const overlook = smooth((-d.z - 4.9) / 4.3) * smooth((8.01 - Math.abs(d.x + 1)) / 4.1);
+    street.pitch -= overlook * 0.337;
+    street.yaw -= overlook * 0.897;
+    street.x += overlook * 1.52;
+    street.y += overlook * 0.16;
+    street.z -= overlook * 0.47;
+    const f = g.folk;
+    const first = f.slip
+      ? smooth((g.time - f.lostAt) / 0.39) * (1 - smooth((g.time - f.lostAt - 1.04) / 0.92))
+      : 0;
+    const inspect = smooth((3.45 - Math.hypot(d.x - 7.24, d.z - 0.38)) / 2.58);
+    if (first)
+      blendShots(
+        street,
+        frame(mix(d.x, 8.29, 0.49), 1.04, 0.71, 0.36 + 0.098 * tall, -0.18, 7.12, 5.23),
+        first,
+      );
+    if (inspect > 0 && f.letter !== 5)
+      blendShots(
+        street,
+        frame(mix(d.x, 7.29, 0.43), 0.847, 0.51, 0.253 + 0.106 * tall, -0.19, 5.6 - 0.99 * tall, 4.23),
+        inspect,
+      );
+    const launch = f.letter === 5 ? 1 - smooth((g.time - f.mark - 2.23) / 1.17) : 0;
+    const near = smooth((4.95 - Math.hypot(d.x - 22, d.z - 0.92)) / 2.82);
+    if (near)
+      blendShots(
+        street,
+        frame(
+          mix(d.x, 22.07, 0.38) + 1.4 * launch,
+          0.812,
+          0.97,
+          0.322 + 0.126 * tall,
+          -0.362,
+          6.11 + 1.6 * launch,
+          4.73 + launch * 1.13,
+        ),
+        near,
+      );
+    return blendShots(normal, street, u);
   }
   return normal;
 }

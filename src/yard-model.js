@@ -12,7 +12,7 @@ const sides = [-1, 1];
 export function stageYard(deck) {
   function platform(pos, w, h, d) {
     const p = group(deck, pos.x, 0, pos.z);
-    box(p, dark, 0, h / 2, 0, w, h, d);
+    box(p, dark, 0, (h - 0.08) / 2, 0, w, h - 0.08, d);
     for (let i = 0; i < 8; i++)
       box(p, i % 2 ? 0xb47448 : 0xd08b4d, ((i - 3.5) * w) / 8, h - 0.042, 0, w / 8 - 0.015, 0.084, d + 0.05);
     for (const s of sides) {

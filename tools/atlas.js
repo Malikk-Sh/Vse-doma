@@ -50,6 +50,7 @@ window.paintQuay = () => {
     view.life.moving,
     dog.root,
     baker.root,
+    baker.hat,
     bird.root,
     ...buildings.map((h) => h.root),
     ...puff,
@@ -67,7 +68,7 @@ window.paintWest = () => {
   render(g, false, 1, 1);
   view.life.moving.visible = false;
   dog.root.visible = false;
-  baker.root.visible = false;
+  baker.root.visible = baker.hat.visible = false;
   bird.root.visible = false;
   buildings.forEach((h) => (h.root.visible = false));
   puff.forEach((o) => (o.visible = false));
@@ -133,7 +134,8 @@ window.paintPort = (x) => {
   coast.world.visible = coast.quay.visible = x < 30;
   for (const a of [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff])
     a.visible = false;
-  setCam(1152, 1280, 640, 32);
+  const ppm = x === 58 ? 32 : 48;
+  setCam(36 * ppm, 40 * ppm, 20 * ppm, ppm);
   camera.position.x = x;
   const u = x - sun.target.position.x;
   sun.target.position.x += u;
@@ -299,10 +301,11 @@ window.paintAtlas = () => {
   scene.background = null;
   scene.fog = null;
   renderer.setClearColor(0, 0);
+  for (const h of buildings) scene.attach(h.root);
   scene.children.forEach((o) => (o.visible = !!o.isLight));
   renderer.shadowMap.enabled = false;
   const sheet = document.createElement('canvas');
-  sheet.width = 2816;
+  sheet.width = 3840;
   sheet.height = 1664;
   const ctx = sheet.getContext('2d');
   dog.root.visible = false;
@@ -347,7 +350,7 @@ window.paintAtlas = () => {
   dog.root.visible = true;
   setCam(160, 160, 119, 56);
   // The right half of the same sheet holds the poses on the incline.
-  for (let ramp = 0; ramp < 2; ramp++)
+  for (let ramp = 0; ramp < 3; ramp++)
     for (let j = 0; j < 4; j++)
       for (let k = 0; k < 8; k++) {
         const d = {
@@ -357,12 +360,15 @@ window.paintAtlas = () => {
           gait: (j === 1 ? 1.113 : 4.255) / 1.396,
           speed: j === 1 || j === 2 ? 1 : 0,
         };
-        const ground = ramp ? footing({ ...d, x: 17, z: -6 }) : null;
-        dog.update(d, 1.42, j === 3 ? 0.052 : 3, 0, { ground: ground && { ...ground, y: 0 } });
+        const ground = ramp === 1 ? footing({ ...d, x: 17, z: -6 }) : null;
+        dog.update(d, 1.42, j === 3 ? 0.052 : 3, 0, {
+          crouch: ramp === 2 ? 1 : 0,
+          ground: ground && { ...ground, y: 0 },
+        });
         snap(160 * (ramp * 8 + k), 864 + j * 160);
       }
   dog.root.visible = false;
-  baker.root.visible = false;
+  baker.root.visible = baker.hat.visible = false;
   const boat = view.life.boats[1];
   scene.attach(boat);
   boat.position.set(0, 0, 0);
@@ -379,10 +385,11 @@ window.paintAtlas = () => {
     g.time = age;
     g.age = age - 1.03;
     baker.update(g, age);
+    baker.hat.visible = false;
     baker.root.position.set(0, 0, 0);
     snap(160 * (i < 2 ? i : i + 2), 1504);
   }
-  baker.root.visible = false;
+  baker.root.visible = baker.hat.visible = false;
   bird.root.visible = true;
   bird.root.position.set(0, 0, 0);
   for (let i = 0; i < 2; i++) {

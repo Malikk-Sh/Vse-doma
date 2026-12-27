@@ -1,3 +1,5 @@
+import { fringes } from './bank.js';
+import { spits } from './shore.js';
 import { ticket } from './ticket.js';
 import { zina } from './zina.js';
 import { afterBridge, doorPose } from './story.js';
@@ -657,6 +659,10 @@ export function makeVillage(scene) {
   const west = group(scene),
     station = group(west, STATION, 0, 0),
     yard = group(west, YARD, 0, 0);
+  fringes(
+    west,
+    spits.filter((q) => q.west),
+  );
   const home = rescueStation(station);
   const lamps = bakeryCourt(yard);
   // A striped gauge by the photo booth. Its three old flood marks disappear
@@ -674,6 +680,20 @@ export function makeVillage(scene) {
   bake(float);
   const rig = bunting(yard);
   const roads = group(west);
+  // The channels are cuts in the same island. Leave the planks and water
+  // open in front, connecting the cottages on a turf and granite spine.
+  for (let i = 0; i < 35; i++) {
+    const x = -32 + i * 0.87;
+    const z = -4.1 - 0.53 * Math.sin(i * 0.68);
+    const cliff = shape(roads, new T.DodecahedronGeometry(1, 0), i % 2 ? 0x796b7b : 0x846f72, x, -0.31, z);
+    cliff.scale.set(1.47, 1.12, 2.84);
+    ell(roads, i % 3 ? 0x91a047 : 0x858f42, x, 0.357, z, 2.89, 1.14, 4.99);
+    if (i % 3 === 0) {
+      cyl(roads, dark, x, 1.35, z, 0.101, 0.144, 1.69, 6);
+      for (let n = 0; n < 3; n++)
+        cyl(roads, [0x234f48, 0x366857, 0x4c7554][n], x, 2.08 + n * 0.689, z, 0, 1.15 - n * 0.247, 2.08, 7);
+    }
+  }
   for (const b of bridges) if (!b.shortcut) plankBridge(roads, b.left - 0.159, b.right + 0.138, b.z, b.width);
   waypost(roads, -5.982, 0.076, -1, 'camera');
   // The short passage opens once the bakery reaches the bridge.
@@ -685,7 +705,7 @@ export function makeVillage(scene) {
     box(gate, i % 2 ? 0xa14a33 : 0xc35a38, 0, 0.47, (i - 4.5) * 0.218, 0.142, 0.933, 0.207);
   for (const y of [0.24, 0.689]) box(gate, trim, 0, y, 0, 0.21, 0.127, 2.416);
   bake(gate);
-  const gullModel = gull(yard, true);
+  const gullModel = gull(yard);
   const anchored = group(station, 4.121, 0, -2.311);
   cyl(anchored, dark, 0, 2.135, 0, 0.043, 0.074, 4.323, 7);
   ell(anchored, gold, 0, 4.342, 0, 0.131, 0.138, 0.136);

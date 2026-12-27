@@ -1,5 +1,17 @@
+import * as T from 'three';
+import { mix } from './math.js';
+import { MARKET } from './shore.js';
+import { placeBird } from './flock.js';
 import { cutter, RISE, NORTH } from './terrain.js';
-import { sellerSpot, sellerWave, gullFlight, fishLeap, buoyLift, featherDrift } from './reactions.js';
+import {
+  sellerSpot,
+  sellerWave,
+  fishStall,
+  gullFlight,
+  fishLeap,
+  buoyLift,
+  featherDrift,
+} from './reactions.js';
 import {
   group,
   bake,
@@ -22,8 +34,9 @@ import {
   floats,
   buoy,
   catPose,
-  ready,
-  letterPose,
+  toyPose,
+  sailPose,
+  mayaPose,
   tidePhase,
   ledge,
   seaWeather,
@@ -232,48 +245,7 @@ function toy(parent) {
   );
   box(boat, jade, 0, 0.061, 0.17, 0.687, 0.048, 0.04);
   cyl(boat, walnut, -0.046, 0.52, 0, 0.025, 0.031, 0.89, 6);
-  prism(
-    boat,
-    red,
-    [
-      [0, 0],
-      [0.525, 0],
-      [0, 0.681],
-    ],
-    -0.018,
-    0.191,
-    0,
-    0.046,
-    0.009,
-  );
-  prism(
-    boat,
-    0xffbc47,
-    [
-      [0, 0],
-      [-0.325, 0.017],
-      [0, 0.517],
-    ],
-    -0.094,
-    0.189,
-    0,
-    0.039,
-    0.007,
-  );
-  prism(
-    boat,
-    milk,
-    [
-      [0, 0],
-      [-0.272, 0.086],
-      [0, 0.175],
-    ],
-    -0.07,
-    0.837,
-    0,
-    0.042,
-    0.005,
-  );
+  box(boat, red, -0.04, 0.874, 0, 0.171, 0.098, 0.064);
   return bake(boat);
 }
 function baskets(p, x, z) {
@@ -386,7 +358,7 @@ function districtProps(root) {
   pots(court, -4.864, 0.251, 5);
   pots(court, 2.17, 0.017, 2);
   const square = make(0);
-  baskets(square, 4.91, -3.248);
+  baskets(square, 5.37, -3.941);
   pots(square, -4.691, 4.784, 3);
   const fish = make(17);
   baskets(fish, -5.27, -0.409);
@@ -463,7 +435,7 @@ function districtProps(root) {
         12,
       );
   for (const p of patches) bake(p);
-  return { court, west };
+  return { court, west, square };
 }
 function schooner(parent, i) {
   const ship = group(parent),
@@ -637,7 +609,7 @@ export function harbourLife(scene) {
   const props = group(scene),
     moving = group(scene),
     distance = group(scene);
-  const { court, west } = districtProps(props);
+  const { court, west, square } = districtProps(props);
   farShore(distance);
   const child = villager(moving, 'maya'),
     dad = villager(moving, 'captain'),
@@ -645,6 +617,67 @@ export function harbourLife(scene) {
     porter = villager(moving, 'porter');
   const cat = kitten(moving),
     paper = toy(moving);
+  const fabric = group(moving);
+  prism(
+    fabric,
+    red,
+    [
+      [0, 0],
+      [0.654, 0],
+      [0, 0.766],
+    ],
+    0,
+    0,
+    0,
+    0.045,
+    0.009,
+  );
+  prism(
+    fabric,
+    milk,
+    [
+      [0, 0.127],
+      [0.571, 0.08],
+      [0.467, 0.215],
+      [0, 0.26],
+    ],
+    0,
+    0,
+    0.036,
+    0.012,
+    0,
+  );
+  bake(fabric);
+  const thread = cyl(moving, 0xffe6bc, 0, 0, 0, 0.012, 0.012, 1, 5);
+  const line = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0);
+  const pennant = group(dad.arms[1], 0, -0.55, 0);
+  cyl(pennant, walnut, 0, -0.22, 0, 0.022, 0.023, 1.04, 6);
+  box(pennant, red, -0.231, -0.566, 0, 0.471, 0.314, 0.043);
+  box(pennant, milk, -0.231, -0.578, 0.026, 0.478, 0.078, 0.016);
+  bake(pennant);
+  const take = gull(moving);
+  const lid = group(moving);
+  box(lid, teal, 0, 0, 0, 1.96, 0.091, 0.686);
+  for (const s of [-1, 0, 1]) box(lid, milk, s * 0.612, 0.049, 0, 0.081, 0.013, 0.68);
+  bake(lid);
+  const boots = group(moving);
+  for (const s of sides) {
+    cyl(boots, gold, s * 0.14, 0.213, 0, 0.116, 0.094, 0.405, 9);
+    box(boots, gold, s * 0.14, 0.098, 0.08, 0.23, 0.186, 0.344, 0.045);
+    cyl(boots, ink, s * 0.14, 0.413, 0, 0.089, 0.092, 0.012, 8);
+    box(boots, boot, s * 0.14, 0.024, 0.08, 0.236, 0.043, 0.363);
+  }
+  bake(boots);
+  const tether = cyl(moving, 0xde984c, 0, 0, 0, 0.026, 0.026, 1, 6);
+  const wet = group(moving, 20.36, 0.018, -0.22);
+  for (const s of sides) ell(wet, 0x765844, s * 0.173, 0, 0, 0.265, 0.022, 0.39);
+  bake(wet);
+  const basin = group(moving);
+  cyl(basin, teal, 0, 0.094, 0, 0.353, 0.27, 0.198, 12);
+  cyl(basin, 0x71a1ad, 0, 0.199, 0, 0.308, 0.32, 0.018, 12);
+  ring(basin, milk, 0, 0.198, 0, 0.344, 0.024).rotation.x = 1.57;
+  bake(basin);
   const boats = [0, 1, 2].map((i) => schooner(distance, i));
   const laundry = [
     bunting(moving, 16.91, -19.871, 6.663, 2.913),
@@ -670,7 +703,7 @@ export function harbourLife(scene) {
   const fish = shoal(moving);
   const postGull = gull(moving);
   const lateBirds = [0, 1, 2].map(() => gull(moving));
-  const parade = Array.from({ length: 6 }, () => toy(moving));
+  const parade = [toy(moving)];
   const breadbox = group(moving);
   box(breadbox, walnut, 0, 0.119, 0, 0.717, 0.247, 0.611);
   for (let i = -1; i <= 1; i++) ell(breadbox, bread, 0.195 * i, 0.285, 0, 0.159, 0.133, 0.617);
@@ -693,7 +726,11 @@ export function harbourLife(scene) {
     }
     glints.push(bake(sh));
   }
-  function update(g, t, x, z, w, title) {
+  function update(g, t, x, z, w, title, offset = 0) {
+    props.position.x = offset - MARKET;
+    court.position.x = -13.8 + MARKET;
+    west.position.x = -27 + MARKET;
+    square.position.x = MARKET;
     const f = g.folk,
       d = g.dog;
     const rain = seaWeather(g);
@@ -714,42 +751,92 @@ export function harbourLife(scene) {
       feather.scale.setScalar(plume.size);
     }
     fish(g);
-    postGull.root.visible = close(-12.16, 4.92, 3) && !wide && !final;
+    postGull.root.visible = !offset && close(-12.16, 4.92, 3) && !wide && !final;
     if (postGull.root.visible) {
       const a = gullFlight(g);
       postGull.root.position.set(a.x, a.y, a.z);
       postGull.root.rotation.y = a.yaw + 0.15 * Math.cos(2.1 * t);
       postGull.flap(g.time * 1.37, a.flap);
     }
-    const local = close(24, 0, 16) && !wide;
+    const local = !!offset && !wide;
+    const count = g.port.finished.filter(Boolean).length;
+    boots.visible = basin.visible = local;
+    boots.position.set(count < 2 ? 20.41 : 21.47, 0.04, count < 2 ? -0.18 : -3.67);
+    const afloat = count === 4;
+    basin.position.set(
+      11.03 + (afloat ? 0.46 * Math.sin(t) : 0),
+      afloat ? -0.147 + 0.043 * Math.sin(t * 3.21) : 0.01,
+      afloat ? 7.46 : 4.84,
+    );
+    basin.rotation.z = afloat ? 0.17 * Math.cos(t * 2.7) : 0;
+    wet.visible = local && count >= 2;
+    tether.visible = local && afloat;
+    if (tether.visible) {
+      line.set(10.83, 0.08, 5.55);
+      tether.position.lerpVectors(line, basin.position, 0.5);
+      line.sub(basin.position);
+      tether.scale.y = line.length();
+      tether.quaternion.setFromUnitVectors(up, line.normalize());
+    }
     const t0 = g.time - f.mark;
+    const reach = f.letter === 1 && !f.dropped ? 1 : 0;
     child.root.visible = local;
-    child.root.position.set(maya.x, 0, maya.z);
-    child.update(t, 0.964, f.letter ? 1 : 0, 0, f.letter ? 0 : 1);
+    const childAt = mayaPose(g);
+    const stretch = childAt.reach;
+    child.root.position.set(childAt.x, stretch * 0.12, childAt.z);
+    const running = childAt.walk;
+    child.update(
+      t,
+      running > 0.035 ? 1.44 : reach ? -1.26 : 0.852,
+      f.letter === 5 ? smooth(t0 / 1.34) : 0,
+      running,
+      1 + 0.32 * stretch,
+    );
+    child.root.rotation.order = 'YXZ';
+    child.root.rotation.x = 1.27 * stretch;
+    child.arms[0].rotation.x -= reach * 0.36;
     dad.root.visible = local;
     dad.root.position.set(captain.x, 0, captain.z);
-    dad.update(t, -0.826, f.letter === 5 ? smooth(t0 / 1.82) : 0.11, 0, f.letter === 5 ? 0.868 : 0);
-    const pose = letterPose(g);
-    paper.visible = local;
+    const salute = f.letter === 5 ? smooth((t0 - 0.71) / 0.82) : 0;
+    dad.update(t, -0.826, salute, 0, 1 - salute);
+    pennant.visible = salute > 0.2;
+    const pose = toyPose(g),
+      sail = sailPose(g);
+    paper.visible = fabric.visible = local && !(g.phase === 'sail' && f.letter === 5);
     paper.position.set(pose.x, pose.y, pose.z);
     paper.rotation.z = pose.roll;
-    paper.scale.setScalar(0.741);
+    paper.scale.setScalar(0.85);
+    fabric.position.set(sail.x, sail.y, sail.z);
+    fabric.rotation.set(0, 0.15 * Math.sin(t * 7.7), sail.angle + pose.roll);
+    fabric.scale.setScalar(sail.k);
+    thread.visible = local && pose.launch > 0.09;
+    if (thread.visible) {
+      line.set(maya.x + 0.2, 0.74, maya.z + 0.42);
+      thread.position.lerpVectors(line, paper.position, 0.5);
+      line.sub(paper.position);
+      thread.scale.y = line.length();
+      thread.quaternion.setFromUnitVectors(up, line.normalize());
+    }
+    const { swipe, cover, visitor } = fishStall(g);
+    lid.visible = local && swipe > 0;
+    lid.position.set(13.45, 0.548 + 0.29 * (1 - cover), -0.284);
+    lid.rotation.x = -1.42 * (1 - cover);
+    take.root.visible = local && visitor != null;
+    if (take.root.visible) {
+      take.root.position.set(visitor.x, visitor.y, visitor.z);
+      take.root.rotation.y = visitor.yaw;
+      take.flap(t, visitor.flap);
+    }
     buoys.forEach(({ root, lamp }, i) => {
-      const active = f.letter === i + 1,
-        shine = active && ready(g);
       root.visible = local;
+      lamp.visible = false;
       root.position.y =
-        -0.468 +
-        0.513 * g.water +
-        buoyLift(g, i) +
-        (active ? 0.181 : 0.064) * Math.sin(tidePhase(g) * tau - 1.66 + i * 0.027);
-      lamp.visible = active;
-      lamp.material.opacity = shine ? 1.544 : 0.207;
+        -0.468 + 0.513 * g.water + buoyLift(g, i) + 0.064 * Math.sin(tidePhase(g) * tau - 1.66 + i * 0.027);
     });
     const morning = ['call', 'herd', 'return', 'walk'].includes(g.phase);
-    seller.root.visible = close(15, 0, 8) && !wide;
+    seller.root.visible = local && close(15, 0, 8) && !wide;
     seller.root.position.set(sellerSpot.x, 0, sellerSpot.z);
-    const hello = sellerWave(g);
+    const hello = Math.max(sellerWave(g), Math.sin(Math.PI * smooth(swipe / 1.34)));
     seller.update(
       t,
       0.711 + hello * (Math.tanh(d.x - sellerSpot.x) - 0.711),
@@ -757,7 +844,7 @@ export function harbourLife(scene) {
       0,
       (1 - hello) * (0.58 + 0.413 * Math.sin(t * 2.103)),
     );
-    porter.root.visible = close(-12, 0, 5) && morning;
+    porter.root.visible = !offset && close(-12, 0, 5) && morning;
     const cycle = t * 0.541;
     const s = Math.sin(cycle);
     const speed = smooth(Math.abs(Math.cos(cycle)) / 0.42);
@@ -776,10 +863,10 @@ export function harbourLife(scene) {
       ? f.cat === 4
       : arriving ||
         g.phase === 'homeward' ||
-        ((morning || g.phase === 'port' || g.phase === 'bath') && close(f.cat ? kit.x : 5, 0));
+        ((morning || g.phase === 'port' || g.phase === 'bath') && close(f.cat ? kit.x : 5 + offset, 0));
     if (final) cat.root.position.set(-29.358, 1.155, -3.296);
     else if (f.cat) cat.root.position.set(kit.x, kit.y, kit.z);
-    else cat.root.position.set(ledge.x, 0.005, ledge.z + 0.095 * Math.cos(t * 0.801));
+    else cat.root.position.set(ledge.x + offset, 0.005, ledge.z + 0.095 * Math.cos(t * 0.801));
     cat.root.rotation.y = final ? 0.783 : f.cat ? kit.yaw : -0.748;
     cat.update(
       t,
@@ -795,7 +882,7 @@ export function harbourLife(scene) {
       signals[i].rotation.y = 0.067 * Math.sin(t);
     }
     laundry.forEach((v, i) => {
-      v.parent.visible = !final && !wide;
+      v.parent.visible = !final && !wide && (i === 2 ? !offset : !!offset);
       v.rotation.x = 0.232 + (0.19 + rain * 0.287) * Math.sin(3.2 * t + i);
       v.rotation.z = 0.023 * Math.sin(1.724 * t + i);
     });
@@ -825,18 +912,13 @@ export function harbourLife(scene) {
     glints.forEach((v, i) => {
       v.visible = !final;
       v.position.y = -0.478 + 0.513 * g.water + 0.02 * Math.cos(t * 2 + i);
-      v.position.x = [-27, -13.8, 0, 17, 38, 61][i] + 0.584 * Math.sin(t * 0.864 + i);
+      v.position.x =
+        (i < 3 ? offset : offset - MARKET) + [-27, -13.8, 0, 17, 38, 61][i] + 0.584 * Math.sin(t * 0.864 + i);
       v.scale.x = 1 + 0.088 * Math.sin(i + t * 2);
     });
     lateBirds.forEach((b, i) => {
       b.root.visible = leaving || g.phase === 'lookout' || g.phase === 'back' || g.phase === 'homeward';
-      b.root.position.set(
-        (leaving ? -27 : x) - 3 + 3 * i + (leaving ? g.age * 2.587 : 6.74 * Math.sin(0.51 * t)),
-        2.444 + 0.192 * i + 0.269 * Math.sin(3 * t + i),
-        -7.038 - 2.013 * i + 1.034 * Math.cos(t * 0.593 + i),
-      );
-      b.root.rotation.y = leaving ? 1.824 : Math.PI * 0.5 * Math.tanh(6 * Math.cos(t * 0.51));
-      b.flap(t * 0.629 + i, true);
+      placeBird(b, t, i + 4);
     });
     parade.forEach((v, i) => {
       v.visible = leaving && f.letter === 5;
@@ -846,6 +928,12 @@ export function harbourLife(scene) {
         -4.379 + 1.048 * Math.sin(i * 1.527),
       );
       v.rotation.z = 0.23 * Math.sin(t * 2.583 + i);
+      if (v.visible) {
+        fabric.visible = true;
+        fabric.position.copy(v.position);
+        fabric.position.y += 0.14;
+        fabric.rotation.z = v.rotation.z;
+      }
       v.scale.setScalar(0.741);
     });
   }

@@ -74,7 +74,7 @@ export function answerBark(g, detail, reach) {
   const answer = (kind, at = d) => {
     g.reaction = { kind, x: at.x, z: at.z, start: g.time, phase: g.phase };
   };
-  if (d.x <= -8.63 && near(d, post) < 5.36) return answer('gull');
+  if (g.phase !== 'port' && d.x <= -8.63 && near(d, post) < 5.36) return answer('gull');
   if (near(d, sellerSpot) < 5.05) return answer('seller');
   if (g.port.chicks.some((c) => near(d, c) < 5.44)) return answer('chicks');
   if (floats.some((_, i) => near(d, buoy(i)) < 4.67)) return answer('buoys');
@@ -91,6 +91,29 @@ function age(g, kind) {
   return g.time - r.start;
 }
 
+// One approach per save. A bark can startle the gull earlier, but the
+// seller gets the basket over the catch even when the dog stays quiet.
+export function fishStall(g) {
+  const swipe = g.folk.coverAt == null ? -2 : g.time - g.folk.coverAt;
+  const alert = g.reaction?.kind === 'seller' && g.reaction.start >= g.folk.coverAt;
+  const start = alert ? Math.min(1.45, g.reaction.start - g.folk.coverAt) : 1.45;
+  const cover = smooth((swipe - start + 0.17) / 0.37);
+  if (swipe < 0 || swipe > start + 1.55) return { swipe, cover };
+  const creep = smooth(Math.min(swipe, start) / 1.52);
+  const hop = smooth((swipe - start) / 0.51),
+    rise = smooth((swipe - start - 0.31) / 1.24);
+  return {
+    swipe,
+    cover,
+    visitor: {
+      x: 12.4 + creep * 0.9 - 0.578 * hop - 2.6 * rise,
+      y: 0.662 + 0.031 * Math.sin(13 * swipe) + 0.14 * Math.sin(Math.PI * hop) + rise * 3.24,
+      z: 0.137 + 0.25 * hop - 0.217 * rise,
+      yaw: 1.55 - 3.1 * rise,
+      flap: swipe > start,
+    },
+  };
+}
 export function sellerWave(g) {
   const t = age(g, 'seller');
   return smooth((t - 0.19) / 0.26) * (1 - smooth((t - 1.14) / 0.46));

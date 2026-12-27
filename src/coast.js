@@ -1,3 +1,5 @@
+import { gate, MARKET } from './shore.js';
+import { cord } from './passage.js';
 import { TOWER_HEIGHT } from './motion.js';
 import { tide } from './tide.js';
 import * as T from 'three';
@@ -62,8 +64,8 @@ export function buoy(p, x, y, z) {
     ring(p, milk, x, y, z, 0.292, 0.091, 0.636).rotation.z = (i * Math.PI) / 2 + 0.451;
 }
 function market(p, sign) {
-  const stall = group(p, sign * 7.461, 0, -0.94);
-  stall.rotation.y = -sign * 0.719;
+  const stall = group(p, sign * 3.54, 0, -3.32);
+  stall.rotation.y = -sign * 0.19;
   for (let i = 0; i < 8; i++)
     box(stall, i % 2 ? 0xa56543 : 0xb7714d, 0, -0.119, -0.949 + i * 0.27, 2.978, 0.188, 0.261, 0.017);
   for (const side of [-1, 1]) cyl(stall, 0x744736, side * 1.282, -0.454, 0.833, 0.108, 0.13, 0.877);
@@ -232,12 +234,13 @@ export function coastline(scene) {
   ocean.map.repeat.multiplyScalar(3);
   sea.rotation.x = -Math.PI * 0.5;
   sea.castShadow = false;
+  const skerries = group(scene);
   function rock(x, z, r) {
-    if (x < -6.8 && z > -4.92 && z < 7.79) return;
+    if ((x < -6.8 && z > -4.92 && z < 7.79) || (x > 5.7 && z < 5.34)) return;
     rocks.push({ x, z, r });
-    ell(world, 0x407991, x, -0.526, z, r * 2.35, 0.064, r * 2.228);
+    ell(skerries, 0x407991, x, -0.526, z, r * 2.35, 0.064, r * 2.228);
     const o = shape(
-      world,
+      skerries,
       new T.DodecahedronGeometry(r, 0),
       choice([0x5b6376, 0x757983, 0x697190]),
       x,
@@ -248,7 +251,7 @@ export function coastline(scene) {
     o.rotation.y = rand() * 6;
     if (r > 0.76) {
       const lichen = shape(
-        world,
+        skerries,
         new T.DodecahedronGeometry(r * 0.63),
         0xa08d52,
         x - 0.06,
@@ -291,7 +294,7 @@ export function coastline(scene) {
   rock(5.541, 5.844, 1);
   trap(world, -5.712, -2.678, -0.7);
   trap(world, -4.966, -3.499, -0.79);
-  trap(world, 5.774, -3.155, 0.439);
+
   const end = group(world, 0, 0, -11.64);
   box(end, 0x635876, 0, -0.737, -0.18, 13.44, 1.25, 6.418, 0.42);
   // Broken basalt escarpment, starting below the turf on both sides of the bridge.
@@ -404,9 +407,21 @@ export function coastline(scene) {
   }
   for (const s of [-1, 1]) {
     barrier(world, 3.2 * s, -4.25, 1.62 * s, 0, 2);
-    if (s > 0) barrier(world, 6.45 * s, -4.25, 0, 1.77, 5);
-    else barrier(world, -6.45, -4.25, 0, 0.952, 1);
-    barrier(world, 6.45 * s, 4.831, -(s < 0 ? 1.983 : 1.58) * s, 0, 2);
+    if (s > 0) {
+      barrier(world, cord.x, -4.25, 0, 1.15, 1);
+      for (const z of cord.ends) bollard(world, cord.x, 0, z, 1.08);
+      tube(
+        world,
+        0xffdb94,
+        [
+          [cord.x, cord.top, cord.ends[0]],
+          [cord.x, cord.sag, 2.55],
+          [cord.x, cord.top, cord.ends[1]],
+        ],
+        cord.radius,
+      );
+    } else barrier(world, -6.45, -4.25, 0, 0.952, 1);
+    barrier(world, s > 0 ? 5.45 : -6.45, 4.831, s < 0 ? 1.983 : -1.22, 0, 2);
     if (s > 0) market(world, s);
     lamp(world, s * 1.53, -3.8);
     lamp(world, s * 1.47, -8.833);
@@ -443,6 +458,7 @@ export function coastline(scene) {
   }
   const wind = bunting(world, scene);
   const surf = tide(scene, rocks);
+  bake(skerries);
   bake(world);
   const rope = group(scene);
   tube(

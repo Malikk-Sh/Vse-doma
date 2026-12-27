@@ -1,3 +1,4 @@
+import { MARKET, eastern, shoreName, sideWalk } from './shore.js';
 import { viewAcross } from './lookout.js';
 import { nodes, sector, passable } from './port.js';
 import { clamp, mix } from './math.js';
@@ -26,8 +27,9 @@ export const isWest = (d) => d.x < -5.81;
 // Clip each axis independently so dragging diagonally along a wall lets
 // Buksir slide onto a walkway. Rails end just inside the landing.
 export function walkable(x, z, open) {
+  if (z > 4.25 && sideWalk(x, z, true)) return true;
   if (x < -32.12 || x > 5.81 || z > 4.25 || z < -3.55) return false;
-  if (x >= -5.81) return true;
+  if (x >= -5.81) return !(x > 1.97 && x < 4.98 && z < -2.04);
   if (x <= -22.05) return z >= 0.36;
   if (x >= -18.96 && x <= -8.63) return z >= 0.018 || (x >= -10.74 && z >= -2.55);
   return bridges.some(
@@ -36,9 +38,14 @@ export function walkable(x, z, open) {
 }
 export function confine(g, prevX, prevZ) {
   const d = g.dog;
-  if (g.phase === 'walk' && passable(d.x, d.z, true)) return;
-  d.x = clamp(d.x, -32.12, 5.81);
-  d.z = clamp(d.z, -3.55, 4.25);
+  if (g.phase === 'walk' && d.x > 5.81 && passable(d.x + MARKET, d.z, true)) {
+    d.x += MARKET;
+    g.port.east = true;
+    for (const q of g.tracks) q.x += MARKET;
+    return;
+  }
+  d.x = clamp(d.x, -33.28, 5.81);
+  d.z = clamp(d.z, -3.55, d.x < -6.31 ? 9.5 : 4.25);
   if (g.timer !== null) {
     d.x = clamp(d.x, YARD - 3.1, YARD + 3.1);
     d.z = Math.max(0.018, d.z);
@@ -58,6 +65,8 @@ export function travelX(g) {
 }
 
 export function district(g) {
+  const q = sideWalk(g.dog.x, g.dog.z, !eastern(g));
+  if (q) return q.name;
   if (g.dog.z < -21) {
     const t = g.port.tram;
     return t.dest !== null
@@ -67,6 +76,7 @@ export function district(g) {
   const seen = viewAcross(g);
   if (seen) return nodes[seen + 2].name;
   if (g.dog.x > 23.59 && g.dog.x < 31.4 && g.dog.z < -12) return 'Каменный гребень';
+  if (eastern(g) && g.dog.x < 12 && g.dog.z > -14.45) return shoreName(g.dog);
   if (g.dog.x > 7) return nodes[sector(g.dog)].name;
   return g.dog.x < -20.48
     ? 'Спасательная станция'
@@ -182,8 +192,15 @@ export function tickPhoto(g, dt) {
 export function leaveTracks(g) {
   const d = g.dog;
   while (g.tracks.length && g.time - g.tracks[0].born > 3.25) g.tracks.shift();
-  if (d.x > YARD - 4.394 && d.x < YARD - 2.792 && d.z < 0.922) g.flour = 14;
-  if ((d.x > -4.46 && g.flour === 0) || g.trail || g.card || d.speed < 0.18) return;
+  if (!eastern(g) && d.x > YARD - 4.394 && d.x < YARD - 2.792 && d.z < 0.922) g.flour = 14;
+  if (
+    (d.x > -4.46 && g.flour === 0 && !eastern(g)) ||
+    ['sail', 'sailhome'].includes(g.phase) ||
+    g.trail ||
+    g.card ||
+    d.speed < 0.18
+  )
+    return;
   const last = g.tracks[g.tracks.length - 1];
   if (last && Math.hypot(last.x - d.x, last.z - d.z) < 0.421) return;
   const side = last ? -last.side : 1;

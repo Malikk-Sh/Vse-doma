@@ -1,3 +1,4 @@
+import { eastern, cloth } from '../shore.js';
 import { footing } from '../terrain.js';
 import { smooth } from '../motion.js';
 import { media } from '../media.js';
@@ -37,7 +38,9 @@ export function mixer(files, browser) {
     paused = false,
     pending = false,
     disabled = false;
-  let lastBlock, lastRamp;
+  let lastBlock,
+    lastRamp,
+    lastRustle = -10;
   let previous, lastPhase, lastStep, lastGull, lastBark, heardPier, duckUntil, heel, barkIndex;
   const beds = {},
     samples = {},
@@ -268,7 +271,14 @@ export function mixer(files, browser) {
     begin(g);
     const pair = g.time < duckUntil || pairInProgress(g);
     const dog = g.dog;
-    const port = (g.phase === 'port' || g.phase === 'walk') && dog.x > 8;
+    const port = (g.phase === 'port' || g.phase === 'walk') && eastern(g);
+    const atShed =
+      port && g.folk.letter === 1 && !g.folk.dropped && Math.hypot(dog.x - cloth.x, dog.z - cloth.z) < 3.15;
+    if (atShed && !pair && g.time - lastRustle > 2.87 && g.time - lastBark > 0.68) {
+      play('rope', 0.132, (cloth.x - dog.x) * 0.22, 1.52, { offset: 0.69, length: 0.189, lowpass: 3630 });
+      play('rope', 0.082, (cloth.x - dog.x) * 0.2, 1.32, { offset: 0.74, length: 0.118, delay: 0.194 });
+      lastRustle = g.time;
+    }
     const { wind, pitch, climb } = footing(dog);
     const exposed = port ? wind : 0;
     const survey = g.port.survey;
@@ -290,7 +300,15 @@ export function mixer(files, browser) {
       const home = g.phase === 'homeward';
       const timber = home && bridges.some((b) => dog.x > b.left && dog.x < b.right);
       const stepRate = heel++ % 2 ? 1.182 : 1.066;
-      play('board', 0.188 + 0.035 * Math.abs(climb), 0, stepRate - 0.085 * climb);
+      const earth =
+        port &&
+        dog.x < 22.5 &&
+        dog.x > -11.5 &&
+        dog.z > -13.74 &&
+        dog.z < 7.5 &&
+        !(dog.z > 1 && dog.x > -3.6 && dog.x < 1.53);
+      if (earth) play('board', 0.136, 0, stepRate * 1.23, { lowpass: 1320, length: 0.117 });
+      else play('board', 0.188 + 0.035 * Math.abs(climb), 0, stepRate - 0.085 * climb);
       if (port && pitch > 0.19 && g.time - lastRamp > 2.42) {
         play('creak', 0.128, 0.13 * climb, 0.87 + 0.11 * climb, { offset: 0.14, length: 0.59 });
         lastRamp = g.time;

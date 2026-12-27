@@ -1,3 +1,4 @@
+import { upper, lower, cut, spits, MARKET, eastern } from './shore.js';
 import { ticket } from './ticket.js';
 import { guidance } from './guidance.js';
 import { weather } from './weather.js';
@@ -9,14 +10,26 @@ import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
 import { graphics } from './graphics.js';
 import { initSettings } from './settings.js';
-import { checkpoints, tramVisit } from './checkpoint.js';
+import { checkpoints, tramVisit, marketVisit } from './checkpoint.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const sound = audioBank();
 const sky = weather($('weather'));
-const visit = new URLSearchParams(location.search).get('start') === 'tram';
-const saves = visit ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride') : checkpoints();
+const entrance = new URLSearchParams(location.search).get('start');
+const visit = entrance === 'tram',
+  market = entrance === 'market';
+const saves = visit
+  ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride')
+  : market
+    ? checkpoints(() => window.sessionStorage, null, 'vse-doma/shore-visit')
+    : checkpoints();
+if (market) {
+  $('start').lastChild.textContent = 'На рынок';
+  $('restartPrompt').querySelector('p').textContent =
+    'Вернуться на рынок? Сохранение основной игры останется на месте.';
+  $('confirmReset').textContent = 'На рынок';
+}
 if (visit) {
   $('start').lastChild.textContent = 'К трамваю';
   $('restartPrompt').querySelector('p').textContent =
@@ -65,14 +78,39 @@ function skipIntro() {
 }
 $('skip').onclick = skipIntro;
 
+const chartX = (x) => (x <= 17 ? (x - MARKET) * 1.47 : 51.45 + (x - 17) * 1.76);
+const chartZ = (z) => (z - Z) * 1.57;
+const coords = ([x, z]) => [chartX(x).toFixed(2), chartZ(z).toFixed(2)].join(' ');
+const stroke = (lane) => 'M' + lane.map(coords).join('L');
+const toNode = (i) => [nodes[i].x, nodes[i].z];
+const coasts = [
+  lower,
+  upper,
+  cut,
+  [1, 2, 3, 6, 5, 4, 1, 6].map(toNode),
+  [
+    [27.5, -14.45],
+    [27.5, -20.4],
+  ],
+];
+$('portRoads').setAttribute('d', coasts.map(stroke).join(' '));
+$('coastline').setAttribute(
+  'd',
+  [...coasts, ...spits.filter((v) => !v.west).map((v) => v.path)].map(stroke).join(' '),
+);
+$('crossing').setAttribute('d', stroke([6, 7].map(toNode)));
+for (const [i, lamp] of [...$('lights').children].entries()) {
+  lamp.setAttribute('cx', chartX(nodes[i + 2].x));
+  lamp.setAttribute('cy', chartZ(nodes[i + 2].z));
+}
 function chart(g) {
-  const active = ['port', 'rescue'].includes(g.phase) || (g.phase === 'walk' && g.dog.x > 5.81);
+  const active = ['port', 'rescue'].includes(g.phase) || (g.phase === 'walk' && eastern(g));
   const el = $('chart');
   if (el.hidden === active) el.hidden = !active;
   if (!active) return;
   const x = g.dog.x,
     z = g.dog.z;
-  const high = z < -20 || (z < -16 && Math.abs(x - 27.5) < 1.65);
+  const high = (z < -20 && x > 10.9) || (z < -16 && Math.abs(x - 27.5) < 1.65);
   $('portMap').style.display = high ? 'none' : '';
   $('lineMap').style.display = high ? '' : 'none';
   if (high) {
@@ -81,9 +119,9 @@ function chart(g) {
     $('kitchen').setAttribute('fill', t.story === 'safe' ? '#ffcd55' : 'none');
     return;
   }
-  const u = x <= 17 ? (35 * x) / 17 : x < 38 ? 35 + (47 * (x - 17)) / 21 : 82 + (49 * (x - 38)) / 23;
-  $('pin').setAttribute('cx', clamp(u, -4, 135));
-  $('pin').setAttribute('cy', clamp(((z - Z) * 29) / 17, -37, 37));
+  const u = chartX(x);
+  $('pin').setAttribute('cx', clamp(u, -5, 135));
+  $('pin').setAttribute('cy', clamp(chartZ(z), -37, 40));
   const p = g.port,
     lights = $('lights').children;
   const path = route(g);
@@ -92,9 +130,15 @@ function chart(g) {
   if (p.waypoint != null) {
     const points = path.map((i) => {
       const n = nodes[i];
-      return [n.x === 17 ? 35 : n.x === 38 ? 82 : 0, Math.round(((n.z - Z) * 29) / 17)];
+      return [chartX(n.x), chartZ(n.z)];
     });
-    points.unshift([u, clamp(((z - Z) * 29) / 17, -37, 37)]);
+    if (path[0] === 0) {
+      points.shift();
+      points.unshift(
+        ...(z < 0.6 ? upper : lower).filter(([a]) => a > x).map(([a, b]) => [chartX(a), chartZ(b)]),
+      );
+    }
+    points.unshift([u, clamp(chartZ(z), -37, 37)]);
     line.setAttribute('d', 'M' + points.map((pt) => pt.join(' ')).join('L'));
   } else if (line.hasAttribute('d')) line.removeAttribute('d');
   for (const [i, done] of p.finished.entries()) {
@@ -158,7 +202,8 @@ function start(e, fresh = false) {
   if (view.loading) return;
   sound.enable();
   resetInput();
-  game = (!fresh && title && saves.restore()) || (visit ? tramVisit() : new Harbour());
+  game =
+    (!fresh && title && saves.restore()) || (visit ? tramVisit() : market ? marketVisit() : new Harbour());
   if (fresh) saves.clear();
   game.keyboard = e?.type === 'keydown';
   lag = 0;

@@ -1,3 +1,4 @@
+import { MARKET, eastern } from '../src/shore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
@@ -6,10 +7,14 @@ import { FLASH, MARK, STATION, YARD, travelX, openLane, walkable, portrait, dist
 function run(g, steps, x = 0, z = 0) {
   for (let i = 0; i < steps; i++) {
     const prev = { ...g.dog };
+    const oldOrigin = eastern(g) ? MARKET : 0;
     g.tick(x, z);
     if (!g.trail) {
-      assert.ok(walkable(g.dog.x, g.dog.z, openLane(g)), JSON.stringify(g.dog));
-      assert.ok(Math.hypot(g.dog.x - prev.x, g.dog.z - prev.z) < 0.2, 'No teleport');
+      assert.ok(walkable(g.dog.x - (eastern(g) ? MARKET : 0), g.dog.z, openLane(g)), JSON.stringify(g.dog));
+      assert.ok(
+        Math.hypot(g.dog.x - prev.x + oldOrigin - (eastern(g) ? MARKET : 0), g.dog.z - prev.z) < 0.2,
+        'No teleport',
+      );
     }
   }
 }

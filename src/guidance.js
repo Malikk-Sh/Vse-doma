@@ -16,7 +16,7 @@ export function guidance() {
       g.card ||
       g.timer !== null ||
       neighbourHint(g) ||
-      g.age < 1.7
+      (g.age < 1.7 && g.phase !== 'port')
     )
       return g.message;
     const d = g.dog;

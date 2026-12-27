@@ -46,7 +46,7 @@ test('Height and first derivative agree at every join. Other piers and ferry rem
     }
   }
   for (const pos of [...vanes, ...bells, nodes[2], nodes[3]]) assert.equal(deck(pos.x, pos.z), 1.6);
-  for (const pos of [nodes[0], nodes[1], ...nodes.slice(4), ferry(port()), { x: 0, z: -11 }])
+  for (const pos of [nodes[0], nodes[1], ...nodes.slice(4), ferry(port()), { x: nodes[0].x, z: -11 }])
     assert.equal(deck(pos.x, pos.z), 0);
   for (let x = 17; x < 38; x += 0.05) {
     assert.equal(deck(x, NORTH), RISE);

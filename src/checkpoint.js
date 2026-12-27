@@ -1,5 +1,6 @@
+import { MARKET } from './shore.js';
 import { tramMark, restoreTram } from './tram.js';
-import { stops, floats } from './neighbours.js';
+import { stops } from './neighbours.js';
 import { Harbour } from './game.js';
 import { highWater } from './story.js';
 import { Z, nodes, turns, nest, requiredRounds, patterns, sector } from './port.js';
@@ -63,7 +64,7 @@ function load(v) {
   const dock = g.phase === 'rescue';
   const inPort = g.phase === 'port';
   Object.assign(g.dog, {
-    x: dock ? 57.5 : inPort ? (site?.x ?? 1.5) : g.phase === 'bath' ? 1.42 : 0,
+    x: dock ? 57.5 : inPort ? (site?.x ?? MARKET + 1.5) : g.phase === 'bath' ? 1.42 : 0,
     z: inPort ? (site?.z ?? Z) : Z,
     yaw: inPort || dock ? 1.57 : -1.57,
   });
@@ -77,10 +78,15 @@ function load(v) {
   }
 
   const f = g.folk;
-  if (Number.isInteger(v.letter) && v.letter >= 0 && v.letter <= 5) f.letter = v.letter;
+  const states = ['unseen', 'trapped', 'carried', 'returned'];
+  if (states.includes(v.sail)) f.letter = [0, 1, 2, 5][states.indexOf(v.sail)];
+  else if (Number.isInteger(v.letter) && v.letter >= 1 && v.letter <= 5) f.letter = v.letter === 5 ? 5 : 1;
   if (f.letter === 5) f.delivered = 0;
-  if (inPort && v.onPier && f.letter > 0 && f.letter < 5)
-    Object.assign(g.dog, { x: floats[f.letter - 1], z: Z });
+  if (f.letter === 2 && !inPort) f.letter = 1;
+  f.dropped = !!v.dropped && [1, 2].includes(f.letter);
+  if (inPort && (v.onPier || f.letter === 2))
+    Object.assign(g.dog, { x: f.dropped ? 38 : f.letter === 2 ? 9.57 : 17, z: Z });
+  if (v.covered) f.coverAt = -10;
   if (g.phase === 'homeward' && Number.isInteger(v.cat) && v.cat >= 1 && v.cat <= 4) {
     f.cat = v.cat;
     Object.assign(f.kit, { x: stops[Math.min(2, f.cat - 1)], z: 2.41 });
@@ -93,6 +99,12 @@ function load(v) {
 
 // A shareable visit uses its own tab-only slot, including on reset.
 // Ordinary and legacy saves must never be read, migrated or cleared here.
+export function marketVisit() {
+  const g = load({ phase: 'port', lights: [false, false, false, false], last: -1 });
+  g.age = 0;
+  g.dog.x = MARKET;
+  return g;
+}
 export function tramVisit() {
   const g = load({ phase: 'port', lights: [true, false, false, false], last: 0 });
   Object.assign(g.dog, { x: 27.5, z: -14.45, yaw: Math.PI });
@@ -163,6 +175,8 @@ export function checkpoints(
         g.phase,
         g.port.finished.filter(Boolean).length,
         g.folk.letter,
+        g.folk.dropped,
+        g.folk.coverAt != null,
         g.folk.cat,
         yard,
         g.port.round,
@@ -171,6 +185,7 @@ export function checkpoints(
       if (previous === id) return;
       previous = id;
       saved = {
+        version: 2,
         savedAt: Math.max(Date.now(), savedAt(saved) + 1),
         phase: g.phase,
         lights: [...g.port.finished],
@@ -180,7 +195,9 @@ export function checkpoints(
         onYard: g.phase === 'port' && sector(g.dog) === 4,
         round: g.port.round,
         encore: g.port.round === patterns.length,
-        letter: g.folk.letter,
+        sail: ['unseen', 'trapped', 'carried', null, null, 'returned'][g.folk.letter],
+        dropped: g.folk.dropped,
+        covered: g.folk.coverAt != null,
         cat: g.folk.cat,
         onPier: g.phase === 'port' && g.dog.x >= 21 && g.dog.x < 34 && Math.abs(g.dog.z - Z) < 2.57,
         last: g.port.selected >= 0 ? g.port.selected : (saved?.last ?? -1),

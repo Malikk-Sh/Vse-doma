@@ -1,3 +1,6 @@
+import { spits, sideWalk } from './shore.js';
+import { buildBank, fringes } from './bank.js';
+import { placeBird } from './flock.js';
 import { trumpets, replyLight, viewAcross } from './lookout.js';
 import { buildRidge, windSigns } from './ridge.js';
 import { deck, RISE } from './terrain.js';
@@ -102,6 +105,8 @@ function spruceTree(p, x, z, h) {
 function house(p, x, z, w, h, color, roof) {
   const k = group(p, x, 0, z);
   const dark = 0x4d353d;
+  // Narrow baked footing remains visible outside the moving PCF square.
+  box(k, 0x774838, -0.089, 0.007, 0.063, w + 0.291, 0.021, w * 0.66 + 0.22);
   box(k, color, 0, h * 0.5, 0, w, h, w * 0.66);
   for (const side of sides) {
     box(k, dark, side * (w * 0.5 - 0.046), h * 0.5, w * 0.33, 0.117, h, 0.105);
@@ -160,6 +165,7 @@ function flags(p, x, z, w, h) {
 }
 function base(n, i, parent) {
   const p = group(parent, n.x, deck(n.x, n.z), n.z);
+  if (i === 1) return p;
   const table = [
     [0xc1794a, 0xb87042, 0xc58254],
     [0xd0a76e, 0xc8a06a, 0xd3a877],
@@ -182,6 +188,7 @@ function base(n, i, parent) {
   }
   for (const s of sides)
     for (const e of sides) {
+      if (sideWalk(n.x + 6.43 * s, n.z + 3.75 * e)) continue;
       for (const a of [2.26, 4.86]) post(p, 6.43 * s, e * a);
       tube(
         p,
@@ -197,6 +204,7 @@ function base(n, i, parent) {
     }
   if (i !== 5)
     for (let k = -2; k <= 2; k += 4) {
+      if (sideWalk(n.x + k * 2, n.z + 5.37)) continue;
       ring(p, ink, k * 2, -0.168, 5.371, 0.296, 0.092);
       box(p, milk, k * 2, 0.056, 5.184, 0.086, 0.128, 0.46);
     }
@@ -415,6 +423,36 @@ function boat(p) {
 function fishing(k) {
   house(k, -4.063, -4.413, 3.244, 2.495, 0xffac55, red);
   house(k, 4.077, -4.516, 2.66, 1.841, jade, spruce);
+  // A blackened lintel, a curing rack and a basket of alder offcuts
+  // distinguish the smokehouse when coming down from the orchard.
+  box(k, tar, 4.075, 0.895, -3.589, 0.816, 1.77, 0.106);
+  box(k, 0x964827, 4.075, 0.831, -3.514, 0.708, 1.608, 0.087);
+  for (const s of [-1, 1]) box(k, teak, 4.075 + s * 0.25, 0.84, -3.451, 0.049, 1.599, 0.052);
+  ell(k, gold, 4.256, 0.676, -3.399, 0.103, 0.119, 0.122);
+  box(k, 0x4a2d28, 4.077, 1.88, -3.43, 2.77, 0.149, 0.27);
+  box(k, teak, 4.077, 1.799, -3.34, 2.74, 0.06, 0.2);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const x = 4.077 + s * (0.57 + i * 0.259);
+      const y = 1.398 - 0.061 * Math.sin(5.3 * x);
+      cyl(k, tar, x, 1.62, -3.31, 0.011, 0.011, 0.29, 5);
+      ell(k, i % 2 ? 0xb96932 : 0xe9a249, x, y, -3.31, 0.171, 0.46, 0.115);
+      ell(k, ink, x + 0.03, y - 0.11, -3.25, 0.04, 0.044, 0.024);
+    }
+  for (let i = 0; i < 10; i++) {
+    const x = 2.999 + 0.21 * (i % 3);
+    const stick = box(
+      k,
+      i % 3 ? teak : sand,
+      x,
+      0.085 + Math.floor(i / 3) * 0.125,
+      -3.269,
+      0.207,
+      0.142,
+      0.562,
+    );
+    stick.rotation.y = 0.048 * Math.sin(i * 4);
+  }
   flags(k, -3.56, -2.524, 4.616, 2.2);
   for (let i = 0; i < 5; i++) {
     const x = -5.417 + i * 0.88;
@@ -595,7 +633,7 @@ export function archipelago(scene) {
     land = group(root),
     moving = group(root),
     back = group(root);
-  for (const [i, j] of links) bridge(land, i, j);
+  for (const [i, j] of links) if (i) bridge(land, i, j);
   const plots = nodes.map((n, i) => (i ? base(n, i, land) : null));
   buildRidge(land, plots, spruceTree);
   const flutter = windSigns(land, moving);
@@ -621,6 +659,26 @@ export function archipelago(scene) {
   );
   const call = glow(moving, mooring.x, 1.289, Z - 1.16, 4.2);
   const ferryboat = boat(moving);
+  // Distant white stripe, catching the low sun as the ferry casts off.
+  const farewell = group(moving);
+  box(farewell, milk, 0, 0, 0, 0.794, 0.137, 0.252);
+  cyl(farewell, tar, -0.14, 0.47, 0, 0.016, 0.027, 0.91, 6);
+  prism(
+    farewell,
+    red,
+    [
+      [0, 0],
+      [0.578, 0],
+      [0, 0.737],
+    ],
+    -0.124,
+    0.121,
+    0,
+    0.051,
+    0,
+  );
+  box(farewell, milk, 0.078, 0.326, 0.032, 0.402, 0.104, 0.022);
+  bake(farewell);
   const flag = signalFlag(moving);
   const plank = group(moving, 55.96, 0.184, Z);
   for (let i = 0; i < 7; i++) box(plank, i % 2 ? sand : teak, i * 0.25, 0, 0, 0.246, 0.109, 2.03);
@@ -661,10 +719,16 @@ export function archipelago(scene) {
   const shore = group(land);
   for (const k of [...land.children]) if (!plots.includes(k) && k !== shore) shore.attach(k);
   bake(shore);
+  const bank = buildBank(root, moving, house, spruceTree);
+  fringes(
+    root,
+    spits.filter((q) => !q.west),
+  );
 
   function update(g, t, x, z, width) {
     const p = g.port;
     flutter(t);
+    bank(g, t);
     yard.update(g, t);
     const across = viewAcross(g);
     for (const [i, h] of horns.entries()) {
@@ -753,31 +817,15 @@ export function archipelago(scene) {
       bird.flap(t + i, c.walk || hop > 0.044 || jump > 0.59);
       shadeSpots[i].position.set(c.x, ground + 0.03, c.z);
     });
-    flying.forEach((bird, i) => {
-      const v = (t * 0.092 + i * 0.061) % 1;
-      if (across) {
-        bird.root.visible = true;
-        const u = (t * 0.059 + i * 0.039) % 1;
-        bird.root.position.set(
-          x - 14 + (u - 0.5) * 49 + (across === 3 ? 25 : 0),
-          8.29 + 0.79 * Math.sin(i * 4.58 + t * 0.74),
-          z + 14 + i * 0.6,
-        );
-        bird.root.rotation.y = 1.57;
-        bird.flap(t * 0.58 + 0.18 * i, true);
-        return;
-      }
-      bird.root.visible = x > 6 && width > 7 && z > -27;
-      bird.root.position.set(
-        1.1 * x - 5 + (v - 0.5) * Math.max(36, width * 1.7),
-        3.49 + deck(x, z) + 0.46 * Math.cos(t * 2 + i),
-        z - 4.1 + 1.44 * Math.sin(i * 3.4 + t * 0.674),
-      );
-      bird.root.rotation.y = 1.556;
-      bird.flap(t * 0.58 + i, true);
-    });
+    flying.forEach((bird, i) => placeBird(bird, t, i));
     const pos = ferry(g);
     ferryboat.visible = g.phase !== 'walk';
+    farewell.visible = g.phase === 'sail' && g.folk.letter === 5 && g.age < 4.64;
+    if (farewell.visible) {
+      farewell.position.set(44.43 - 0.45 * g.age, g.water * 0.513 - 0.468 + 0.054 * Math.sin(t * 5), 0.38);
+      farewell.rotation.z = 0.137 * Math.sin(t * 3.6);
+      farewell.scale.setScalar(1 - smooth((g.age - 3.21) / 1.43));
+    }
     ferryboat.position.set(pos.x, 0.016 * Math.sin(t * 3.627), pos.z);
     ferryboat.rotation.z = 0.013 * Math.sin(t * 3.3);
     flag.visible = ferryboat.visible && p.finished[2];

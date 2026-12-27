@@ -1,3 +1,5 @@
+import { leaveSail } from './neighbours.js';
+import { MARKET, JOIN, coastClear, eastern, sideWalk } from './shore.js';
 import {
   boardingSlide,
   makeTram,
@@ -31,7 +33,7 @@ export const INSPECT = 6.7,
   HOME = 9.6;
 const point = (x, z) => ({ x, z: z + Z });
 export const nodes = [
-  { ...point(0, 0), name: 'Рыночная площадь' },
+  { ...point(MARKET, 0), name: 'Рыночная площадь' },
   { ...point(17, 0), name: 'Рыбацкая слобода' },
   { ...point(17, -17), name: 'Ветряная коса', job: 0 },
   { ...point(38, -17), name: 'Три колокола', job: 1 },
@@ -68,8 +70,7 @@ export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (a, items) => items.reduce((j, p, i) => (distance(a, p) < distance(a, items[j]) ? i : j), 0);
 export const sector = (d) => nearest(d, nodes);
 export const isPort = (g) =>
-  ['signal', 'port', 'sail', 'rescue', 'sailhome'].includes(g.phase) ||
-  (g.phase === 'walk' && g.dog.x > 5.81);
+  ['signal', 'port', 'sail', 'rescue', 'sailhome'].includes(g.phase) || (g.phase === 'walk' && eastern(g));
 export const onBoard = (g) => ['sail', 'sailhome'].includes(g.phase);
 
 export function createPort() {
@@ -101,10 +102,15 @@ export function createPort() {
   };
 }
 export function passable(x, z, walk = false) {
-  if (x <= 5.81) return false;
-  if (nodes.slice(1).some((n) => Math.abs(x - n.x) <= 6.13 && Math.abs(z - n.z) <= 4.83)) return true;
+  if (sideWalk(x, z)) return true;
+  if (x < 27.8 && z > -14.45 && z < 9.5 && (x < 10.85 || z > -6.21)) {
+    if (coastClear(x, z)) return true;
+    if (x < 15.4 || (x > 18.6 && (x < 21 || Math.abs(z - Z) > 1.56))) return false;
+  }
+  if (nodes.slice(2).some((n) => Math.abs(x - n.x) <= 6.13 && Math.abs(z - n.z) <= 4.83)) return true;
   if (walk && x > 43 && x < 57 && Math.abs(z - Z) <= 1.44) return true;
   return links.some(([i, j]) => {
+    if (!i) return false;
     const a = nodes[i],
       b = nodes[j];
     if (a.x === b.x) return Math.abs(x - a.x) <= 1.6 && z >= Math.min(a.z, b.z) && z <= Math.max(a.z, b.z);
@@ -153,20 +159,30 @@ export function portMove(g, x, z, dt) {
     // Slide past the main buildings without losing the dog behind a roof.
     if (u > 10 && solids.some(([cx, cz, w, h]) => Math.abs(u - cx) < w && Math.abs(v - cz) < h)) return false;
     if (v > 13 && u < 24 && !yardClear(g, u, v)) return false;
-    if (g.phase === 'port' && u <= 5.81) return u >= -5.81 && v >= -3.55 && v <= 4.25;
-    if (g.phase === 'walk' && u <= 5.81) return v >= -3.55 && v <= 4.25;
+    if (u <= JOIN) return coastClear(u, v);
+    if (v < -20 && sideWalk(u, v)) return true;
     if (v < -20 || (v < -16 && Math.abs(u - 27.5) < 3)) return tramClear(p.tram, u, v);
     return passable(u, v, g.phase === 'walk');
   };
   const x0 = d.x,
     z0 = d.z;
-  if (valid(d.x + x * step, d.z)) d.x += x * step;
-  if (valid(d.x, d.z + z * step)) d.z += z * step;
-  else if (onLine(d) && Math.abs(x) < 0.1) {
-    const shift = boardingSlide(p.tram, d, z * step);
-    if (shift && valid(d.x + shift, d.z)) d.x += shift;
+  const pieces = Math.max(1, Math.ceil((step * len) / 0.09));
+  for (let k = 0; k < pieces; k++) {
+    if (valid(d.x + (x * step) / pieces, d.z)) d.x += (x * step) / pieces;
+    if (valid(d.x, d.z + (z * step) / pieces)) d.z += (z * step) / pieces;
+    else if (onLine(d) && Math.abs(x) < 0.1) {
+      const shift = boardingSlide(p.tram, d, z * step);
+      if (shift && valid(d.x + shift, d.z)) d.x += shift;
+    }
   }
+  p.leadX = (p.leadX || 0) + ((d.x - x0) / (dt * 4.75) - (p.leadX || 0)) * (1 - Math.exp(-dt * 5.2));
+  p.leadZ = (p.leadZ || 0) + ((d.z - z0) / (dt * 4.75) - (p.leadZ || 0)) * (1 - Math.exp(-dt * 4.2));
   const speed = distance(d, { x: x0, z: z0 }) / (dt * 4.75);
+  if (g.phase === 'walk' && d.x <= JOIN) {
+    d.x -= MARKET;
+    p.east = false;
+    for (const q of g.tracks) q.x -= MARKET;
+  }
   d.speed += (speed - d.speed) * 0.27;
   d.gait += dt * 15 * d.speed;
   if (len > 0.01 || g.time - g.lastBark < 0.25) turn(d, len > 0.01 ? Math.atan2(x, z) : g.face);
@@ -332,6 +348,7 @@ export function portBark(g) {
   }
   if (t.at === mooring) {
     p.from = { ...d };
+    leaveSail(g);
     g.enter('sail');
     g.emit('horn', d);
     return;
@@ -481,7 +498,12 @@ export function portTick(g, x, z, dt) {
   if (p.selected >= 0 && g.time - p.stamp > 0.31 && (Math.hypot(x, z) > 0.1 || p.departure > 0))
     p.departure = Math.min(1, p.departure + dt * 2.7);
   watchShore(g, x, z, dt);
-  portMove(g, x, z, dt);
+  if (g.folk.letter === 2 && g.time - g.folk.mark < 0.34 && Math.hypot(x, z) < 0.06 && !g.folk.dropped) {
+    const yaw = g.dog.yaw;
+    portMove(g, 0, 0.42, dt);
+    g.dog.yaw = yaw;
+    turn(g.dog, Math.PI);
+  } else portMove(g, x, z, dt);
   tramTick(g, dt);
   // Follow the landing a little farther ahead on the descent. Holding
   // still keeps the last composition, in particular on a touch release.
@@ -586,6 +608,13 @@ export function portHint(g) {
       return p.listening ? 'Послушай ещё раз' : 'На бис  ·  ' + p.correct + ' / ' + patterns[p.round].length;
     if (close) return 'Ещё один рисунок? Гавкни у колокола';
   }
+  if (d.x < 11.15 && d.z > -14.45) {
+    if (d.x < JOIN && d.z < -2.9) return 'К открытой калитке  ↓';
+    if (d.x < JOIN) return '↑ Через сад     Вдоль воды →';
+    if (d.z < 0.3 && d.x < -6.8 && d.z > -8.9) return 'По садовой тропе  ↑';
+    if (d.z < 0.3 && d.x > 3.1) return 'К эллингу  ↓';
+    return d.z < -4.2 ? 'К слободе через сады  →' : 'Рыбацкая слобода  →';
+  }
   if (g.phase === 'walk') return sector(d) === 0 ? '←  К площади' : nodes[sector(d)].name;
   const path = route(g),
     n = nodes[path[0]];
@@ -597,6 +626,10 @@ export function portHint(g) {
     const to = nodes[path[1]];
     const horizontal = n.z === to.z;
     const align = horizontal ? n.z - d.z : n.x - d.x;
+    if (path[0] === 1 && Math.abs(align) > 1.54) {
+      if (!horizontal) return (to.z < Z ? 'К мельнице' : 'К верфи') + '  ' + arrow(align, 0);
+      return d.z < Z ? 'Ниже, к парому  ↓' : 'Выше, к парому  ↑';
+    }
     if (Math.abs(align) > 1.54)
       return 'К середине причала  ' + (horizontal ? arrow(0, align) : arrow(align, 0));
     return nodes[path.at(-1)].name + '  ' + arrow(to.x - d.x, to.z - d.z);

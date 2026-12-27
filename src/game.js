@@ -1,8 +1,9 @@
+import { MARKET } from './shore.js';
 import { answerBark } from './reactions.js';
 import { waiting } from './waiting.js';
-import { BAKER, tickBakery } from './market.js';
+import { BAKER, tickBakery, bakerPose } from './market.js';
 import { neighbours, neighboursTick, help, neighbourHint } from './neighbours.js';
-import { createPort, isPort, portHint, portTick, portBark } from './port.js';
+import { createPort, isPort, portHint, portTick, portBark, portTarget, hears } from './port.js';
 import { locked, stepStory, storyHint, callStation, highWater } from './story.js';
 import { STATION, confine, exploreBark, townHint, tickPhoto, isWest, leaveTracks } from './town.js';
 import { clamp, mix } from './math.js';
@@ -72,7 +73,7 @@ export class Harbour {
       this.folk.cat = 0;
       this.folk.kit = neighbours().kit;
     }
-    if (this.folk.letter < 5) this.folk.letter = 0;
+    this.port.east = false;
     this.viewed = false;
     this.water = 0.36;
     this.trail = null;
@@ -85,6 +86,10 @@ export class Harbour {
     this.events.push({ type, x: at.x, z: at.z, ...(at.id && { id: at.id }), ...detail });
   }
   enter(phase) {
+    if (phase === 'signal') {
+      this.dog.x += MARKET;
+      for (const q of this.tracks) q.x += MARKET;
+    }
     this.phase = phase;
     this.age = 0;
     this.hintTime = 0;
@@ -114,7 +119,11 @@ export class Harbour {
   }
 
   get canCallBaker() {
-    return this.phase === 'call' && distance(this.dog, this.baker) <= RANGE;
+    return (
+      this.phase === 'call' &&
+      (distance(this.dog, this.baker) <= RANGE ||
+        (this.bakery.chase != null && distance(this.dog, bakerPose(this)) <= 2.46))
+    );
   }
 
   get message() {
@@ -150,7 +159,7 @@ export class Harbour {
 
   bark() {
     if (this.trail || this.time - this.lastBark < 0.09 || locked(this) || this.phase === 'arrival') return;
-    if (help(this)) return;
+    if ((!isPort(this) || !hears(this, portTarget(this))) && help(this)) return;
     if (isPort(this)) return portBark(this);
     if (callStation(this)) return;
     if (this.phase === 'threshold') {
@@ -360,6 +369,7 @@ export class Harbour {
   }
 
   bringBath() {
+    if (this.phase === 'signal') this.dog.x -= MARKET;
     this.enter('arrival');
     this.houses.push({ ...house('bath', 0, 'arrival'), z: 4.5 });
   }

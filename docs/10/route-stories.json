@@ -1,0 +1,361 @@
+{
+  "version": "0.10.0",
+  "stories": true,
+  "ridge": false,
+  "tram": false,
+  "gaps": [
+    2.717,
+    75.35,
+    2.783,
+    33.433,
+    2.267,
+    12.817,
+    0.183
+  ],
+  "takeoverSeconds": 52.283,
+  "simulationSeconds": 186.383,
+  "lockedSeconds": 49.767,
+  "barkInputs": 29,
+  "movingHouses": 8,
+  "millAndBells": 8,
+  "gapKioskToBath": 111.567,
+  "knocksBeforeWin": [
+    {
+      "phase": "wake",
+      "at": 1.15
+    },
+    {
+      "phase": "wake",
+      "at": 1.583
+    },
+    {
+      "phase": "call",
+      "at": 16.583
+    },
+    {
+      "phase": "return",
+      "at": 17.017
+    },
+    {
+      "phase": "port",
+      "at": 89.25
+    },
+    {
+      "phase": "port",
+      "at": 89.683
+    },
+    {
+      "phase": "lookout",
+      "at": 155.55
+    },
+    {
+      "phase": "lookout",
+      "at": 155.983
+    },
+    {
+      "phase": "reply",
+      "at": 172.517
+    },
+    {
+      "phase": "reply",
+      "at": 172.933
+    }
+  ],
+  "phases": {
+    "wake": {
+      "seconds": 5.867,
+      "lockedSeconds": 5.867,
+      "barks": 0
+    },
+    "call": {
+      "seconds": 11.05,
+      "lockedSeconds": 0,
+      "barks": 3
+    },
+    "return": {
+      "seconds": 1.5,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "herd": {
+      "seconds": 7.85,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "signal": {
+      "seconds": 6.717,
+      "lockedSeconds": 6.717,
+      "barks": 0
+    },
+    "port": {
+      "seconds": 89.983,
+      "lockedSeconds": 0,
+      "barks": 16
+    },
+    "sail": {
+      "seconds": 7.617,
+      "lockedSeconds": 7.617,
+      "barks": 0
+    },
+    "rescue": {
+      "seconds": 6.533,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "sailhome": {
+      "seconds": 9.6,
+      "lockedSeconds": 9.6,
+      "barks": 0
+    },
+    "arrival": {
+      "seconds": 1.35,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "bath": {
+      "seconds": 4.967,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "lookout": {
+      "seconds": 4.117,
+      "lockedSeconds": 4.117,
+      "barks": 0
+    },
+    "back": {
+      "seconds": 3.083,
+      "lockedSeconds": 3.083,
+      "barks": 0
+    },
+    "homeward": {
+      "seconds": 11.6,
+      "lockedSeconds": 0,
+      "barks": 4
+    },
+    "reply": {
+      "seconds": 3.283,
+      "lockedSeconds": 3.283,
+      "barks": 0
+    },
+    "threshold": {
+      "seconds": 1.783,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "board": {
+      "seconds": 3.117,
+      "lockedSeconds": 3.117,
+      "barks": 0
+    },
+    "voyage": {
+      "seconds": 6.367,
+      "lockedSeconds": 6.367,
+      "barks": 0
+    }
+  },
+  "barks": [
+    {
+      "at": 9.383,
+      "phase": "call",
+      "activity": "call",
+      "x": -13.8,
+      "z": 0.73
+    },
+    {
+      "at": 14.233,
+      "phase": "call",
+      "activity": "call",
+      "x": -13.8,
+      "z": 2.55
+    },
+    {
+      "at": 16.917,
+      "phase": "call",
+      "activity": "call",
+      "x": -3.27,
+      "z": 2.55
+    },
+    {
+      "at": 19,
+      "phase": "herd",
+      "activity": "herd",
+      "x": -3.27,
+      "z": 2.55
+    },
+    {
+      "at": 21.717,
+      "phase": "herd",
+      "activity": "herd",
+      "x": 1.48,
+      "z": 2.55
+    },
+    {
+      "at": 44.383,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 13.98,
+      "z": -13.09
+    },
+    {
+      "at": 46.233,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 46.7,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 59.1,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.12,
+      "z": -15.31
+    },
+    {
+      "at": 61.2,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.88,
+      "z": -15.31
+    },
+    {
+      "at": 68.483,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 38,
+      "z": -15.31
+    },
+    {
+      "at": 69.767,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.12,
+      "z": -15.31
+    },
+    {
+      "at": 71.867,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.88,
+      "z": -15.31
+    },
+    {
+      "at": 81.117,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 34.83,
+      "z": 17.42
+    },
+    {
+      "at": 82.683,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 36.79,
+      "z": 22.26
+    },
+    {
+      "at": 83.933,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 40.49,
+      "z": 22.62
+    },
+    {
+      "at": 91.867,
+      "phase": "port",
+      "activity": "Старая верфь",
+      "x": 12.45,
+      "z": 17.49
+    },
+    {
+      "at": 97.067,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 20.48,
+      "z": 16.15
+    },
+    {
+      "at": 99.85,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 22.36,
+      "z": 22.01
+    },
+    {
+      "at": 111.917,
+      "phase": "port",
+      "activity": "Красный парус",
+      "x": 7.24,
+      "z": 0.57
+    },
+    {
+      "at": 122.967,
+      "phase": "port",
+      "activity": "Паром",
+      "x": 42.39,
+      "z": 2.55
+    },
+    {
+      "at": 133.283,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 65.56,
+      "z": 2.55
+    },
+    {
+      "at": 135.55,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 60.69,
+      "z": 4.9
+    },
+    {
+      "at": 148.367,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 148.55,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 161.4,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": 5.24,
+      "z": 0.75
+    },
+    {
+      "at": 165.867,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -9.56,
+      "z": 2.55
+    },
+    {
+      "at": 169.95,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -23.18,
+      "z": 2.55
+    },
+    {
+      "at": 171.833,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -26.98,
+      "z": 2.55
+    }
+  ]
+}

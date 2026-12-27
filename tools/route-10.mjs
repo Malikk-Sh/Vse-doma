@@ -1,11 +1,11 @@
-// Stage 09. The default route is still the north-first comparison run from 07.
-// node tools/route-09.mjs [--stories] [--ridge] [--tram]. Simulation time only, including explicit waits.
+// Stage 10. The default route is still the north-first comparison run from 07.
+// node tools/route-10.mjs [--stories] [--ridge] [--tram]. Simulation time only, including explicit waits.
 import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
 import { locked } from '../src/story.js';
 import { trumpets } from '../src/lookout.js';
 import { Z, nodes, route } from '../src/port.js';
-import { floats } from '../src/neighbours.js';
+import { cloth, lower, upper } from '../src/shore.js';
 import { run, wait, bark, lastRide, mill, bells, crane, birds, cape } from '../tests/port-route.js';
 
 const tram = process.argv.includes('--tram');
@@ -76,7 +76,7 @@ until(g, 'signal');
 
 // Сначала северный путь, затем южный.
 until(g, 'port');
-run(g, 17, Z);
+for (const [x, z] of (ridge ? upper : lower).slice(1)) run(g, x, z);
 // The scenic run listens to both banks, then chooses the descent from
 // the mill. Visit the watch house before the birds and bells.
 const order = ridge ? [2, 1, 4, 5, 6, 3, 6] : [2, 3, 6, 5, 4, 1, 6];
@@ -112,15 +112,17 @@ for (const i of order) {
 // Переправа и баня
 if (stories) {
   if (ridge) run(g, 17, Z);
-  activity = 'Письмо';
+  activity = 'Красный парус';
   run(g, 22, Z);
+  wait(g, 0.57);
+  run(g, cloth.x, Z);
+  run(g, cloth.x, cloth.z + 0.207);
   bark(g);
-  for (const x of floats) {
-    run(g, x, Z);
-    for (let j = 0; j < 260 && !g.message.includes('Сейчас'); j++) g.tick();
-    bark(g);
-  }
-  wait(g, 1.53);
+  assert.equal(g.folk.letter, 2);
+  wait(g, 0.22);
+  run(g, cloth.x, Z);
+  run(g, 22, Z);
+  wait(g, 2.68);
   assert.equal(g.folk.letter, 5);
 }
 activity = 'Паром';
@@ -166,7 +168,7 @@ const mechanisms = byType(['Ветряная коса', 'Три колокола
 const round = (t) => +t.toFixed(3);
 const seconds = Object.values(phases).reduce((s, v) => s + v.locked, 0) * DT;
 const report = {
-  version: '0.9.0',
+  version: '0.10.0',
   stories,
   ridge,
   tram,

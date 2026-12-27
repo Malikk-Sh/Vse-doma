@@ -1,0 +1,17 @@
+{
+  old: { main: 1061.4375, tram: 0, cape: 116.25, total: 1177.6875 },
+  now: { main: 1554.8125, tram: 25.6875, cape: 150.75, total: 1731.25 },
+  growth: 47.00419253834316,
+  lower: {
+    shortest: 35,
+    seconds: 7.368421052631579,
+    route: 35.288665504118896,
+    height: 0
+  },
+  upper: {
+    shortest: 46.51650429449558,
+    seconds: 9.792948272525386,
+    route: 53.29250007209086,
+    height: 1.98
+  }
+}
