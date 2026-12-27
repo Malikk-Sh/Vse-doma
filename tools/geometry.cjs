@@ -1,0 +1,97 @@
+// Optional development check. Bootstrap an unmodified scene in Chromium and
+// count unique CPU-side typed arrays retained by the scene's meshes, including
+// hidden objects and index buffers. Excludes GPU copies, textures and audio.
+const { chromium } = require('playwright');
+const { buildSync } = require('esbuild');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const assert = require('node:assert/strict');
+const view = readFileSync('src/view.js', 'utf8');
+const selector = 'return { render, onEvent, dispose };';
+assert.ok(view.includes(selector), 'Update the diagnostic when the view interface changes');
+const js = buildSync({
+  stdin: {
+    resolveDir: join(process.cwd(), 'src'),
+    contents:
+      view.replace(selector, 'return {render, scene, renderer};') +
+      `
+    import {Harbour} from './game.js';
+    // Mix indexed geometry with a triangle list. Flatten only this test
+    // fixture and compare every corner, including hard edges and colour seams.
+    function fixture(flat) {
+      const root = new T.Group();
+      root.position.set(1,2,-3);
+      for (let i=0;i<3;i++) {
+        const cube = new T.BoxGeometry(1,1,1);
+        const part = shape(root,flat || i===1 ? cube.toNonIndexed() : cube,
+          [0xe63312,0x1db1ab,0xffd600][i],i,0,0);
+        part.scale.set(1,i+1,0.73);
+        part.rotation.y=0.82*i;
+      }
+      return bake(root).children[0].geometry;
+    }
+    const shared=fixture(false), expanded=fixture(true);
+    if(shared.attributes.position.count!==84 || shared.index?.count!==108)
+      throw Error('Unexpected shared vertex or triangle count');
+    const actual=shared.toNonIndexed(), reference=expanded.toNonIndexed();
+    for(const key of ['position','normal','color','uv']){
+      const a=actual.attributes[key].array,b=reference.attributes[key].array;
+      if(a.length!==b.length || !a.every((v,i)=>v===b[i]))
+        throw Error('Triangle corner mismatch in '+key);
+    }
+    const canvas=document.createElement('canvas');
+    document.body.style.margin=0;
+    canvas.style.width='844px';
+    canvas.style.height='390px';
+    document.body.appendChild(canvas);
+    const rig=createView(canvas);
+    const g=new Harbour('quay');
+    g.enter('port');g.age=3;
+    g.water=.656;
+    const shots={};
+    for(const [name,x,z] of [['village',17,2.55],['ramp',17,-5.95],['ridge',27.5,-14.45],['descent',38,-6]]){
+      Object.assign(g.dog,{x,z});
+      g.port.descent=name==='descent'?1:0;
+      rig.render(g,false,34,1);
+      const {triangles,calls}=rig.renderer.info.render;
+      shots[name]={triangles,calls};
+    }
+    const buffers=new Set();
+    let vertices=0,bytes=0,triangles=0;
+    rig.scene.traverse(m=>{
+      const geo=m.geometry;
+      if(!geo || buffers.has(geo.attributes.position.array.buffer))return;
+      vertices+=geo.attributes.position.count;
+      if(m.isMesh)triangles+=(geo.index?.count??geo.attributes.position.count)/3;
+      for(const a of [geo.index,...Object.values(geo.attributes)]){
+        if(!a || buffers.has(a.array.buffer))continue;
+        buffers.add(a.array.buffer);
+        bytes+=a.array.buffer.byteLength;
+      }
+    });
+    window.result={bytes,vertices,triangles,shots};
+  `,
+  },
+  bundle: true,
+  write: false,
+  loader: { '.webp': 'dataurl', '.mp3': 'dataurl' },
+}).outputFiles[0].text;
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addScriptTag({ content: js });
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify(await page.evaluate(() => window.result), null, 2));
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

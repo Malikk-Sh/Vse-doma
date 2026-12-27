@@ -175,6 +175,11 @@ export function yardPose(g) {
     u = move ? Math.min(1, a / move.duration) : 0;
   const stride = Math.sin(u * tau * 1.5);
   const ret = stage === 'returning';
+  // The signalwoman hears the trumpet across the bay. Lower the glove,
+  // turn towards the high road, then lift it as the crane answers.
+  const call = stage === 'cargo' && g.port.survey?.job === 2 ? g.port.survey.age : 0;
+  const facing = smooth((call - 0.39) / 0.47);
+  const greet = 1 - smooth((call - 0.32) / 0.21) + smooth((call - 0.76) / 0.29);
   const hurry = ret ? smooth(a / 1.51) : pose.closed ? 1 : 0;
   const inside = ret ? smooth((a - 1.31) / 0.41) : pose.closed ? 1 : 0;
   const snag = ret ? smooth((a - 1.53) / 0.18) * (1 - smooth((a - 1.79) / 0.145)) : 0;
@@ -196,8 +201,8 @@ export function yardPose(g) {
       x: mix(14.34, foundation.x - 0.46, hurry),
       z: mix(16.29, foundation.z + 1.28, hurry) - 0.57 * inside,
       height: 0.164 * inside,
-      yaw: (Math.PI / 2) * (hurry + inside),
-      wave: 1.18 * (1 - smooth(hurry / 0.23)),
+      yaw: (Math.PI / 2) * (hurry + inside) + 2.81 * facing,
+      wave: 1.18 * greet * (1 - smooth(hurry / 0.23)),
       walk: ret && inside < 1 ? 1 : 0,
       visible: inside < 1,
     },

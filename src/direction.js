@@ -1,3 +1,5 @@
+import { viewAcross, reveal, trumpets } from './lookout.js';
+import { deck } from './terrain.js';
 import { isPort, Z, INSPECT, ferry, sector, nodes } from './port.js';
 import { mix } from './math.js';
 import { smooth } from './motion.js';
@@ -198,6 +200,7 @@ function blendShots(from, to, t) {
 }
 export function cameraMask(g) {
   const a = g.age;
+  if (g.port?.survey) return 1 - smooth(Math.abs(g.port.survey.age - reveal) / 0.18);
   if (g.phase === 'signal') return smooth((g.age - INSPECT + 0.54) / 0.54);
   if (g.phase === 'port') return 1 - smooth(g.age / 0.56);
   if (g.phase === 'sailhome') return 1 - smooth(Math.abs(g.age - 4.4) / 0.398);
@@ -231,13 +234,15 @@ export function eastCamera(g, aspect, base) {
       const u = smooth(a / 4.66);
       return blendShots(
         base ?? frame(0, 0.26, -4.7, 0.592, 0, 13.47, 8.69),
-        frame(36, 1.08, Z, 0.78, -0.31, 46, 34),
+        frame(32.9, 1.45, -1.78, 0.579, -0.341, 44, 30),
         u,
       );
     }
     const u = smooth((a - 4.26) / 2.52);
     return frame(62.65 + 0.37 * u, 1.43, Z, 0.244 + 0.125 * u, -0.442 + 0.244 * u, 12 - 5 * u, 7.23 - 2 * u);
   }
+  const bank = viewAcross(g);
+  if (bank) return acrossCamera(bank, aspect);
   const normal = frame(
     rail(d.x, [0, 17, 38, 61]),
     0.78,
@@ -292,12 +297,36 @@ export function eastCamera(g, aspect, base) {
   // boundary is a gameplay query, not a cut or a change of focal length.
   const tower = 1 - smooth((Math.hypot(d.x - nodes[3].x, d.z - nodes[3].z) - 5.85) / 5.52);
   const weight = mix(0.41 + 0.16 * tall, 0.227, tower);
-  normal.y += 0.48 * tall;
+  normal.y += 0.48 * tall + deck(d.x, d.z);
   normal.h = Math.max(10.47, (15.09 - mix(5.71, 4.19, tower) * tall) / aspect);
   normal.x = mix(normal.x, d.x, weight * (0.35 + 0.65 * tall));
   normal.z = mix(normal.z, d.z - 0.56, 0.257);
   normal.pitch = 0.603 + 0.061 * tall;
   normal.yaw = 0.034 * Math.sin(0.146 * normal.x);
+  // Open the skyline from the fishing village, then settle back into a
+  // level, north-facing puzzle view before reaching the first vane.
+  const approach =
+    smooth((2.41 - d.z) / 4.21) *
+    smooth((d.z + 11.9) / 6.7) *
+    smooth((6.3 - Math.min(Math.abs(17 - d.x), Math.abs(38 - d.x))) / 3.7);
+  if (approach && d.x > 9) {
+    const left = d.x < 27.5;
+    const k = approach,
+      down = p.descent;
+    blendShots(
+      normal,
+      frame(
+        (left ? 17 : 38) + (left ? 1.18 : -0.91) * (1 - 0.18 * tall),
+        2.24 + deck(d.x, d.z) * 0.38 - 0.62 * down,
+        d.z - 4.18 + 2.68 * down,
+        0.234 + 0.184 * tall + 0.18 * down,
+        mix(left ? 0.298 : -0.255, left ? -0.156 : 0.026, tall),
+        15.08 - 5.67 * tall,
+        12.42 - 0.59 * down,
+      ),
+      k,
+    );
+  }
   if (g.phase === 'port' && Math.abs(d.x - 17) < 10 && d.z > 11) {
     const k = smooth((d.z - 11) / 4) * smooth((10 - Math.abs(d.x - 17)) / 4);
     blendShots(
@@ -316,6 +345,7 @@ export function eastCamera(g, aspect, base) {
         frame(17.91, 1.76, 21.98, 0.365, -0.23, 10.77, 6.54),
         frame(41.81, 0.842, 17.684, 0.436, d.x < 42 ? 0.91 : -0.91, 7.44, 5.166),
       ][p.selected];
+      look.y += deck(n.x, n.z);
       const q = smooth((t - 0.05) / 0.93) * (1 - smooth((t - 2.39) / 1.15)) * (1 - smooth(p.departure));
       return blendShots(normal, look, q);
     }
@@ -366,5 +396,27 @@ export function porchShot(aspect) {
     pitch: 0.292 - upright * 0.017,
     yaw: 0.147 - upright * 0.124,
     h: Math.max(4.22, (4.94 - upright * 0.58) / aspect),
+  };
+}
+
+// Both views look down the long axis of a trumpet from the ridge. Keep
+// the eye fixed on rotation of the phone so the roofs stay below the hook.
+export function acrossCamera(job, aspect) {
+  const yard = job === 2;
+  const x = yard ? 16.3 : 39.05,
+    z = 17.6;
+  const eye = trumpets[yard ? 0 : 1];
+  const dx = eye.x - x,
+    dz = eye.z - 0.05 - z;
+  const y = 1.12,
+    dy = 7.21;
+  return {
+    x,
+    y,
+    z,
+    yaw: Math.atan2(dx, dz),
+    pitch: Math.atan2(dy, Math.hypot(dx, dz)),
+    distance: Math.hypot(dx, dy, dz),
+    h: Math.max(12.16, 12.92 / aspect),
   };
 }

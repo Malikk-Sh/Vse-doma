@@ -1,0 +1,4 @@
+Keyboard, mouse, multitouch, focus, rotation, migration, reopen, cancel, restart, skip, ending and stroll passed
+Canvas Legacy checkpoint, keyboard approach, tap, pause, rotation, drag, mouse, pin and reload passed offline.
+WebGL2 Legacy checkpoint, keyboard approach, tap, pause, rotation, drag, mouse, pin and reload passed offline.
+Offline HTML WebGL2 start, skip, cancel, keyboard, network and error checks passed.

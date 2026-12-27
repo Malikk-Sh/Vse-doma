@@ -1,3 +1,5 @@
+import { footing } from '../terrain.js';
+import { smooth } from '../motion.js';
 import { media } from '../media.js';
 import { seaWeather } from '../neighbours.js';
 import { bridges, onPorch } from '../town.js';
@@ -35,6 +37,7 @@ export function mixer(files, browser) {
     paused = false,
     pending = false,
     disabled = false;
+  let lastBlock, lastRamp;
   let previous, lastPhase, lastStep, lastGull, lastBark, heardPier, duckUntil, heel, barkIndex;
   const beds = {},
     samples = {},
@@ -61,8 +64,8 @@ export function mixer(files, browser) {
   }
   function enable(resuming = false) {
     if (disabled || !browser.AudioContext) return;
-    // A restart from the title may be the first gesture. Its confirmation
-    // still owns the pause until the dialog's asynchronous close event.
+    // Remember a first gesture during a pause, even if the app is still
+    // hidden when the user confirms a restart.
     pending = paused;
     if (paused) return;
     if (!context) {
@@ -94,7 +97,16 @@ export function mixer(files, browser) {
         const el = new browser.Audio(media('rain.mp3'));
         el.loop = true;
         el.playsInline = true;
-        beds.rain = { el, ...bed(context.createMediaElementSource(el)) };
+        // Two views of one field recording and one playback clock. A
+        // broad band of the rain supplies gusts without the sharp droplets.
+        const rain = context.createMediaElementSource(el);
+        const air = context.createBiquadFilter();
+        air.type = 'bandpass';
+        air.frequency.value = 690;
+        air.Q.value = 0.62;
+        rain.connect(air);
+        beds.air = bed(air);
+        beds.rain = { el, ...bed(rain) };
       } catch {
         /* A missing stream must not break effects or input. */
       }
@@ -112,6 +124,7 @@ export function mixer(files, browser) {
     keys.reset();
     lastPhase = null;
     lastStep = heel = barkIndex = 0;
+    lastBlock = lastRamp = -10;
     lastGull = -22;
     lastBark = duckUntil = -1;
     heardPier = false;
@@ -175,6 +188,13 @@ export function mixer(files, browser) {
     if (e.type === 'safe') play('bell', far * 0.3, pan, 1, { delay: 0.11 });
   }
 
+  // Same pulley heard across the basin, then again at the foot of the
+  // slope. The short timber tail belongs to the load coming to rest.
+  function block(pan, power, cutoff) {
+    play('rope', power, pan, 0.89, { offset: 0.43, length: 0.52, lowpass: cutoff });
+    play('board', power * 1.28, pan, 0.74, { delay: 0.46, length: 0.23, lowpass: cutoff });
+  }
+
   function event(e, g) {
     if (!context || paused) return;
     begin(g);
@@ -196,6 +216,15 @@ export function mixer(files, browser) {
       const pitch = barkRates[barkIndex++ % barkRates.length];
       play(soft || quick ? 'answer' : 'bark', volume, 0, pitch * (soft ? 0.93 : quick ? 1.12 : 1));
       lastBark = g.time;
+    } else if (e.type === 'distant') {
+      // The reverse shot places the crane at screen right, the nest at left.
+      if (e.job === 2) {
+        block(0.37, 0.23, 2140);
+        lastBlock = g.time;
+      } else {
+        play('gull', 0.187, -0.4, e.lit ? 0.93 : 1.04, { lowpass: 3080 });
+        lastGull = g.time;
+      }
     } else if (e.type === 'crate') {
       // Rope fibre sliding, then a short knock as the crate settles.
       play('rope', far * 0.43, pan, 0.78, { offset: 0.68, length: 0.36 });
@@ -224,10 +253,33 @@ export function mixer(files, browser) {
     begin(g);
     const pair = g.time < duckUntil || pairInProgress(g);
     const dog = g.dog;
+    const port = (g.phase === 'port' || g.phase === 'walk') && dog.x > 8;
+    const { wind, pitch, climb } = footing(dog);
+    const exposed = port ? wind : 0;
+    const survey = g.port.survey;
+    const nearYard = 1 - smooth((Math.hypot(dog.x - 11.83, dog.z - 15.81) - 6) / 14);
+    if (
+      port &&
+      !pair &&
+      !survey &&
+      !g.port.finished[2] &&
+      nearYard > 0.09 &&
+      g.time - lastBlock > 6.87 &&
+      g.time - lastBark > 1.8 &&
+      g.port.yard.stage === 'cargo'
+    ) {
+      block((11.83 - dog.x) / 17, 0.051 + 0.117 * nearYard, 1120 + nearYard * 2660);
+      lastBlock = g.time;
+    }
     if (dog.speed > 0.38 && g.time - lastStep > 0.161 && !g.card && !pair) {
       const home = g.phase === 'homeward';
       const timber = home && bridges.some((b) => dog.x > b.left && dog.x < b.right);
-      play('board', 0.188, 0, heel++ % 2 ? 1.182 : 1.066);
+      const stepRate = heel++ % 2 ? 1.182 : 1.066;
+      play('board', 0.188 + 0.035 * Math.abs(climb), 0, stepRate - 0.085 * climb);
+      if (port && pitch > 0.19 && g.time - lastRamp > 2.42) {
+        play('creak', 0.128, 0.13 * climb, 0.87 + 0.11 * climb, { offset: 0.14, length: 0.59 });
+        lastRamp = g.time;
+      }
       if (home && !timber && !onPorch(dog) && heel % 2) {
         play('splash', 0.092, 0, 1.24, { length: 0.19 });
       }
@@ -245,6 +297,7 @@ export function mixer(files, browser) {
       ['call', 'herd', 'port', 'walk'].includes(g.phase) &&
       !g.card &&
       !pair &&
+      !survey &&
       !g.port.inTower
     ) {
       play('gull', 0.17, Math.sin(g.time) * 0.73);
@@ -255,7 +308,10 @@ export function mixer(files, browser) {
       ['reply', 'threshold', 'board'].includes(g.phase) || (g.phase === 'homeward' && onPorch(dog));
     const quiet = g.card || g.phase === 'signal' || sheltered;
     const duck = pair ? 0.45 : 1;
-    const sea = g.phase === 'win' ? 0.13 : quiet ? 0.49 : 1 + weather * 0.58;
+    const sea = g.phase === 'win' ? 0.13 : quiet ? 0.49 : (1 + weather * 0.58) * (1 - 0.61 * exposed);
+    const gust = 0.82 + 0.13 * Math.sin(g.time * 1.06) + 0.05 * Math.sin(g.time * 4.3);
+    const shelter = survey || g.port.listening ? 0.39 : 1;
+    if (beds.air) fade(context, beds.air, 0.438 * exposed * gust * duck * shelter, 0.26, 0.18);
     const rain = Math.max(0, weather - 0.18) * (sheltered ? 0.4 : 1);
     if (beds.sea) fade(context, beds.sea, 0.178 * sea * duck, 0.42, pair ? 0.042 : 0.21);
     if (beds.rain) fade(context, beds.rain, 0.48 * rain * duck, 0.42, pair ? 0.042 : 0.21);

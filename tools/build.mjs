@@ -33,8 +33,8 @@ const html = (await readFile('index.html', 'utf8'))
   .replace('<!-- license -->', () => '<!-- Three.js\n' + license + '-->');
 if (standalone) {
   await mkdir('offline', { recursive: true });
-  await writeFile('offline/Vse-doma-07.html', html);
-  console.log('offline/Vse-doma-07.html • ' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB');
+  await writeFile('offline/Vse-doma-08.html', html);
+  console.log('offline/Vse-doma-08.html • ' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB');
   process.exit(0);
 }
 await mkdir('dist', { recursive: true });
@@ -53,6 +53,7 @@ if (process.argv.includes('--serve')) {
       'portrait',
       'quay',
       'harbour',
+      'ridge',
       'outer',
       'props',
       'west',

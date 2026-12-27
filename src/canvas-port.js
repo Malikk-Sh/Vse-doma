@@ -1,3 +1,7 @@
+import { pennants, flyPennant } from './pennants.js';
+import { deck, slope, RISE, cutter } from './terrain.js';
+import { trumpets, viewAcross } from './lookout.js';
+import { panorama } from './panorama.js';
 import { chickHop } from './reactions.js';
 import { drawLocals } from './canvas-neighbours.js';
 import { yardPose } from './yard.js';
@@ -39,6 +43,15 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   const p = g.port,
     d = g.dog;
   const view = eastCamera(g, w / h);
+  const across = viewAcross(g);
+  if (across) return panorama(ctx, images, g, w, h, t, across, view);
+  if (g.phase === 'signal' && g.age < 4.26) {
+    // Frame both approaches on narrow displays without crossing the end
+    // of the painted bay. The mist covers the last few metres at the edges.
+    const blend = smooth((g.age - 0.71) / 2.38) * smooth((1.1 - w / h) / 0.57);
+    view.x = mix(view.x, 27.5, blend);
+    view.h = mix(view.h, Math.min(view.h, 75), blend);
+  }
   const scale = h / view.h;
   const y = (z, up = 0) => s * z - c * up;
   const px = view.x - (w * 0.5) / scale,
@@ -66,6 +79,20 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   ctx.drawImage(images.quay, -15, -18, 30, 36);
   ctx.drawImage(images.harbour, 4, -20, 36.025, 40);
   ctx.drawImage(images.outer, 40, -20, 36.025, 40);
+  for (const sign of [-1, 1]) {
+    const start = sign === 1 ? 16.5 : 15.42;
+    if (sign === 1 ? py + height < start : py > -start) continue;
+    ctx.save();
+    ctx.scale(1, sign);
+    const mist = ctx.createLinearGradient(0, start, 0, 58);
+    mist.addColorStop(0, 'rgba(133,159,177,0)');
+    mist.addColorStop((19.97 - start) / (58 - start), '#859fb1');
+    mist.addColorStop((23 - start) / (58 - start), 'rgba(133,159,177,.79)');
+    mist.addColorStop(1, '#a4b7c1');
+    ctx.fillStyle = mist;
+    ctx.fillRect(px, start, width, 120);
+    ctx.restore();
+  }
   const ring = (x, z, r, k, color, fill = false) => {
     ctx.beginPath();
     ctx.ellipse(x, z, r, r * k, 0, 0, tau);
@@ -166,6 +193,8 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
       draw(28, 55.96, y(Z, 0.184), 0.091 - gangway(g));
   }
   for (const i of [0, 1]) sprite(1024, i * 288, 256, 288, g.houses[i].x, y(g.houses[i].z), 228);
+  ctx.save();
+  ctx.translate(0, -c * RISE);
   const stream = [{ x: 11.42, z: vanes[0].z }, ...vanes, { x: 22, z: vanes[3].z }];
   ctx.beginPath();
   ctx.moveTo(stream[0].x, y(stream[0].z));
@@ -192,6 +221,15 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     ctx.restore();
     if (p.live === i) flash(v.x, y(v.z, 0.175), 1.2 + 0.22 * Math.sin(5.4 * t));
   });
+  ctx.restore();
+  // Draw the same tacking boat at sea level, never on a ramp.
+  const boat = cutter(t);
+  const heading = ((Math.round((boat.yaw * 8) / tau) % 8) + 8) % 8;
+  ctx.save();
+  ctx.translate(boat.x, y(boat.z, -0.515 + 0.513 * g.water + 0.087 * Math.sin(2.44 * t + 1)));
+  ctx.rotate(-0.07 * Math.sin(t * 1.775 + 1));
+  ctx.drawImage(images.actors, 1280 + 192 * heading, 1504, 192, 160, -96 / 49, -135 / 49, 192 / 49, 160 / 49);
+  ctx.restore();
   for (let i = 0; i < 6; i++) {
     const out = i >= 3;
     if (out ? !p.finished[0] : !p.live) continue;
@@ -210,7 +248,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
       );
   }
   const moving = p.finished[0] ? Math.max(0, g.time - p.millStart) : 0;
-  draw(0, 22.06, y(nodes[2].z - 2.416, 3.67), 0.728 + t * 0.023 + moving * 2.7);
+  draw(0, 22.06, y(nodes[2].z - 2.416, RISE + 3.67), 0.728 + t * 0.023 + moving * 2.7);
   draw(
     29,
     buoy.x,
@@ -222,6 +260,15 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     ctx.globalAlpha = Math.sin(9.15 * beat) ** 2;
     flash(buoy.x, y(buoy.z, 0.8), 2.02);
     ctx.globalAlpha = 1;
+  }
+  ctx.save();
+  ctx.translate(0, -c * RISE);
+  for (const [i, h] of trumpets.entries()) {
+    if (Math.abs(d.x - 27.5) < 9 && d.z < -9) {
+      ctx.globalAlpha = 0.66 + 0.25 * Math.sin(t * 4.92 + i * 3.14);
+      flash(h.x, y(h.z - 0.51, 0.86), 0.79);
+      ctx.globalAlpha = 1;
+    }
   }
   for (const [i, b] of bells.entries()) {
     const win = g.time - p.stamp - i * 0.31;
@@ -238,6 +285,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
       flash(b.x, y(b.z + 0.633), 1.49);
     }
   }
+  ctx.restore();
   // The door, feet and flag are poses of the live model. Keep the centre
   // of mass on the simulation curve even between the two extremes of a step.
   const q = yardPose(g),
@@ -300,8 +348,14 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   draw(4, nest.x, y(nest.z, 0.427), 0.095 * Math.cos(t * 2.14));
   p.chicks.forEach((b, i) => {
     const bounce = Math.max(0, Math.sin(t * (b.walk ? 12 : 3.58) + i * 2.17));
-    ring(b.x, y(b.z), 0.378, 0.56, '#40192469', true);
-    draw(5, b.x, y(b.z, bounce * (b.walk ? 0.323 : 0.16) + chickHop(g, b, i)), 0.137 * Math.cos(t * 6 + i));
+    const ground = deck(b.x, b.z);
+    ring(b.x, y(b.z, ground), 0.378, 0.56, '#40192469', true);
+    draw(
+      5,
+      b.x,
+      y(b.z, ground + bounce * (b.walk ? 0.323 : 0.16) + chickHop(g, b, i)),
+      0.137 * Math.cos(t * 6 + i),
+    );
   });
   for (const [i, done] of p.finished.entries()) if (done) flash(40.519 + 0.874 * i, y(Z - 2.38, 3.219), 1.02);
   if (g.phase === 'port' && p.finished.every(Boolean)) flash(mooring.x, y(Z - 1.21, 1.3), 1.639);
@@ -316,18 +370,49 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+  for (const flag of pennants) {
+    if (
+      flag.x > px + width ||
+      flag.x + 1.5 < px ||
+      y(flag.z, flag.y) < py - 0.6 ||
+      y(flag.z, flag.y) > py + height + 0.6
+    )
+      continue;
+    flyPennant(flag, t, (x, v, z, b, a, e, f, q, color) => {
+      ctx.fillStyle = '#' + color.toString(16);
+      ctx.beginPath();
+      ctx.moveTo(x, y(z, v + b));
+      ctx.lineTo(x, y(z, v - b));
+      ctx.lineTo(a, y(f, e - q));
+      ctx.lineTo(a, y(f, e + q));
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
   drawLocals(ctx, images, g, t, true);
   const age = g.time - g.lastBark;
   for (const wave of waves) {
     const elapsed = g.time - wave.t;
     ctx.lineWidth = 0.061;
     ctx.globalAlpha = 1 - smooth((elapsed - 0.243) / 0.28);
-    ring(wave.x, y(wave.z), mix(0.52, wave.range, Math.min(1, elapsed * 2.66)), s, '#fff5b4');
+    const r = mix(0.52, wave.range, Math.min(1, elapsed * 2.66));
+    ctx.beginPath();
+    for (let i = 0; i < 80; i++) {
+      const a = (i * tau) / 80,
+        x = wave.x + r * Math.cos(a),
+        z = wave.z + r * Math.sin(a);
+      ctx.lineTo(x, y(z, 0.106 + deck(x, z)));
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#fff5b4';
+    ctx.stroke();
     ctx.globalAlpha = 1;
   }
   const direction = ((Math.round((d.yaw * 8) / tau) % 8) + 8) % 8;
   const frame = age < 0.3 ? 3 : d.speed > 0.12 ? step(d.gait * 1.396) : 0;
-  sprite(direction * 160, 864 + frame * 160, 160, 160, d.x, y(d.z, d.height || 0), 119);
+  const ramp = Math.abs(slope(d.x, d.z)) > 0.146;
+  const dogY = deck(d.x, d.z) + (d.height || 0);
+  sprite((direction + (ramp ? 8 : 0)) * 160, 864 + frame * 160, 160, 160, d.x, y(d.z, dogY), 119);
   ctx.restore();
   ctx.fillStyle = 'rgba(232,94,59,' + duskAmount(g) * 0.112 + ')';
   ctx.fillRect(0, 0, w, h);

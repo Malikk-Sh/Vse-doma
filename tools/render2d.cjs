@@ -25,6 +25,7 @@ async function bakeAssets() {
       room: () => window.paintSequence('room'),
       harbour: () => window.paintPort(22),
       outer: () => window.paintPort(58),
+      ridge: () => window.paintRidge(),
       props: () => window.paintProps(),
       locals: () => window.paintNeighbours(),
       actors: () => window.paintAtlas(),

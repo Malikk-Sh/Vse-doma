@@ -32,8 +32,8 @@ export function score(g) {
     if (g.port.selected >= 0 && g.time - g.port.stamp < 0.72) level *= 0.58;
   }
   if (g.trail || g.phase === 'sailhome') level = 0;
-  if (g.card || g.timer != null || g.port.listening) level *= 0.14;
-  else if (g.port.inTower && (!g.port.finished[1] || g.port.encore)) level *= 0.37;
+  if (g.card || g.timer != null || g.port.listening || g.port.survey) level *= 0.14;
+  else if (g.port.waypoint == null && g.port.inTower && (!g.port.finished[1] || g.port.encore)) level *= 0.37;
   return { name: 'port', level };
 }
 

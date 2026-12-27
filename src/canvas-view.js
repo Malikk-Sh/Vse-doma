@@ -10,8 +10,8 @@ import { cellW, tallH, boards } from './storyboard.js';
 import { STATION, YARD, travelX, TICK, openLane } from './town.js';
 import { beat, bridgeFollow, duskAmount, landing, smooth, styles, walking } from './motion.js';
 
-// These images were rendered from our Three.js scene. Only browsers without
-// a working WebGL context fetch them. All rules and input still use Harbour.
+// These images were rendered from our Three.js scene. Only the 2D mode
+// fetches them. All rules and input still use Harbour.
 const sin = Math.sin(0.592),
   cos = Math.cos(0.592);
 const full = Math.PI * 2;
@@ -22,7 +22,7 @@ export function createCanvasView(canvas, problem) {
   if (!ctx) throw new Error('Canvas 2D unavailable');
   let ready = false;
   const start = document.getElementById('start');
-  start.disabled = true;
+  if (problem) start.disabled = true;
   const images = {};
   const portrait = () => canvas.clientWidth <= canvas.clientHeight;
   const order = portrait() ? ['portrait', 'cover'] : ['cover', 'portrait'];
@@ -34,11 +34,12 @@ export function createCanvasView(canvas, problem) {
       img.src = media(name + '.webp');
     });
   }
-  Promise.all(
+  const loaded = Promise.all(
     [
       order[0],
       'quay',
       'harbour',
+      'ridge',
       'outer',
       'props',
       'west',
@@ -52,12 +53,15 @@ export function createCanvasView(canvas, problem) {
   )
     .then(() => {
       ready = true;
-      start.disabled = false;
+      if (problem && canvas.isConnected) start.disabled = false;
+      return true;
     })
     .catch(() => {
+      if (!problem || !canvas.isConnected) return false;
       problem.textContent =
         'Не удалось загрузить графику. Открой опубликованную игру в браузере или загрузи страницу ещё раз.';
       problem.hidden = false;
+      return false;
     });
 
   const waves = [];
@@ -426,6 +430,7 @@ export function createCanvasView(canvas, problem) {
   return {
     render,
     onEvent,
+    loaded,
     get loading() {
       return !ready;
     },

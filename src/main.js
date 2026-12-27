@@ -6,8 +6,7 @@ import { cameraMask } from './direction.js';
 import { smooth } from './motion.js';
 import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
-import { createCanvasView } from './canvas-view.js';
-import { createView } from './view.js';
+import { graphics } from './graphics.js';
 import { initSettings } from './settings.js';
 import { checkpoints } from './checkpoint.js';
 import { audioBank } from './sound.js';
@@ -19,17 +18,9 @@ const saves = checkpoints();
 if (saves.available) $('start').lastChild.textContent = 'Продолжить';
 const photos = album();
 const guide = guidance();
-let canvas = $('world');
-let view;
-try {
-  view = createView(canvas);
-} catch (error) {
-  // A canvas cannot change rendering context type after initialization.
-  const next = canvas.cloneNode(false);
-  canvas.replaceWith(next);
-  canvas = next;
-  view = createCanvasView(canvas, $('problem'));
-}
+const view = graphics(bindControls, () => {
+  pausedFrame = false;
+});
 const keys = new Set();
 let game = new Harbour('station'),
   title = true,
@@ -78,7 +69,17 @@ function chart(g) {
   $('pin').setAttribute('cy', clamp(((z - Z) * 29) / 17, -37, 37));
   const p = g.port,
     lights = $('lights').children;
-  const next = nodes[route(g).at(-1)].job;
+  const path = route(g);
+  const next = p.survey?.job ?? nodes[path.at(-1)].job;
+  const line = $('course');
+  if (p.waypoint != null) {
+    const points = path.map((i) => {
+      const n = nodes[i];
+      return [n.x === 17 ? 35 : n.x === 38 ? 82 : 0, Math.round(((n.z - Z) * 29) / 17)];
+    });
+    points.unshift([u, clamp(((z - Z) * 29) / 17, -37, 37)]);
+    line.setAttribute('d', 'M' + points.map((pt) => pt.join(' ')).join('L'));
+  } else if (line.hasAttribute('d')) line.removeAttribute('d');
   for (const [i, done] of p.finished.entries()) {
     lights[i].setAttribute('fill', done ? '#ffd052' : '#143445');
     lights[i].setAttribute('stroke', done ? '#ffecb3' : i === next ? '#ffbb47' : '#ccbca7');
@@ -141,6 +142,7 @@ const settings = initSettings(
   sound,
   () => {
     resetInput();
+    view.cancelLoad();
     since = 0;
   },
   (event) => start(event, true),
@@ -148,61 +150,63 @@ const settings = initSettings(
 );
 const dragDistance = 8;
 const moved = (p, e) => Math.hypot(e.clientX - p.x, e.clientY - p.y) >= dragDistance;
-canvas.oncontextmenu = (e) => e.preventDefault();
-canvas.onpointerdown = (e) => {
-  if (settings.open || title || e.button !== 0 || locked(game)) return;
-  const touch = e.pointerType === 'touch';
-  if (pointer) {
-    // Only an established drag can take a second finger. Commit the bark
-    // on release so a cancelled touch or a pinch cannot trigger a jump.
-    if (!pointer.touch || !touch || pointer.tap || pointer.id === e.pointerId) return;
-    if (!pointer.drag) {
-      pointer.multi = true;
+function bindControls(canvas) {
+  canvas.oncontextmenu = (e) => e.preventDefault();
+  canvas.onpointerdown = (e) => {
+    if (settings.open || title || e.button !== 0 || locked(game)) return;
+    const touch = e.pointerType === 'touch';
+    if (pointer) {
+      // Only an established drag can take a second finger. Commit the bark
+      // on release so a cancelled touch or a pinch cannot trigger a jump.
+      if (!pointer.touch || !touch || pointer.tap || pointer.id === e.pointerId) return;
+      if (!pointer.drag) {
+        pointer.multi = true;
+        return;
+      }
+      canvas.setPointerCapture(e.pointerId);
+      pointer.tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
+    if (!e.isPrimary) return;
+    game.keyboard = false;
     canvas.setPointerCapture(e.pointerId);
-    pointer.tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    return;
-  }
-  if (!e.isPrimary) return;
-  game.keyboard = false;
-  canvas.setPointerCapture(e.pointerId);
-  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, touch, drag: false };
-  sound.enable();
-};
-canvas.onpointermove = (e) => {
-  if (pointer?.tap?.id === e.pointerId) {
-    if (moved(pointer.tap, e)) pointer.tap = null;
-    return;
-  }
-  if (pointer?.id !== e.pointerId) return;
-  const x = e.clientX - pointer.x,
-    z = e.clientY - pointer.y,
-    len = Math.hypot(x, z);
-  if (!pointer.drag && len < dragDistance) return;
-  pointer.drag = true;
-  const size = Math.max(32, Math.min(innerHeight, innerWidth) * 0.102, len);
-  dx = x / size;
-  dz = z / size;
-  $('stick').hidden = false;
-  $('stick').style.left = pointer.x + 'px';
-  $('stick').style.top = pointer.y + 'px';
-  $('knob').style.transform = 'translate(' + dx * 29 + 'px,' + dz * 29 + 'px)';
-};
-canvas.onpointerup = (e) => {
-  if (pointer?.tap?.id === e.pointerId) {
-    if (!moved(pointer.tap, e)) game.bark();
-    pointer.tap = null;
-    return;
-  }
-  if (pointer?.id !== e.pointerId) return;
-  if (!pointer.drag && !pointer.multi && !moved(pointer, e)) game.bark();
-  release();
-};
-canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
-  if (pointer?.tap?.id === e.pointerId) pointer.tap = null;
-  if (pointer?.id === e.pointerId) release();
-};
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, touch, drag: false };
+    sound.enable();
+  };
+  canvas.onpointermove = (e) => {
+    if (pointer?.tap?.id === e.pointerId) {
+      if (moved(pointer.tap, e)) pointer.tap = null;
+      return;
+    }
+    if (pointer?.id !== e.pointerId) return;
+    const x = e.clientX - pointer.x,
+      z = e.clientY - pointer.y,
+      len = Math.hypot(x, z);
+    if (!pointer.drag && len < dragDistance) return;
+    pointer.drag = true;
+    const size = Math.max(32, Math.min(innerHeight, innerWidth) * 0.102, len);
+    dx = x / size;
+    dz = z / size;
+    $('stick').hidden = false;
+    $('stick').style.left = pointer.x + 'px';
+    $('stick').style.top = pointer.y + 'px';
+    $('knob').style.transform = 'translate(' + dx * 29 + 'px,' + dz * 29 + 'px)';
+  };
+  canvas.onpointerup = (e) => {
+    if (pointer?.tap?.id === e.pointerId) {
+      if (!moved(pointer.tap, e)) game.bark();
+      pointer.tap = null;
+      return;
+    }
+    if (pointer?.id !== e.pointerId) return;
+    if (!pointer.drag && !pointer.multi && !moved(pointer, e)) game.bark();
+    release();
+  };
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (pointer?.tap?.id === e.pointerId) pointer.tap = null;
+    if (pointer?.id === e.pointerId) release();
+  };
+}
 window.addEventListener('keydown', (e) => {
   if (
     settings.open ||

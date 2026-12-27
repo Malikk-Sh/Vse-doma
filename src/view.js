@@ -1,3 +1,6 @@
+import { southernSky } from './squall.js';
+import { viewAcross } from './lookout.js';
+import { deck, footing, slope } from './terrain.js';
 import { resolution } from './resolution.js';
 import { silhouette } from './silhouette.js';
 import { harbourLife } from './harbour-life.js';
@@ -55,6 +58,7 @@ export function createView(canvas, capture = false) {
   bounce.position.set(1, 1, 6);
   scene.add(bounce);
   scene.add(sun.target);
+  let southern;
   const village = makeVillage(scene);
   const life = harbourLife(scene);
   const rising = surge(scene);
@@ -173,10 +177,10 @@ export function createView(canvas, capture = false) {
         s = 0.67 * (1 - smooth((g.time - q.born - 1.644) / 1.603));
       stamp.position.set(
         q.x + Math.cos(q.yaw) * q.side * 0.086,
-        0.093,
+        deck(q.x, q.z) + 0.093,
         q.z - Math.sin(q.yaw) * q.side * 0.086,
       );
-      stamp.rotation.y = q.yaw;
+      stamp.rotation.set(-Math.atan(slope(q.x, q.z)), q.yaw, 0);
       stamp.scale.setScalar(s);
       stamp.updateMatrix();
       trail.setMatrixAt(i, stamp.matrix);
@@ -221,7 +225,7 @@ export function createView(canvas, capture = false) {
   function onEvent(e, t) {
     if (e.type === 'bark' && e.range !== 0) {
       const m = waves[ripple++ % waves.length];
-      m.position.set(e.x, 0.106, e.z);
+      m.position.set(e.x, 0.106 + deck(e.x, e.z), e.z);
       m.userData.range = e.range ?? RANGE;
       m.userData.start = t;
       m.visible = true;
@@ -249,7 +253,8 @@ export function createView(canvas, capture = false) {
     const spot = g.guide;
     prints.visible = !!spot && Math.hypot(d.x - spot.x, d.z - spot.z) > 0.96;
     if (prints.visible) {
-      prints.position.set(spot.x, 0, spot.z);
+      prints.position.set(spot.x, deck(spot.x, spot.z), spot.z);
+      prints.rotation.x = -Math.atan(slope(spot.x, spot.z));
       mark.material.opacity = 0.68 + 0.28 * Math.sin(t * 4);
     }
     const win = g.phase === 'lookout' ? smooth(g.age / 2.1) : 0;
@@ -314,11 +319,15 @@ export function createView(canvas, capture = false) {
     const port = isPort(g);
     const rain = title ? 0 : seaWeather(g);
     const shelter = inside ? 0 : rain;
+    const across = viewAcross(g);
+    if (across) southern ??= southernSky(scene);
+    southern?.(across, rain);
     sun.intensity *= 1 - 0.386 * shelter;
     sky.intensity += shelter * 0.22;
     sky.color.lerp(rainFill, shelter * 0.6);
     coast.ocean.color.multiplyScalar(1 - 0.247 * shelter);
     scene.fog.color.setHex(inside ? 0xde8f4c : rain > 0.55 ? 0x687b97 : 0x879db5);
+    if (across) scene.fog.color.setHex(rain > 0.18 ? 0xb6acb2 : 0xe9c9ae);
     scene.background.copy(scene.fog.color);
     life.update(g, t, targetX, targetZ, h * aspect, title);
     rising(g, t, targetX, targetZ);
@@ -328,8 +337,9 @@ export function createView(canvas, capture = false) {
       east.update(g, t, targetX, targetZ, h * aspect);
     } else if (east) east.root.visible = false;
     if (port) {
-      sun.target.position.set(targetX, 0, targetZ);
-      sun.position.set(targetX + 7.7 - dusk * 3, 9.18 - 2.85 * dusk, targetZ - 3.27 - 3.77 * dusk);
+      const level = deck(targetX, targetZ);
+      sun.target.position.set(targetX, level, targetZ);
+      sun.position.set(targetX + 7.7 - dusk * 3, level + 9.18 - 2.85 * dusk, targetZ - 3.27 - 3.77 * dusk);
       coast.horizon.position.x = targetX;
       coast.light.position.x = targetX - 1;
     }
@@ -343,7 +353,7 @@ export function createView(canvas, capture = false) {
         ? 25
         : title
           ? 7.3
-          : Math.max(9, h * 1.33 + 5.73);
+          : (shot.distance ?? Math.max(9, h * 1.33 + 5.73));
     if (capture) {
       camera.top = h / 2;
       camera.bottom = -h / 2;
@@ -399,9 +409,9 @@ export function createView(canvas, capture = false) {
         notice: attention * (g.phase === 'homeward' ? 0.18 : 0.77),
         glance: attention * Math.sin(bearing) * 0.71,
         ...acting(g),
+        ground: port ? footing(d) : null,
       },
     );
-    if (port) dog.root.position.y = d.height || 0;
     if (intro || inside) dog.root.position.y = inside ? 0.127 : 0.052;
     if (doorway(g)) dog.root.position.y = 0.142 * smooth((0.729 - d.z) / 0.61);
     const beats = answer(g);
@@ -480,7 +490,7 @@ export function createView(canvas, capture = false) {
     barkMarks.visible = barkAge < 0.41;
     if (barkMarks.visible) {
       let side = Math.sin(d.yaw) >= 0 ? 1 : -1;
-      barkMarks.position.set(d.x + side * 0.397, 0.845 + (d.height || 0), d.z + 0.08);
+      barkMarks.position.set(d.x + side * 0.397, 0.845 + dog.root.position.y, d.z + 0.08);
       barkMarks.quaternion.copy(camera.quaternion);
       const burst = 0.86 * smooth(barkAge / 0.065) * (1 - smooth((barkAge - 0.239) / 0.171));
       barkMarks.scale.set(side * burst, burst, 1);
@@ -493,6 +503,16 @@ export function createView(canvas, capture = false) {
         continue;
       }
       m.scale.setScalar(0.52 + (m.userData.range - 0.52) * Math.min(1, v * 1.41));
+      // Each ripple owns its position buffer. Warp both rims over the deck,
+      // including the frame that straddles the beginning or end of a slope.
+      const pos = m.geometry.attributes.position,
+        r = m.scale.x;
+      for (let i = 0; i < pos.count; i++) {
+        const x = m.position.x + r * pos.getX(i),
+          z = m.position.z - r * pos.getY(i);
+        pos.setZ(i, (deck(x, z) + 0.106 - m.position.y) / r);
+      }
+      pos.needsUpdate = true;
       m.material.opacity = 1 - smooth((v - 0.52) * 2.1);
     }
     for (const m of drops) {
@@ -536,5 +556,9 @@ export function createView(canvas, capture = false) {
         return east;
       },
     };
-  return { render, onEvent };
+  function dispose() {
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+  return { render, onEvent, dispose };
 }

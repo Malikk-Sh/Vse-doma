@@ -304,13 +304,13 @@
       #fullscreen:disabled::after {
         display: none;
       }
-      #screenHelp {
+      #screenHelp, #graphicsHelp {
         font-size: 14px;
         line-height: 1.45;
         margin: -4px 2px 12px;
         color: #ffe3a7;
       }
-      #screenHelp:empty {
+      #screenHelp:empty, #graphicsHelp:empty {
         display: none;
       }
       #done {
@@ -327,7 +327,7 @@
           margin-bottom: 9px;
         }
         #settings .row {
-          min-height: 49px;
+          min-height: 45px;
         }
         #done {
           margin-top: 9px;
@@ -657,6 +657,7 @@
               opacity=".8"
             />
             <path d="M82 0H131" stroke="#fff4da" stroke-dasharray="3 4" stroke-width="2" />
+            <path id="course" fill="none" stroke="#ffd053" stroke-width="4" stroke-linejoin="round"/>
             <g fill="#e1b478">
               <circle r="4" />
               <circle cx="35" r="4" />
@@ -787,6 +788,13 @@
           </svg>
           Музыка
         </button>
+        <button id="lightMode" class="row" role="switch" aria-checked="false" aria-describedby="graphicsHelp">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5" />
+          </svg>
+          Лёгкая графика 2D
+        </button>
+        <p id="graphicsHelp" role="status"></p>
         <button class="play" id="done" autofocus>Готово</button>
         <button id="reset" hidden>Начать сначала…</button>
       </section>

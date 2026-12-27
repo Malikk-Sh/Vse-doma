@@ -11,9 +11,18 @@ const assert = require('node:assert/strict');
     args: ['--disable-webgl'],
   });
   try {
-    for (const stories of [false, true]) {
+    for (const [stories, ridge] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ]) {
       const tape = JSON.parse(
-        execFileSync(process.execPath, ['tools/route-07.mjs', '--tape', ...(stories ? ['--stories'] : [])]),
+        execFileSync(process.execPath, [
+          'tools/route-08.mjs',
+          '--tape',
+          ...(stories ? ['--stories'] : []),
+          ...(ridge ? ['--ridge'] : []),
+        ]),
       );
       const page = await browser.newPage({
         viewport: stories ? { width: 844, height: 390 } : { width: 390, height: 844 },
@@ -22,7 +31,7 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', (err) => errors.push(err.message));
       const url = 'http://localhost/offline.html';
-      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-07.html' }));
+      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-08.html' }));
       page.on('request', (req) => {
         if (req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
       });
@@ -47,50 +56,62 @@ const assert = require('node:assert/strict');
         null,
         { polling: 100 },
       );
-      const finish = await page.evaluate((tape) => {
-        const get = (id) => document.getElementById(id);
-        get('start').click();
-        const point = (type, x = 0, z = 0) => {
-          get('world').dispatchEvent(
-            new PointerEvent('pointer' + type, {
-              isPrimary: true,
-              pointerId: 1,
-              pointerType: 'touch',
-              clientX: 180 + x * 84,
-              clientY: 210 + z * 84,
-              button: 0,
-            }),
-          );
-        };
-        let drag = false;
-        for (let i = 0; i < tape.length; ) {
-          const [x, z, bark] = tape[i];
-          if (drag && ((x === 0 && z === 0) || bark)) {
-            point('up');
-            drag = false;
+      const finish = await page.evaluate(
+        ({ tape, ridge }) => {
+          const get = (id) => document.getElementById(id);
+          get('start').click();
+          const point = (type, x = 0, z = 0) => {
+            get('world').dispatchEvent(
+              new PointerEvent('pointer' + type, {
+                isPrimary: true,
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 180 + x * 84,
+                clientY: 210 + z * 84,
+                button: 0,
+              }),
+            );
+          };
+          let drag = false;
+          let pinned = false,
+            dock = false,
+            nest = false;
+          for (let i = 0; i < tape.length; ) {
+            const [x, z, bark] = tape[i];
+            if (drag && ((x === 0 && z === 0) || bark)) {
+              point('up');
+              drag = false;
+            }
+            if (bark) {
+              point('down');
+              point('up');
+            }
+            if (x || z) {
+              if (!drag || get('stick').hidden) point('down');
+              point('move', x, z);
+              drag = true;
+            }
+            let count = 1;
+            while (count < 5 && i + count < tape.length) {
+              const [nx, nz, tap] = tape[i + count];
+              if (tap || Math.abs(nx - x) + Math.abs(nz - z) > 1e-8) break;
+              count++;
+            }
+            window.advance(count);
+            if (ridge) {
+              pinned ||= !!get('course').getAttribute('d');
+              dock ||= get('tip').textContent.includes('отметить верфь');
+              nest ||= get('tip').textContent.includes('отметить гнездо');
+            }
+            i += count;
           }
-          if (bark) {
-            point('down');
-            point('up');
-          }
-          if (x || z) {
-            if (!drag || get('stick').hidden) point('down');
-            point('move', x, z);
-            drag = true;
-          }
-          let count = 1;
-          while (count < 5 && i + count < tape.length) {
-            const [nx, nz, tap] = tape[i + count];
-            if (tap || Math.abs(nx - x) + Math.abs(nz - z) > 1e-8) break;
-            count++;
-          }
-          window.advance(count);
-          i += count;
-        }
-        for (let i = 0; i < 60; i++) window.advance(5);
-        return [document.body.className, get('tip').textContent, get('count').textContent];
-      }, tape);
-      console.log(stories ? 'Side stories' : 'Direct', tape.length, finish, errors);
+          for (let i = 0; i < 60; i++) window.advance(5);
+          if (ridge && !(pinned && dock && nest)) throw Error('A ridge choice never reached the screen');
+          return [document.body.className, get('tip').textContent, get('count').textContent];
+        },
+        { tape, ridge },
+      );
+      console.log(stories ? 'Side stories' : ridge ? 'Ridge' : 'Direct', tape.length, finish, errors);
       assert.ok(finish[0].includes('won'));
       assert.deepEqual(errors, []);
       await page.evaluate(() => {

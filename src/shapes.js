@@ -67,7 +67,8 @@ export function bake(root) {
   const positions = [],
     normals = [],
     colors = [],
-    uvs = [];
+    uvs = [],
+    indices = [];
   root.updateWorldMatrix(true, true);
   const inv = root.matrixWorld.clone().invert(),
     pos = new T.Vector3(),
@@ -81,8 +82,15 @@ export function bake(root) {
       attributes: { position: p, normal: n, color: t },
     } = m.geometry;
     const c = m.material.color;
-    for (let i = 0; i < (index?.count ?? p.count); i++) {
-      const k = index ? index.getX(i) : i;
+    // Keep an indexed source indexed. A shared vertex gets its transform
+    // and brush UV once. Hard edges and material seams remain separate.
+    const first = positions.length / 3;
+    if (index) {
+      for (let i = 0; i < index.count; i++) indices.push(first + index.getX(i));
+    } else {
+      for (let i = 0; i < p.count; i++) indices.push(first + i);
+    }
+    for (let k = 0; k < p.count; k++) {
       pos.fromBufferAttribute(p, k).applyMatrix4(transform);
       norm.fromBufferAttribute(n, k).applyNormalMatrix(normal);
       positions.push(pos.x, pos.y, pos.z);
@@ -100,6 +108,7 @@ export function bake(root) {
   ]) {
     g.setAttribute(name, new T.Float32BufferAttribute(arr, 3));
   }
+  g.setIndex(indices);
   g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
   root.clear();
   shape(root, g, packed);

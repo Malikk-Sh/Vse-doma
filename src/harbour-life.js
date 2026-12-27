@@ -1,3 +1,4 @@
+import { cutter, RISE, NORTH } from './terrain.js';
 import { sellerSpot, sellerWave, gullFlight, fishLeap, buoyLift, featherDrift } from './reactions.js';
 import {
   group,
@@ -380,7 +381,7 @@ function districtProps(root) {
   pots(fish, -6.038, 5.251, 3);
   board(fish, -2.36, 5.721);
   const mill = make(17);
-  mill.position.z = -14.45;
+  mill.position.set(17, RISE, NORTH);
   // Rows of bundled grain are kept off the optical circuit.
   for (const s of sides)
     for (let i = 0; i < 4; i++) {
@@ -404,7 +405,7 @@ function districtProps(root) {
   pots(mill, -4.793, 4.891, 4);
   pots(mill, 2.258, 4.789, 4);
   const bells = make(38);
-  bells.position.z = -14.45;
+  bells.position.set(38, RISE, NORTH);
   for (const a of sides) {
     pots(bells, 3.562 * a - 0.854, 4.721, 4);
     for (let i = 0; i < 3; i++) cyl(bells, bread, a * 5.94, 0.256, 1.544 + 0.419 * i, 0.197, 0.193, 0.54, 9);
@@ -636,6 +637,7 @@ export function harbourLife(scene) {
     bunting(moving, 37.97, -19.886, 11.771, 4.622),
     bunting(moving, -13.212, -3.884, 9.23, 4.173),
   ];
+  for (const flags of laundry.slice(0, 2)) flags.parent.position.y = RISE;
   const signals = [child, cat].map(() => ribbon(moving));
   const buoys = floats.map((_, i) => {
     const { x, z } = buoy(i);
@@ -791,13 +793,19 @@ export function harbourLife(scene) {
       );
       // Keep the taller boats off the lighthouse island and its causeway.
       if (i === 0) b.position.x = -46 + ((t * 0.728 + 24) % 33);
-      if (i === 1) b.position.x = 9 + ((t * 0.94 + 15) % 36);
+
       if (i === 2) b.position.x = 45 + ((t * 0.68 + 5) % 31);
       b.rotation.set(
         0.053 * Math.sin(t + i),
         0.064 + 0.133 * Math.cos(t * 0.26 + i),
         (0.073 + rain * 0.056) * Math.sin(t * 1.775 + i),
       );
+      if (i === 1) {
+        const boat = cutter(t);
+        b.position.x = boat.x;
+        b.position.z = boat.z;
+        b.rotation.y = boat.yaw;
+      }
       b.scale.setScalar(i === 1 ? 0.554 : 0.824);
     });
     glints.forEach((v, i) => {
@@ -827,7 +835,16 @@ export function harbourLife(scene) {
       v.scale.setScalar(0.741);
     });
   }
-  return { props, moving, distance, update, models: [child, dad, seller, porter, cat], paper, breadbox };
+  return {
+    props,
+    moving,
+    distance,
+    update,
+    boats,
+    models: [child, dad, seller, porter, cat],
+    paper,
+    breadbox,
+  };
 }
 function nearby(d, p, r) {
   return 1 - smooth(Math.hypot(d.x - p.x, d.z - p.z) / r);

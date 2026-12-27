@@ -251,7 +251,7 @@ export function yardModel(parent) {
     if (w.visible) {
       worker.update(t, w.yaw, w.wave, w.walk);
       worker.root.position.set(w.x, w.height, w.z);
-      worker.root.rotation.x = w.yaw > 1.8 ? 0.41 : 0;
+      worker.root.rotation.x = q.stage === 'returning' && w.yaw > 1.8 ? 0.41 : 0;
     }
   }
   function update(g, t) {

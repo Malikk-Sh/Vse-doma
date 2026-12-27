@@ -1,3 +1,8 @@
+import { PerspectiveCamera } from 'three';
+import { acrossCamera } from '../src/direction.js';
+import { restoreYard } from '../src/yard.js';
+import { cell, ppm, poses, patchW, patchH, glove } from '../src/panorama.js';
+import { footing } from '../src/terrain.js';
 import { porchShot } from '../src/direction.js';
 import { listening } from '../src/story.js';
 import { boards, cellW, cellH, plateH, earFrames, patchSize, listeningPatch } from '../src/storyboard.js';
@@ -123,6 +128,7 @@ window.paintPort = (x) => {
   render(g, false, 1, 1);
   view.life.moving.visible = false;
   view.east.moving.visible = false;
+  view.life.boats[1].visible = false;
   coast.world.visible = coast.quay.visible = x < 30;
   for (const a of [dog.root, baker.root, bird.root, ...buildings.map((h) => h.root), ...puff])
     a.visible = false;
@@ -339,23 +345,33 @@ window.paintAtlas = () => {
   });
   dog.root.visible = true;
   setCam(160, 160, 119, 56);
-  for (let j = 0; j < 4; j++)
-    for (let k = 0; k < 8; k++) {
-      dog.update(
-        {
+  // The right half of the same sheet holds the poses on the incline.
+  for (let ramp = 0; ramp < 2; ramp++)
+    for (let j = 0; j < 4; j++)
+      for (let k = 0; k < 8; k++) {
+        const d = {
           x: 0,
           z: 0,
           yaw: (k * Math.PI) / 4,
           gait: (j === 1 ? 1.113 : 4.255) / 1.396,
           speed: j === 1 || j === 2 ? 1 : 0,
-        },
-        1.42,
-        j === 3 ? 0.052 : 3,
-        0,
-      );
-      snap(160 * k, 864 + j * 160);
-    }
+        };
+        const ground = ramp ? footing({ ...d, x: 17, z: -6 }) : null;
+        dog.update(d, 1.42, j === 3 ? 0.052 : 3, 0, { ground: ground && { ...ground, y: 0 } });
+        snap(160 * (ramp * 8 + k), 864 + j * 160);
+      }
   dog.root.visible = false;
+  baker.root.visible = false;
+  const boat = view.life.boats[1];
+  scene.attach(boat);
+  boat.position.set(0, 0, 0);
+  setCam(192, 160, 135, 49);
+  for (let i = 0; i < 8; i++) {
+    boat.rotation.set(0, (i * Math.PI) / 4, 0);
+    snap(1280 + 192 * i, 1504);
+  }
+  boat.visible = false;
+  setCam(160, 160, 119, 56);
   g.bakery = { start: 0, shut: null };
   for (const [i, age] of [0.2, 0.42, 0.71, 0.98, 1.33, 1.5].entries()) {
     g.phase = i >= 4 ? 'return' : 'call';
@@ -528,4 +544,67 @@ window.paintPorch = () => {
       ctx.drawImage(canvas, col * 160, row * 160);
     }
   return webp(sheet, 0.925);
+};
+
+window.paintRidge = () => {
+  const sheet = document.createElement('canvas'),
+    ctx = sheet.getContext('2d');
+  sheet.width = cell * 2;
+  sheet.height = cell + patchH;
+  frame(600, 600);
+  function shoot(job, stage = 'cargo', age = 0.37, t = 12) {
+    g = new Harbour('quay');
+    g.enter('port');
+    g.age = 3;
+    g.time = 16;
+    g.water = 0.656;
+    Object.assign(g.dog, { x: job === 2 ? 25.52 : 29.48, z: -14.45 });
+    g.port.survey = { job, age };
+    // Keep the baked lighting identical at the boundary of each patch.
+    g.port.finished[2] = stage === 'lit';
+    restoreYard(g, stage);
+    g.port.finished[2] = false;
+    g.port.yard.age = 4;
+    render(g, false, t, 1);
+    const rig = view.east;
+    for (const o of [rig.mum, ...rig.flying, ...rig.flock]) o.root.visible = false;
+    const { x, y, z, pitch, yaw, distance } = acrossCamera(job, 1);
+    const cam = new PerspectiveCamera(
+      (Math.atan(cell / ppm / (2 * distance)) * 360) / Math.PI,
+      1,
+      0.1,
+      distance + 118,
+    );
+    const arm = Math.cos(pitch) * distance;
+    cam.position.set(x + Math.sin(yaw) * arm, y + Math.sin(pitch) * distance, z + Math.cos(yaw) * arm);
+    cam.lookAt(x, y, z);
+    scene.fog.near = distance + 2.9;
+    scene.fog.far = distance + 43;
+    renderer.setSize(cell, cell, false);
+    renderer.render(scene, cam);
+  }
+  for (const job of [2, 3]) {
+    shoot(job);
+    ctx.drawImage(canvas, (job - 2) * cell, 0);
+  }
+  for (const [i, stage] of poses.entries()) {
+    shoot(2, stage);
+    ctx.drawImage(
+      canvas,
+      (cell - patchW) / 2,
+      (cell - patchH) / 2,
+      patchW,
+      patchH,
+      i * patchW,
+      cell,
+      patchW,
+      patchH,
+    );
+  }
+  for (const [i, t] of [12, 12.519, 12.136].entries()) {
+    shoot(2, 'cargo', i === 0 ? 0.67 : 2.33, t);
+    const { x, y, w, h } = glove;
+    ctx.drawImage(canvas, x, y, w, h, poses.length * patchW + w * i, cell, w, h);
+  }
+  return webp(sheet, 0.842);
 };

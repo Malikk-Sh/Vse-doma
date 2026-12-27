@@ -1,3 +1,4 @@
+import { viewAcross } from './lookout.js';
 import { nodes, sector, passable } from './port.js';
 import { clamp, mix } from './math.js';
 import { smooth } from './motion.js';
@@ -57,6 +58,9 @@ export function travelX(g) {
 }
 
 export function district(g) {
+  const seen = viewAcross(g);
+  if (seen) return nodes[seen + 2].name;
+  if (g.dog.x > 23.59 && g.dog.x < 31.4 && g.dog.z < -12) return 'Каменный гребень';
   if (g.dog.x > 7) return nodes[sector(g.dog)].name;
   return g.dog.x < -20.48
     ? 'Спасательная станция'

@@ -92,10 +92,10 @@ export function initSettings(sound, reset, restart, resumable) {
   }
   opener.onclick = () => openSettings();
   byId('reset').onclick = () => page(true);
-  byId('cancelReset').onclick = () => dialog.close();
+  byId('cancelReset').onclick = closeSettings;
   byId('confirmReset').onclick = (event) => {
     if (!dialog.open || byId('restartPrompt').hidden || !resumable()) return;
-    dialog.close();
+    closeSettings();
     restart(event);
   };
   dialog.requestRestart = () => {
@@ -114,12 +114,19 @@ export function initSettings(sound, reset, restart, resumable) {
     },
     { passive: false },
   );
-  done.onclick = () => dialog.close();
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
-    sound.pause(document.hidden);
+  // The native 'close' event can arrive several frames after a new drag.
+  // Resume in the same gesture, before the next frame accepts fresh input.
+  function closeSettings() {
+    if (!dialog.open) return;
+    dialog.close();
     reset();
+    sound.pause(document.hidden);
     if (document.body.classList.contains('running') || !opener.matches(':focus-visible')) opener.blur();
+  }
+  done.onclick = closeSettings;
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeSettings();
   });
   dialog.addEventListener('click', (event) => {
     if (event.target !== dialog) return;
@@ -130,7 +137,7 @@ export function initSettings(sound, reset, restart, resumable) {
       event.clientY < rect.top ||
       event.clientY > rect.bottom
     )
-      dialog.close();
+      closeSettings();
   });
   return dialog;
 }

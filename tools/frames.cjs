@@ -16,7 +16,7 @@ const pattern = new RegExp(process.env.SHOTS || '.');
 const sizes = (process.env.SIZES || '390x844,844x390').split(',');
 const samples = Number(process.env.SAMPLES || 0);
 const instructions = JSON.parse(
-  execFileSync(process.execPath, ['tools/route-07.mjs', '--tape', ...(stories ? ['--stories'] : [])]),
+  execFileSync(process.execPath, ['tools/route-08.mjs', '--tape', ...(stories ? ['--stories'] : [])]),
 );
 mkdirSync(output, { recursive: true });
 
@@ -50,6 +50,25 @@ function record({ instructions, bump, stories }) {
   const register = (name, condition) => {
     if (condition && !frames[name]) frames[name] = structuredClone(g);
   };
+  // Fork the input replay at the two trumpets. The canonical run must
+  // still be completable without stopping, looking or choosing a route.
+  const survey = (job, name) => {
+    if (
+      frames[name] ||
+      g.phase !== 'port' ||
+      Math.abs(g.dog.x - (job === 2 ? 25.52 : 29.48)) > 0.061 ||
+      g.dog.z > -13
+    )
+      return;
+    const fork = Object.assign(new g.constructor(), structuredClone(g));
+    fork.bark();
+    if (fork.port.survey?.job !== job) throw Error('Missed trumpet ' + name);
+    for (let i = 0; i < 61; i++) fork.tick();
+    frames[name] = structuredClone(fork);
+    fork.bark();
+    for (let i = 0; i < 25; i++) fork.tick();
+    frames[name + 'pin'] = structuredClone(fork);
+  };
   let collision = false;
   function step(x = 0, z = 0, bark = false) {
     if (bark) g.bark();
@@ -66,6 +85,18 @@ function record({ instructions, bump, stories }) {
     register('paper', houses[0].mode === 'bump' && houses[0].age > 0.85);
     register('bow', houses[0].mode === 'bump' && houses[0].age > 1.31);
     register('fly', p === 'signal' && a > 3.14);
+    const north = p === 'port' && d.z < 1;
+    register('foot', north && d.x < 18);
+    register('up', north && d.z < -3.2);
+    register('ramp', north && d.z < -5.95);
+    register('crest', north && d.z < -8.78);
+    register('high', north && d.z < -10.52);
+    survey(2, 'dockview');
+    survey(3, 'nestview');
+    register('ridge', north && d.z < -13 && d.x > 27.3);
+    register('right', north && d.x > 37 && d.z > -10 && port.finished[1]);
+    register('down', north && d.x > 37 && d.z > -6 && port.finished[1]);
+    register('landing', north && d.x > 37 && d.z > -2.29 && port.finished[1]);
     register('mill', p === 'port' && d.z < -13);
     register('bells', p === 'port' && d.x > 36 && d.z < -13);
     register('yard', p === 'port' && d.x < 18 && d.z > 18);
@@ -104,7 +135,16 @@ function record({ instructions, bump, stories }) {
   for (let i = 0; i < 320; i++) step();
   if (g.phase !== 'win' || (bump && !frames.paper)) throw new Error('Replay failed in ' + g.phase);
   if (stories && (!frames.letter || !g.photo || g.folk.cat !== 4)) throw new Error('Side story missed');
-  window.frames07 = frames;
+  const walk = Object.assign(new g.constructor(), structuredClone(g));
+  walk.stroll();
+  for (const [i, name] of ['docklit', 'nestlit'].entries()) {
+    Object.assign(walk.dog, { x: [25.52, 29.48][i], z: -14.45 });
+    walk.bark();
+    for (let n = 0; n < 94; n++) walk.tick();
+    frames[name] = structuredClone(walk);
+    walk.tick(1, 0);
+  }
+  window.frames08 = frames;
   return Object.keys(frames);
 }
 
@@ -146,7 +186,7 @@ function record({ instructions, bump, stories }) {
       for (const name of names.filter((n) => pattern.test(n))) {
         const stats = await page.evaluate(
           ({ name, samples }) => {
-            probe.show(frames07[name]);
+            probe.show(frames08[name]);
             const el = document.getElementById('world'),
               gl = el.getContext('webgl2'),
               times = [];

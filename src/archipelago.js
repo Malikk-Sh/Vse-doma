@@ -1,3 +1,6 @@
+import { trumpets, replyLight, viewAcross } from './lookout.js';
+import { buildRidge, windSigns } from './ridge.js';
+import { deck, RISE } from './terrain.js';
 import { chickHop } from './reactions.js';
 import {
   group,
@@ -156,7 +159,7 @@ function flags(p, x, z, w, h) {
   }
 }
 function base(n, i, parent) {
-  const p = group(parent, n.x, 0, n.z);
+  const p = group(parent, n.x, deck(n.x, n.z), n.z);
   const table = [
     [0xc1794a, 0xb87042, 0xc58254],
     [0xd0a76e, 0xc8a06a, 0xd3a877],
@@ -208,36 +211,50 @@ function bridge(p, i, j) {
   const k = group(p, (a.x + b.x) * 0.5, 0, (a.z + b.z) * 0.5);
   if (!long) k.rotation.y = Math.PI / 2;
   const size = Math.hypot(dx, dz) - (long ? 10.3 : 13) + (!i ? 0.56 : 0);
-  const count = Math.ceil(size / 0.42);
+  const count = Math.ceil(size / 0.42),
+    step = size / count;
+  const floor = (z) => (long ? deck(a.x, k.position.z + z) : deck(k.position.x, a.z));
+  const incline = floor(-size / 2) !== floor(size / 2);
+  if (!incline) k.position.y = floor(0);
+  const rise = (z) => (incline ? floor(z) : 0);
   for (let n = 0; n < count; n++) {
-    const z = ((n + 0.5 - count / 2) * size) / count;
-    box(
-      k,
-      n % 4 ? 0xbb774c : 0xdb9355,
-      0.025 * Math.sin(n * 2),
-      -0.089,
-      z,
-      3.719,
-      0.178,
-      size / count - 0.014,
-    );
-    for (const s of sides) box(k, n % 3 ? milk : gold, s * 1.417, 0.014, z, 0.108, 0.023, 0.276);
+    const z = (n + 0.5 - count / 2) * step;
+    const start = rise(z - step / 2),
+      end = rise(z + step / 2);
+    // Rotate around the top surface of the timber, not its centre.
+    const plank = group(k, 0, (start + end) / 2, z);
+    plank.rotation.x = Math.atan2(start - end, step);
+    const length = Math.hypot(step, end - start);
+    box(plank, n % 4 ? 0xbb774c : 0xdb9355, 0.025 * Math.sin(n * 2), -0.089, 0, 3.719, 0.178, length - 0.014);
+    for (const s of sides) {
+      box(plank, n % 3 ? milk : gold, s * 1.417, 0.014, 0, 0.108, 0.023, 0.276);
+      if (incline) {
+        box(plank, tar, s * 1.814, -0.29, 0, 0.195, 0.38, length + 0.018);
+        box(plank, 0x6a4940, s * 1.22, 0.004, 0.092, 0.053, 0.015, 0.05);
+      }
+    }
   }
   for (const s of sides) {
     const x = s * 1.814;
-    box(k, tar, x, -0.29, 0, 0.195, 0.38, size);
-    const spans = Math.ceil(size / 2.5);
+    if (!incline) box(k, tar, x, -0.29, 0, 0.195, 0.38, size);
+    const spans = Math.ceil(size / 2.5),
+      gap = (size - 0.34) / spans;
     for (let b = 0; b <= spans; b++) {
-      const z = (b / spans - 0.5) * (size - 0.34);
-      post(k, x, z, 0.64);
+      const z = (b - spans / 2) * gap;
+      const foot = group(k, x, rise(z), z);
+      post(foot, 0, 0, 0.64);
+      if (incline && b > 0 && b < spans) {
+        cyl(foot, tar, 0, -1.23, 0, 0.136, 0.181, 2.1, 7);
+        cyl(foot, 0x296067, 0, -rise(z) - 0.39, 0, 0.177, 0.183, 0.32, 7);
+      }
       if (b)
         tube(
           k,
           0x78403a,
           [
-            [x, 0.58, z],
-            [x, 0.386, z - ((size - 0.34) / spans) * 0.5],
-            [x, 0.58, z - (size - 0.34) / spans],
+            [x, rise(z) + 0.58, z],
+            [x, rise(z - gap * 0.5) + 0.386, z - gap * 0.5],
+            [x, rise(z - gap) + 0.58, z - gap],
           ],
           0.042,
           5,
@@ -308,6 +325,15 @@ function arch(p, moving, pos, i) {
   return bake(b);
 }
 function shipyard(k) {
+  // Yellow ladder on the seaward face of the crane. The bottom rail
+  // disappears under the same tide that is rising at the square.
+  for (const s of sides) box(k, tar, s * 0.78 - 4.12, -0.23, -5.51, 0.18, 1.56, 0.19);
+  for (let i = 0; i < 5; i++)
+    box(k, i === 1 ? red : gold, -4.12, -0.455 + 0.181 * i, -5.587, 1.71, 0.098, 0.113);
+  box(k, spruce, -5.169, 4.58, -4.331, 1.14, 0.763, 0.11);
+  for (const a of [-1, 1]) box(k, milk, -5.169 + 0.291 * a, 4.58, -4.4, 0.046, 0.733, 0.036);
+  cyl(k, gold, -5.169, 5.47, -3.74, 0.19, 0.176, 0.411, 9);
+  cyl(k, milk, -5.169, 5.49, -3.74, 0.192, 0.192, 0.214, 9);
   const crane = group(k, -5.169, 0, -3.74);
   cyl(crane, tar, 0, 0.474, 0, 0.77, 0.94, 1.14, 8);
   for (const s of sides) {
@@ -431,8 +457,15 @@ function reef(k) {
     );
     stone.rotation.z = 0.257 * Math.sin(v * 4);
   }
-  for (let i = 0; i < 6; i++)
-    spruceTree(k, 2.516 + i * 0.718, -4.97 - 0.368 * Math.cos(i), 2.33 + 1.279 * Math.sin(i));
+  // The cut between the stands leaves a clear sight line from the north.
+  for (const [x, z, h] of [
+    [2.24, -4.73, 2.4],
+    [2.67, -4.92, 1.56],
+    [5.49, -4.41, 2.12],
+    [6.02, -4.9, 3.54],
+    [5.9, -3.84, 1.64],
+  ])
+    spruceTree(k, x, z, h);
   const basket = group(k, nest.x - 38, 0, nest.z - nodes[5].z);
   for (let i = 0; i < 3; i++)
     ring(basket, i === 1 ? sand : teak, 0, 0.156 + 0.159 * i, 0, 0.864 + 0.068 * i, 0.152).rotation.x =
@@ -478,6 +511,10 @@ function cape(k) {
       box(k, 0xffdd95, -3.71 + 1.14 * i, 0.017, s * 0.21, 0.696, 0.027, 0.142).rotation.y = -s * 0.69;
 }
 function skyline(k) {
+  const north = group(k),
+    south = group(k),
+    middle = group(k),
+    east = group(k);
   // Unreachable skerries and rows of painted warehouses break up the horizon.
   for (const [x, z, r] of [
     [11, -23, 3.6],
@@ -489,13 +526,19 @@ function skyline(k) {
     [74, -4, 3.6],
     [28, 12, 1.69],
     [47, 11, 2.45],
-    [25, -5, 1.42],
+    [25, -3.18, 0.83],
     [8, 15, 2.163],
     [49, 23, 2.72],
     [56, 18, 4.1],
     [34, 30, 4.3],
+    [6, 32, 4.94],
+    [14, 38, 6.32],
+    [25, 34, 3.74],
+    [42, 42, 6.88],
+    [51, 35, 4.86],
   ]) {
-    const islet = group(k, x, -0.217, z);
+    const cluster = z >= 28 ? south : x >= 47 ? east : z < -13 ? north : middle;
+    const islet = group(cluster, x, -0.217, z);
     cyl(islet, 0x555568, 0, 0, 0, r * 0.849, r, 0.926, 9);
     cyl(islet, 0x8e914c, 0, 0.373, 0, r * 0.736, r * 0.884, 0.513, 9);
     for (let i = 0; i < 5; i++) {
@@ -517,6 +560,7 @@ function skyline(k) {
     if (r > 3)
       house(islet, 0.04, r * 0.34, 2.23, r * 0.58, [0xffb451, 0x399291, 0xe96835][x % 3], roofs[(x + 1) % 3]);
   }
+  for (const band of [north, south, middle, east]) bake(band);
 }
 function windrose(k, moving) {
   const arms = [],
@@ -552,18 +596,25 @@ export function archipelago(scene) {
     back = group(root);
   for (const [i, j] of links) bridge(land, i, j);
   const plots = nodes.map((n, i) => (i ? base(n, i, land) : null));
+  buildRidge(land, plots, spruceTree);
+  const flutter = windSigns(land, moving);
   fishing(plots[1]);
-  const rotor = mill(plots[2], moving);
-  const chimes = bells.map((pos, i) => arch(plots[3], moving, pos, i));
-  const halos = bells.map((v) => glow(moving, v.x, 1.47, nodes[3].z - 3.52, 5.61));
-  const pools = bells.map((v) => glow(moving, v.x, 0.239, v.z + 0.836, 3.23));
+  const high = group(moving, 0, RISE);
+  const horns = trumpets.map((h) => glow(high, h.x, 0.86, h.z - 0.51, 1.67));
+  const craneLamp = glow(moving, 11.831, 5.49, 15.48, 5.85);
+  const nestLamp = glow(moving, nest.x, 1, nest.z - 0.54, 3.13);
+  const rotor = mill(plots[2], high);
+  const chimes = bells.map((pos, i) => arch(plots[3], high, pos, i));
+  const halos = bells.map((v) => glow(high, v.x, 1.47, nodes[3].z - 3.52, 5.61));
+  const pools = bells.map((v) => glow(high, v.x, 0.239, v.z + 0.836, 3.23));
   shipyard(plots[4]);
   reef(plots[5]);
   landing(plots[6], back);
   cape(plots[7]);
-  skyline(land);
-  const { arms, flows } = windrose(land, moving);
-  const guide = glow(moving, 0, 0.26, 0, 3.58);
+  // Keep the distant silhouettes out of the bridge shadow batch.
+  skyline(root);
+  const { arms, flows } = windrose(group(land, 0, RISE), high);
+  const guide = glow(high, 0, 0.26, 0, 3.58);
   const lights = Array.from({ length: 4 }, (_, i) =>
     glow(moving, 40.519 + 0.874 * i, 3.211, Z - 2.36, 2.629),
   );
@@ -612,7 +663,21 @@ export function archipelago(scene) {
 
   function update(g, t, x, z, width) {
     const p = g.port;
+    flutter(t);
     yard.update(g, t);
+    const across = viewAcross(g);
+    for (const [i, h] of horns.entries()) {
+      h.visible = Math.abs(g.dog.x - 27.5) < 9 && g.dog.z < -9 && !across;
+      h.material.opacity = 0.77 + 0.37 * Math.sin(t * 4.92 + i * 3.14);
+    }
+    const nod = replyLight(g, 3);
+    for (const [o, w] of [
+      [craneLamp, replyLight(g, 2)],
+      [nestLamp, nod],
+    ]) {
+      o.visible = w > 0;
+      o.material.opacity = w * (o === craneLamp ? 2.16 : 1.04);
+    }
     plank.visible = g.phase === 'rescue' || (g.phase === 'sail' && g.age > 5.85);
     plank.rotation.z = -0.091 + gangway(g);
     const beat = g.time - (p.reply ?? -10);
@@ -673,24 +738,38 @@ export function archipelago(scene) {
       line.position.addScaledVector(delta, 0.5);
       line.quaternion.setFromUnitVectors(line.up, delta.normalize());
     });
-    mum.flap(t, p.selected === 3 && g.time - p.stamp < 2.6);
-    mum.root.rotation.y = -0.699 + 0.286 * Math.sin(1.83 * t);
+    mum.root.position.y = 0.42 + nod * 0.48;
+    mum.flap(t, nod > 0.01 || (p.selected === 3 && g.time - p.stamp < 2.6));
+    mum.root.rotation.y = (across === 3 ? 3.26 : -0.699) + 0.286 * Math.sin(1.83 * t);
     p.chicks.forEach((c, i) => {
       const bird = flock[i],
         jump = Math.max(0, Math.sin((c.walk ? 12 : 3.58) * t + i * 2.17));
       const hop = chickHop(g, c, i);
-      bird.root.position.set(c.x, (c.walk ? 0.295 : 0.186) * jump + hop, c.z);
+      const ground = deck(c.x, c.z);
+      bird.root.position.set(c.x, ground + (c.walk ? 0.295 : 0.186) * jump + hop, c.z);
       bird.root.scale.setScalar(p.finished[3] ? 0.686 : 0.788);
       bird.root.rotation.y = c.yaw ?? 0.68 * Math.cos(t + i);
       bird.flap(t + i, c.walk || hop > 0.044 || jump > 0.59);
-      shadeSpots[i].position.set(c.x, 0.03, c.z);
+      shadeSpots[i].position.set(c.x, ground + 0.03, c.z);
     });
     flying.forEach((bird, i) => {
       const v = (t * 0.092 + i * 0.061) % 1;
+      if (across) {
+        bird.root.visible = true;
+        const u = (t * 0.059 + i * 0.039) % 1;
+        bird.root.position.set(
+          x - 14 + (u - 0.5) * 49 + (across === 3 ? 25 : 0),
+          8.29 + 0.79 * Math.sin(i * 4.58 + t * 0.74),
+          z + 14 + i * 0.6,
+        );
+        bird.root.rotation.y = 1.57;
+        bird.flap(t * 0.58 + 0.18 * i, true);
+        return;
+      }
       bird.root.visible = x > 6 && width > 7;
       bird.root.position.set(
         1.1 * x - 5 + (v - 0.5) * Math.max(36, width * 1.7),
-        3.49 + 0.46 * Math.cos(t * 2 + i),
+        3.49 + deck(x, z) + 0.46 * Math.cos(t * 2 + i),
         z - 4.1 + 1.44 * Math.sin(i * 3.4 + t * 0.674),
       );
       bird.root.rotation.y = 1.556;
@@ -729,6 +808,7 @@ export function archipelago(scene) {
     chimes,
     cargo,
     ferryboat,
+    flying,
     mum,
     flock,
     yard,

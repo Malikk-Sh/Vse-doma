@@ -1,0 +1,71 @@
+{
+  "07": {
+    "bytes": 53345904,
+    "vertices": 1217102,
+    "triangles": 414492,
+    "shots": {
+      "village": {
+        "triangles": 209932,
+        "calls": 112
+      },
+      "ramp": {
+        "triangles": 185814,
+        "calls": 97
+      },
+      "ridge": {
+        "triangles": 127348,
+        "calls": 76
+      },
+      "descent": {
+        "triangles": 120252,
+        "calls": 78
+      }
+    }
+  },
+  "08-before-index": {
+    "bytes": 55573152,
+    "vertices": 1267754,
+    "triangles": 431376,
+    "shots": {
+      "village": {
+        "triangles": 226556,
+        "calls": 113
+      },
+      "ramp": {
+        "triangles": 191972,
+        "calls": 104
+      },
+      "ridge": {
+        "triangles": 139632,
+        "calls": 81
+      },
+      "descent": {
+        "triangles": 136464,
+        "calls": 79
+      }
+    }
+  },
+  "08": {
+    "bytes": 27661168,
+    "vertices": 568831,
+    "triangles": 431376,
+    "shots": {
+      "village": {
+        "triangles": 226556,
+        "calls": 113
+      },
+      "ramp": {
+        "triangles": 191972,
+        "calls": 104
+      },
+      "ridge": {
+        "triangles": 139632,
+        "calls": 81
+      },
+      "descent": {
+        "triangles": 136464,
+        "calls": 79
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  sea: {
+    windows: 80,
+    minimum: -24.9617542004479,
+    maximum: -21.30975597989009
+  }
+}
+{
+  mono: false,
+  failPort: false,
+  distant: 0.2408592849969864,
+  nearby: 0.5835673809051514,
+  music: [ 'port', 'aria' ],
+  peak: 0.5835673809051514
+}
+{
+  mono: true,
+  failPort: true,
+  distant: 0.22588326036930084,
+  nearby: 0.5676348805427551,
+  music: [ 'aria' ],
+  peak: 0.5676348805427551
+}

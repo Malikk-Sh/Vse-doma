@@ -1,3 +1,5 @@
+import { atTrumpet, callAcross, lookoutHint, watchShore } from './lookout.js';
+import { Z } from './terrain.js';
 import { mix } from './math.js';
 import { smooth } from './motion.js';
 import { waiting } from './waiting.js';
@@ -13,8 +15,8 @@ import {
 } from './yard.js';
 export { cargoPose } from './yard.js';
 
-export const Z = 2.55,
-  INSPECT = 6.7,
+export { Z };
+export const INSPECT = 6.7,
   SAIL = 7.6,
   HOME = 9.6;
 const point = (x, z) => ({ x, z: z + Z });
@@ -64,6 +66,9 @@ export function createPort() {
   return {
     finished: [false, false, false, false],
     selected: -1,
+    descent: 0,
+    survey: null,
+    waypoint: null,
     flash: -1,
     flashTime: 0,
     rot: [turns[0], 0, turns[2], 3],
@@ -246,6 +251,8 @@ function callChick(g, chick) {
 // Share the actual receiver, range and side of approach with the hint,
 // the bark ripple and the action. Silence in a demonstration is intentional.
 export function portTarget(g) {
+  const horn = atTrumpet(g);
+  if (horn) return horn;
   if (g.phase === 'rescue') return bathTarget(g);
   if (g.phase !== 'port') return;
   const p = g.port,
@@ -281,10 +288,20 @@ export function portBark(g) {
   p.toast = 0;
   if (!close) {
     if (t.at === mooring) note(g, 'Гавкни у красного круга справа');
-    if (nodes[sector(d)].job === 1 && (!p.finished[1] || p.encore)) listen(p);
+    if (p.waypoint == null && nodes[sector(d)].job === 1 && (!p.finished[1] || p.encore)) listen(p);
     return;
   }
   attract(g, t.at);
+  if (t.view != null) return callAcross(g, t.view);
+  // Walking through the tower with a destination pinned is a through
+  // journey. A deliberate call at a bell starts its demonstration.
+  if (p.waypoint != null && p.inTower && !p.finished[1] && bells.includes(t.at)) {
+    p.waypoint = null;
+    listen(p);
+    return;
+  }
+  // A local action always takes precedence over a previously pinned route.
+  if (t.side !== false) p.waypoint = null;
   if (g.phase === 'rescue') {
     if (t.side) pushBath(g);
     return;
@@ -360,7 +377,7 @@ function updateBell(g, dt) {
     return;
   }
   if (!p.inTower) {
-    if (!p.finished[1]) listen(p);
+    if (!p.finished[1] && p.waypoint == null) listen(p);
     p.inTower = true;
   }
   if (p.listening) {
@@ -439,7 +456,13 @@ export function portTick(g, x, z, dt) {
   }
   if (p.selected >= 0 && g.time - p.stamp > 0.31 && (Math.hypot(x, z) > 0.1 || p.departure > 0))
     p.departure = Math.min(1, p.departure + dt * 2.7);
+  watchShore(g, x, z, dt);
   portMove(g, x, z, dt);
+  // Follow the landing a little farther ahead on the descent. Holding
+  // still keeps the last composition, in particular on a touch release.
+  if (Math.abs(z) > 0.12) p.descent += ((z > 0 ? 1 : 0) - p.descent) * (1 - Math.exp(-dt * 3.4));
+  if (p.waypoint != null && (p.finished[p.waypoint] || distance(g.dog, nodes[p.waypoint + 2]) < 6.78))
+    p.waypoint = null;
   for (let i = 0; i < 4; i++) p.turning[i] = Math.max(0, p.turning[i] - dt);
   for (const box of p.crates) box.age += dt;
   if ((p.flashTime -= dt) <= 0) p.flash = -1;
@@ -489,13 +512,17 @@ export function route(g) {
   const p = g.port,
     d = g.dog,
     i = sector(d);
+  const goal = p.waypoint;
   const queue = [[i]],
     seen = new Set([i]);
   while (queue.length) {
     const path = queue.shift(),
       k = path.at(-1),
       v = nodes[k];
-    if ((v.job !== undefined && !p.finished[v.job]) || (k === 6 && p.finished.every(Boolean))) return path;
+    if (goal != null && !p.finished[goal]) {
+      if (v.job === goal) return path;
+    } else if ((v.job !== undefined && !p.finished[v.job]) || (k === 6 && p.finished.every(Boolean)))
+      return path;
     for (const link of links) {
       if (!link.includes(k)) continue;
       const j = link[0] === k ? link[1] : link[0];
@@ -515,6 +542,8 @@ export function portHint(g) {
   const p = g.port,
     d = g.dog;
   if (p.toast > 0) return p.news;
+  const hint = lookoutHint(g);
+  if (hint !== undefined) return hint;
   if (g.phase === 'signal')
     return g.age < 1.23 || g.age > 6.18
       ? ''
@@ -525,7 +554,7 @@ export function portHint(g) {
   if (g.phase === 'rescue') return bathHint(g);
   const target = portTarget(g),
     close = hears(g, target);
-  if (p.finished[1] && p.inTower && p.round < patterns.length && g.phase === 'port') {
+  if (p.waypoint == null && p.finished[1] && p.inTower && p.round < patterns.length && g.phase === 'port') {
     if (p.encore)
       return p.listening ? 'Послушай ещё раз' : 'На бис  ·  ' + p.correct + ' / ' + patterns[p.round].length;
     if (close) return 'Ещё один рисунок? Гавкни у колокола';

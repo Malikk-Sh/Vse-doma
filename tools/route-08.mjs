@@ -1,12 +1,14 @@
-// Stage 07. Same north-first route, timing and controls as the supplied 0.6 baseline.
-// node tools/route-07.mjs [--stories]. Simulation time only, including explicit waits.
+// Stage 08. The default route is still the north-first comparison run from 07.
+// node tools/route-08.mjs [--stories] [--ridge]. Simulation time only, including explicit waits.
 import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
 import { locked } from '../src/story.js';
-import { Z, nodes } from '../src/port.js';
+import { trumpets } from '../src/lookout.js';
+import { Z, nodes, route } from '../src/port.js';
 import { floats } from '../src/neighbours.js';
 import { run, wait, bark, mill, bells, crane, birds, cape } from '../tests/port-route.js';
 
+const ridge = process.argv.includes('--ridge');
 const stories = process.argv.includes('--stories');
 const g = new Harbour();
 const inputs = [],
@@ -74,19 +76,36 @@ until(g, 'signal');
 // Сначала северный путь, затем южный.
 until(g, 'port');
 run(g, 17, Z);
-for (const i of [2, 3, 6, 5, 4, 1, 6]) {
+// The scenic run listens to both banks, then chooses the descent from
+// the mill. Visit the watch house before the birds and bells.
+const order = ridge ? [2, 1, 4, 5, 6, 3, 6] : [2, 3, 6, 5, 4, 1, 6];
+for (const i of order) {
   const n = nodes[i];
   activity = n.name;
   run(g, n.x, n.z);
 
-  if (i === 2) mill(g);
+  if (i === 2) {
+    mill(g);
+    if (ridge) {
+      activity = 'Рупоры';
+      for (const horn of [...trumpets].reverse()) {
+        run(g, horn.x, n.z);
+        bark(g, 1, 1.52);
+        assert.equal(g.port.survey.job, horn.job);
+      }
+      bark(g);
+      assert.deepEqual(route(g), [2, 1, 4]);
+      run(g, n.x, n.z);
+    }
+  }
   if (i === 3) bells(g);
   if (i === 5) birds(g);
   if (i === 4) crane(g);
-  if (i === 1 && stories) break;
+  if (i === 1 && stories && !ridge) break;
 }
 // Переправа и баня
 if (stories) {
+  if (ridge) run(g, 17, Z);
   activity = 'Письмо';
   run(g, 22, Z);
   bark(g);
@@ -141,8 +160,9 @@ const mechanisms = byType(['Ветряная коса', 'Три колокола
 const round = (t) => +t.toFixed(3);
 const seconds = Object.values(phases).reduce((s, v) => s + v.locked, 0) * DT;
 const report = {
-  version: '0.7.0',
+  version: '0.8.0',
   stories,
+  ridge,
   gaps: direct.slice(1).map((cmd, i) => round(cmd.at - direct[i].at)),
   takeoverSeconds: round(Object.values(phases).reduce((s, v) => s + v.takeover, 0) * DT),
   simulationSeconds: round(g.time),

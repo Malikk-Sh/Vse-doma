@@ -1,3 +1,4 @@
+import { deck } from './terrain.js';
 import { smooth, tau } from './motion.js';
 import { near, buoy, floats } from './neighbours.js';
 import { closeToDoor } from './story.js';
@@ -23,11 +24,11 @@ const shoals = [
   [41.39, 8.73],
   [49.5, 5.42],
   [61.1, 8.75],
-  [13.5, -8.13],
-  [20.41, -8.13],
-  [27.5, -11.48],
-  [34.5, -8.13],
-  [41.4, -8.13],
+  [13.5, -6.77],
+  [20.41, -6.77],
+  [27.5, -9.93],
+  [34.5, -6.77],
+  [41.4, -6.77],
   [17, 25.75],
   [27.5, 22.56],
   [38, 25.75],
@@ -126,10 +127,12 @@ export function featherDrift(g) {
   const u = (age(g, 'feather') - 0.096) / 1.37;
   if (u <= 0 || u >= 1) return;
   const gust = Math.sin(tau * u * 1.65);
+  const x = g.reaction.x + 1.22 * u + 0.28 * gust,
+    z = g.reaction.z - 0.57 * u;
   return {
-    x: g.reaction.x + 1.22 * u + 0.28 * gust,
-    y: 0.056 + Math.sin(Math.PI * u ** 0.77) * (0.83 - 0.154 * gust),
-    z: g.reaction.z - 0.57 * u,
+    x,
+    z,
+    y: deck(x, z) + 0.056 + Math.sin(Math.PI * u ** 0.77) * (0.83 - 0.154 * gust),
     tilt: 0.38 + 0.86 * gust,
     size: smooth(u * 7) * (1 - smooth((u - 0.73) / 0.27)),
   };

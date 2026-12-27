@@ -408,3 +408,44 @@ test('The whole pair ducks waves, rain and piano. A distant knock remains distin
     assert.ok(distant.gain.value < starts('knock')[1].output.gain.value);
   }
 });
+
+test('Climbing quiets the surf without a new stream. Reversing adds no creak spam. Each horn keeps its own voice in mono', async () => {
+  for (const mono of [true, false]) {
+    const { game, bank, streams, starts, cue } = audio({ mono });
+    await cue('port', 4);
+    const d = game.dog;
+    Object.assign(d, { x: 17, z: 0, speed: 1, yaw: Math.PI });
+    game.time = 11;
+    bank.update(game);
+    const surf = starts('sea')[0].output.gain,
+      base = surf.value;
+    d.z = -5.95;
+    for (let i = 0; i < 6; i++) {
+      game.time += 0.19;
+      d.yaw = i % 2 ? 0 : Math.PI;
+      bank.update(game);
+    }
+    assert.equal(starts('creak').length, 1);
+    assert.ok(surf.value < base && surf.value > base * 0.41);
+    d.z = -14.45;
+    bank.update(game);
+    assert.ok(surf.value < base * 0.41);
+    assert.equal(starts('sea').length, 1);
+    assert.equal(streams.length, 1);
+    const level = score(game).level;
+    game.port.survey = { job: 2, age: 0.84 };
+    assert.ok(score(game).level < level * 0.2);
+    bank.event({ type: 'distant', job: 2, x: 11, z: 16 }, game);
+    bank.event({ type: 'distant', job: 3, x: 42, z: 17 }, game);
+    const crane = starts('rope').at(-1).output.output,
+      bird = starts('gull').at(-1).output.output;
+    assert.equal(crane.type, 'lowpass');
+    assert.equal(bird.type, 'lowpass');
+    if (!mono) assert.ok(crane.output.pan.value > 0 && bird.output.pan.value < 0);
+    game.port.survey = null;
+    d.z = 1;
+    bank.update(game);
+    assert.equal(surf.value, base);
+    assert.equal(starts('port').length, 1);
+  }
+});

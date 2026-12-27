@@ -44,6 +44,7 @@ function load(v) {
   g.time = 8;
   g.photo = pose(v.photo);
   p.finished = [...v.lights];
+  if (v.phase === 'port' && [2, 3].includes(v.waypoint) && !p.finished[v.waypoint]) p.waypoint = v.waypoint;
   if (p.finished[0]) {
     p.live = turns.length;
     p.rot = [...turns];
@@ -145,6 +146,7 @@ export function checkpoints(storage = () => window.localStorage, session = () =>
         g.folk.cat,
         yard,
         g.port.round,
+        g.port.waypoint,
       ].join(':');
       if (previous === id) return;
       previous = id;
@@ -152,6 +154,7 @@ export function checkpoints(storage = () => window.localStorage, session = () =>
         savedAt: Math.max(Date.now(), savedAt(saved) + 1),
         phase: g.phase,
         lights: [...g.port.finished],
+        waypoint: g.port.waypoint,
         yard,
         onYard: g.phase === 'port' && sector(g.dog) === 4,
         round: g.port.round,

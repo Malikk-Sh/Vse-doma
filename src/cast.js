@@ -1,3 +1,4 @@
+import { pawCorrection, LIP, TOE } from './terrain.js';
 import { bakerPose } from './market.js';
 import { DOG_SCALE, KEEPER_SCALE } from './motion.js';
 import { legPose, smooth } from './motion.js';
@@ -379,8 +380,11 @@ export function makeDog(scene) {
     head,
     update(d, t, since, pose, acting = {}) {
       const { rest = 0, nap = 0, flinch = 0, paw = 0, notice = 0, glance = 0 } = acting;
-      root.position.set(d.x, 0, d.z);
-      root.rotation.y = d.yaw;
+      const { y = 0, pitch = 0, climb = 0, wind = 0 } = acting.ground || {};
+      root.position.set(d.x, y + (d.height || 0), d.z);
+      // World-space deck tilt first, then the dog's bearing in its tangent plane.
+      // All four feet and the contact shadow inherit the same orientation.
+      root.rotation.set(pitch, d.yaw, 0);
       head.scale.setScalar(1.039);
       const run = d.speed,
         stride = d.gait * 1.396,
@@ -423,10 +427,27 @@ export function makeDog(scene) {
       ear.rotation.x = -0.41 + 0.52 * cocked;
       flop.rotation.z += 0.95 * cocked;
       head.rotation.z -= 0.28 * cocked;
+      if (wind || pitch) {
+        const gust = wind * (0.64 + 0.23 * Math.sin(t * 4.3) + 0.13 * Math.sin(t * 13.8));
+        head.rotation.x += climb * 0.148;
+        head.position.z += climb * run * 0.055;
+        body.rotation.x -= climb * run * 0.029;
+        tail.rotation.x += (0.14 * climb - 0.12 * gust) * run;
+        flop.rotation.z -= 0.44 * gust;
+        flop.rotation.x = -0.35 * gust;
+        ear.rotation.z += 0.17 * gust;
+      } else flop.rotation.x = 0;
       for (const leg of legs) {
         const { front, side, upper, lower, foot } = leg;
         const showPaw = front && side > 0 ? Math.max(listen, acting.hesitate || 0) * (1 - run) : 0;
         const p = legPose(front, side, stride, run, showPaw, lift);
+        if (acting.ground && d.z > LIP - 0.56 && d.z < TOE + 0.56) {
+          const along = (front ? 0.36 : -0.37) + p.ankleZ + 0.032;
+          const adjustment =
+            pawCorrection(d, acting.ground, side * 0.163 * DOG_SCALE, along * DOG_SCALE) / DOG_SCALE;
+          p.ankleY += adjustment;
+          p.kneeY += 0.5 * adjustment;
+        }
         // Fold the rear hocks underneath him, with the forepaws stretched out on the rug.
         if (rest) {
           const raised = front ? Math.max(0, paw * side) : 0;
