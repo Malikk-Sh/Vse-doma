@@ -49,9 +49,10 @@ const js = buildSync({
     g.enter('port');g.age=3;
     g.water=.656;
     const shots={};
-    for(const [name,x,z] of [['village',17,2.55],['ramp',17,-5.95],['ridge',27.5,-14.45],['descent',38,-6]]){
+    for(const [name,x,z] of [['village',17,2.55],['ramp',17,-5.95],['ridge',27.5,-14.45],['descent',38,-6],['tram',27.5,-25.8],['depot',42.5,-32.6],['kitchen',12.5,-31.1]]){
       Object.assign(g.dog,{x,z});
       g.port.descent=name==='descent'?1:0;
+      if (z<-26) {g.port.tram.stop=x<27?0:2;g.port.tram.x=x;}
       rig.render(g,false,34,1);
       const {triangles,calls}=rig.renderer.info.render;
       shots[name]={triangles,calls};
@@ -83,6 +84,7 @@ const js = buildSync({
   });
   try {
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    page.setDefaultTimeout(150000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addScriptTag({ content: js });

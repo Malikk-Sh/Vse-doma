@@ -303,6 +303,30 @@ export function eastCamera(g, aspect, base) {
   normal.z = mix(normal.z, d.z - 0.56, 0.257);
   normal.pitch = 0.603 + 0.061 * tall;
   normal.yaw = 0.034 * Math.sin(0.146 * normal.x);
+  if (d.z < -14.9 && (d.z < -21 || Math.abs(d.x - 27.5) < 3)) {
+    const t = p.tram;
+    const inside = smooth((-d.z - 26.55) / 5);
+    const riding = smooth((-d.z - 20.5) / 4.3);
+    const center = mix(27.5, t.x, riding);
+    const rear = smooth((-d.z - 29) / 3.2);
+    const height = deck(d.x, d.z);
+    const tea = t.story === 'safe' || t.story === 'moving' ? 1 : t.story === 'tea' ? smooth(t.age / 0.76) : 0;
+    const steps = t.story === 'safe' ? 1 : t.story === 'moving' ? smooth(t.age / 2.1) : 0;
+    const home = inside * smooth((19 - d.x) / 3);
+    const lift = home * (0.32 + 0.36 * tea + 0.62 * steps);
+    const doorway = smooth((-d.z - 26.42) / 2) * smooth((33 + d.z) / 2.8);
+    const pan = t.story === 'called' ? smooth(t.age / 1.53) * (1 - smooth((t.age - 1.48) / 1.11)) : 0;
+    const upper = frame(
+      mix(center, d.x, 0.21 + 0.27 * inside),
+      height + 0.65 + 0.47 * inside + lift,
+      d.z - 1.6 + 0.94 * riding - 1.11 * inside + pan * 1.92,
+      0.628 - 0.146 * riding + 0.094 * inside + 0.196 * doorway,
+      -0.072 * Math.sin(((t.x - 27.5) * Math.PI) / 15) - 0.072 * rear,
+      8.86 - 1.18 * riding - 0.42 * inside,
+      8.36 - 1.72 * riding + 0.24 * inside + home * (0.53 + 0.67 * tea + 1.09 * steps) + pan * 1.37,
+    );
+    return blendShots(normal, upper, smooth((-d.z - 14.9) / 5.7));
+  }
   // Open the skyline from the fishing village, then settle back into a
   // level, north-facing puzzle view before reaching the first vane.
   const approach =

@@ -1,3 +1,13 @@
+import {
+  boardingSlide,
+  makeTram,
+  onLine,
+  tramClear,
+  tramBark,
+  tramTarget,
+  tramHint,
+  tramTick,
+} from './tram.js';
 import { atTrumpet, callAcross, lookoutHint, watchShore } from './lookout.js';
 import { Z } from './terrain.js';
 import { mix } from './math.js';
@@ -80,6 +90,7 @@ export function createPort() {
     listening: false,
     crates: [{ ...crateStart, from: crateStart, age: 1, done: false }],
     yard: makeYard(),
+    tram: makeTram(),
     watch: waiting(),
     chicks: lost.map((p) => ({ ...p, found: false })),
     path: [],
@@ -144,12 +155,17 @@ export function portMove(g, x, z, dt) {
     if (v > 13 && u < 24 && !yardClear(g, u, v)) return false;
     if (g.phase === 'port' && u <= 5.81) return u >= -5.81 && v >= -3.55 && v <= 4.25;
     if (g.phase === 'walk' && u <= 5.81) return v >= -3.55 && v <= 4.25;
+    if (v < -20 || (v < -16 && Math.abs(u - 27.5) < 3)) return tramClear(p.tram, u, v);
     return passable(u, v, g.phase === 'walk');
   };
   const x0 = d.x,
     z0 = d.z;
   if (valid(d.x + x * step, d.z)) d.x += x * step;
   if (valid(d.x, d.z + z * step)) d.z += z * step;
+  else if (onLine(d) && Math.abs(x) < 0.1) {
+    const shift = boardingSlide(p.tram, d, z * step);
+    if (shift && valid(d.x + shift, d.z)) d.x += shift;
+  }
   const speed = distance(d, { x: x0, z: z0 }) / (dt * 4.75);
   d.speed += (speed - d.speed) * 0.27;
   d.gait += dt * 15 * d.speed;
@@ -251,6 +267,7 @@ function callChick(g, chick) {
 // Share the actual receiver, range and side of approach with the hint,
 // the bark ripple and the action. Silence in a demonstration is intentional.
 export function portTarget(g) {
+  if (onLine(g.dog)) return tramTarget(g);
   const horn = atTrumpet(g);
   if (horn) return horn;
   if (g.phase === 'rescue') return bathTarget(g);
@@ -284,6 +301,13 @@ export function portBark(g) {
   g.face = d.yaw;
   p.range = close ? t.reach : 0;
   g.emit('bark', d, { range: p.range });
+  if (onLine(d)) {
+    if (close) {
+      attract(g, t.at);
+      tramBark(g, t);
+    }
+    return;
+  }
   if (!t) return;
   p.toast = 0;
   if (!close) {
@@ -458,6 +482,7 @@ export function portTick(g, x, z, dt) {
     p.departure = Math.min(1, p.departure + dt * 2.7);
   watchShore(g, x, z, dt);
   portMove(g, x, z, dt);
+  tramTick(g, dt);
   // Follow the landing a little farther ahead on the descent. Holding
   // still keeps the last composition, in particular on a touch release.
   if (Math.abs(z) > 0.12) p.descent += ((z > 0 ? 1 : 0) - p.descent) * (1 - Math.exp(-dt * 3.4));
@@ -541,6 +566,8 @@ export function portHint(g) {
   if (!isPort(g)) return null;
   const p = g.port,
     d = g.dog;
+  if (onLine(d)) return tramHint(g);
+  if (!p.survey && !p.waypoint && d.z < -13.4 && Math.abs(d.x - 27.5) < 1.07) return 'К трамваю  ↑';
   if (p.toast > 0) return p.news;
   const hint = lookoutHint(g);
   if (hint !== undefined) return hint;

@@ -1,0 +1,7 @@
+Keyboard, mouse, multitouch, focus, rotation, migration, reopen, cancel, restart, skip, ending and stroll passed
+Canvas Legacy checkpoint, keyboard approach, tap, pause, rotation, drag, mouse, pin and reload passed offline.
+WebGL2 Legacy checkpoint, keyboard approach, tap, pause, rotation, drag, mouse, pin and reload passed offline.
+Canvas Tram from the mill. Touch drag, rotation in transit, driver, reload, express, ticket and return passed.
+Offline HTML WebGL2 start, skip, cancel, keyboard, network and error checks passed.
+Canvas Isolated ride, original save intact. Touch drag, rotation in transit, driver, reload, express, ticket and return passed.
+WebGL2 Isolated ride, original save intact. Touch drag, rotation in transit, driver, reload, express, ticket and return passed.

@@ -7,6 +7,7 @@ export function guidance() {
   let stopped = 0;
   let previous;
   return (g) => {
+    if (g.dog.z < -20 || (g.dog.z < -13.4 && Math.abs(g.dog.x - 27.5) < 1.1)) return g.message;
     if (previous !== g || g.dog.speed > 0.18) stopped = g.time;
     previous = g;
     if (

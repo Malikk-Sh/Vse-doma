@@ -1,13 +1,14 @@
-// Stage 08. The default route is still the north-first comparison run from 07.
-// node tools/route-08.mjs [--stories] [--ridge]. Simulation time only, including explicit waits.
+// Stage 09. The default route is still the north-first comparison run from 07.
+// node tools/route-09.mjs [--stories] [--ridge] [--tram]. Simulation time only, including explicit waits.
 import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
 import { locked } from '../src/story.js';
 import { trumpets } from '../src/lookout.js';
 import { Z, nodes, route } from '../src/port.js';
 import { floats } from '../src/neighbours.js';
-import { run, wait, bark, mill, bells, crane, birds, cape } from '../tests/port-route.js';
+import { run, wait, bark, lastRide, mill, bells, crane, birds, cape } from '../tests/port-route.js';
 
+const tram = process.argv.includes('--tram');
 const ridge = process.argv.includes('--ridge');
 const stories = process.argv.includes('--stories');
 const g = new Harbour();
@@ -86,6 +87,11 @@ for (const i of order) {
 
   if (i === 2) {
     mill(g);
+    if (tram) {
+      activity = 'Последний рейс';
+      lastRide(g);
+      run(g, n.x, n.z);
+    }
     if (ridge) {
       activity = 'Рупоры';
       for (const horn of [...trumpets].reverse()) {
@@ -160,9 +166,10 @@ const mechanisms = byType(['Ветряная коса', 'Три колокола
 const round = (t) => +t.toFixed(3);
 const seconds = Object.values(phases).reduce((s, v) => s + v.locked, 0) * DT;
 const report = {
-  version: '0.8.0',
+  version: '0.9.0',
   stories,
   ridge,
+  tram,
   gaps: direct.slice(1).map((cmd, i) => round(cmd.at - direct[i].at)),
   takeoverSeconds: round(Object.values(phases).reduce((s, v) => s + v.takeover, 0) * DT),
   simulationSeconds: round(g.time),

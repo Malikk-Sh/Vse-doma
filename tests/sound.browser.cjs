@@ -35,6 +35,11 @@ async function run(browser, mono, failPort) {
           update();
         };
         window.sound = sound;
+        window.railSound = type => {
+          const n=window.effects;
+          sound.event({type,x:g.dog.x,z:g.dog.z,dir:-1,speed:5.6},g);
+          return window.effects-n;
+        };
         window.knock = () => sound.event({type: 'knock', x: -27, z: 0}, g);
         document.getElementById('go').onclick = () => {
           sound.enable();
@@ -117,6 +122,22 @@ async function run(browser, mono, failPort) {
   if (!mono) await checkSea(page);
   await page.evaluate(() => cue('herd'));
   if (!failPort) await page.waitForFunction(() => music.length === 1);
+  // Real decoded sources for the pedal, through bell, axles, brake,
+  // driver's step and punch. They must work with a missing piano too.
+  await page.evaluate(() => cue('port'));
+  const line = await page.evaluate(async () => {
+    const counts = [];
+    peaks.length = 0;
+    for (const type of ['dispatch', 'through', 'rail', 'brake', 'boots', 'punch']) {
+      counts.push(railSound(type));
+      await new Promise((resolve) => setTimeout(resolve, 480));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    return { counts, peak: Math.max(...peaks) };
+  });
+  assert.deepEqual(line.counts, [2, 3, 2, 2, 1, 1]);
+  assert.ok(line.peak > 0.01 && line.peak < 1);
+  console.log({ line });
   await page.evaluate(() => sound.pause(true));
   await page.waitForFunction(() => ctx.state === 'suspended');
   await page.evaluate(() => {

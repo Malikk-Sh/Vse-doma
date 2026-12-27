@@ -1,3 +1,4 @@
+import { ticket } from './ticket.js';
 import { catPose } from './neighbours.js';
 import { localSprite } from './canvas-neighbours.js';
 import { boards, cellW, cellH, plateH, project, earFrames, patchSize, listeningPatch } from './storyboard.js';
@@ -91,6 +92,13 @@ export function paintScene(ctx, images, g, photo, width, height) {
       const anchor = 22 + i * 34 + 70 * (a - 3.06);
       localSprite(ctx, images, 5, (i + index) % 6, anchor, 390 + 16 * Math.sin(i * 1.53 + time), 31);
     }
+  }
+  if (name === 'room' && g.port.tram.story === 'safe') {
+    ctx.save();
+    ctx.translate(629, 238);
+    ctx.rotate(-0.116);
+    ctx.drawImage(ticket(), -42, -19.6, 84, 39.2);
+    ctx.restore();
   }
   if (photo) {
     if (name === 'wake') {

@@ -40,6 +40,7 @@ export function createCanvasView(canvas, problem) {
       'quay',
       'harbour',
       'ridge',
+      'heights',
       'outer',
       'props',
       'west',

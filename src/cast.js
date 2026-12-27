@@ -441,7 +441,11 @@ export function makeDog(scene) {
         const { front, side, upper, lower, foot } = leg;
         const showPaw = front && side > 0 ? Math.max(listen, acting.hesitate || 0) * (1 - run) : 0;
         const p = legPose(front, side, stride, run, showPaw, lift);
-        if (acting.ground && d.z > LIP - 0.56 && d.z < TOE + 0.56) {
+        if (
+          acting.ground &&
+          ((d.z > LIP - 0.56 && d.z < TOE + 0.56) ||
+            (d.z < -15.64 && d.z > -24.16 && Math.abs(d.x - 27.5) < 3.1))
+        ) {
           const along = (front ? 0.36 : -0.37) + p.ankleZ + 0.032;
           const adjustment =
             pawCorrection(d, acting.ground, side * 0.163 * DOG_SCALE, along * DOG_SCALE) / DOG_SCALE;

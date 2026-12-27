@@ -1,3 +1,4 @@
+import { ticket } from './ticket.js';
 import { guidance } from './guidance.js';
 import { weather } from './weather.js';
 import { Z, route, nodes } from './port.js';
@@ -8,13 +9,20 @@ import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
 import { graphics } from './graphics.js';
 import { initSettings } from './settings.js';
-import { checkpoints } from './checkpoint.js';
+import { checkpoints, tramVisit } from './checkpoint.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const sound = audioBank();
 const sky = weather($('weather'));
-const saves = checkpoints();
+const visit = new URLSearchParams(location.search).get('start') === 'tram';
+const saves = visit ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride') : checkpoints();
+if (visit) {
+  $('start').lastChild.textContent = 'К трамваю';
+  $('restartPrompt').querySelector('p').textContent =
+    'Начать рейс заново? Сохранение основной игры останется на месте.';
+  $('confirmReset').textContent = 'К началу рейса';
+}
 if (saves.available) $('start').lastChild.textContent = 'Продолжить';
 const photos = album();
 const guide = guidance();
@@ -64,6 +72,15 @@ function chart(g) {
   if (!active) return;
   const x = g.dog.x,
     z = g.dog.z;
+  const high = z < -20 || (z < -16 && Math.abs(x - 27.5) < 1.65);
+  $('portMap').style.display = high ? 'none' : '';
+  $('lineMap').style.display = high ? '' : 'none';
+  if (high) {
+    const t = g.port.tram;
+    $('carPin').setAttribute('cx', 80 + ((t.x - 27.5) * 55) / 15);
+    $('kitchen').setAttribute('fill', t.story === 'safe' ? '#ffcd55' : 'none');
+    return;
+  }
   const u = x <= 17 ? (35 * x) / 17 : x < 38 ? 35 + (47 * (x - 17)) / 21 : 82 + (49 * (x - 38)) / 23;
   $('pin').setAttribute('cx', clamp(u, -4, 135));
   $('pin').setAttribute('cy', clamp(((z - Z) * 29) / 17, -37, 37));
@@ -90,6 +107,27 @@ function chart(g) {
 }
 function stage() {
   chart(game);
+  const t = game.port.tram;
+  const flash = t.story === 'safe' && t.age < 2.66 && game.dog.z < -25;
+  const stub = $('stub');
+  if (flash === stub.hidden) stub.hidden = !flash;
+  if (flash) {
+    if (!stub.dataset.printed) {
+      stub.getContext('2d').drawImage(ticket(), 0, 0);
+      stub.dataset.printed = '1';
+    }
+    const a = smooth((t.age - 0.08) / 0.51),
+      b = smooth((t.age - 1.96) / 0.64);
+    stub.style.opacity = String(a - b);
+    stub.style.transform =
+      'translate(-50%,' +
+      (40 * (1 - a) + 14 * b) +
+      'px) rotate(' +
+      (-22 + 15 * a) +
+      'deg) scale(' +
+      (1 - 0.37 * b) +
+      ')';
+  }
   const ending = game.phase === 'win',
     a = game.age;
   const next = ending
@@ -120,7 +158,7 @@ function start(e, fresh = false) {
   if (view.loading) return;
   sound.enable();
   resetInput();
-  game = (!fresh && title && saves.restore()) || new Harbour();
+  game = (!fresh && title && saves.restore()) || (visit ? tramVisit() : new Harbour());
   if (fresh) saves.clear();
   game.keyboard = e?.type === 'keydown';
   lag = 0;
@@ -289,7 +327,13 @@ function frame(now) {
     saves.update(game);
     sound.update(game);
     game.events.length = 0;
-    const message = zoom === 1 ? guide(game) : '';
+    let message = zoom === 1 ? guide(game) : '';
+    if (visit && game.phase === 'port' && game.port.tram.story === 'waiting' && game.port.tram.stop === 1) {
+      if (message === 'К трамваю  ↑')
+        message = game.keyboard ? 'Стрелкой вверх — к трамваю' : 'Веди пальцем вверх к трамваю';
+      if (message.includes('Гавкни'))
+        message = message.replace('Гавкни', game.keyboard ? 'Пробел' : 'Коснись экрана');
+    }
     if ($('tip').textContent !== message) $('tip').textContent = message;
     stage();
   }

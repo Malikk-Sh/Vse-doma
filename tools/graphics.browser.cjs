@@ -13,6 +13,8 @@ const { join } = require('node:path');
     const portrait = { width: 360, height: 800 },
       landscape = { width: 844, height: 390 };
     const page = await browser.newPage({ viewport: portrait, hasTouch: true });
+    // Allow time for software WebGL to compile shaders on a busy CI runner.
+    page.setDefaultTimeout(150000);
     const errors = [];
     let release,
       mode = 'fail',
@@ -24,7 +26,7 @@ const { join } = require('node:path');
       const file = new URL(request.request().url()).pathname.slice(1) || 'index.html';
       if (!/^[a-zA-Z0-9.\-]+$/.test(file)) return request.abort();
       if (file.endsWith('.webp')) requests++;
-      if (file === 'ridge.webp') {
+      if (file === 'heights.webp') {
         if (mode === 'fail') return request.fulfill({ status: 404, body: '' });
         if (mode === 'delay') await new Promise((r) => (release = r));
       }

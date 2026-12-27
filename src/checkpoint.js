@@ -1,3 +1,4 @@
+import { tramMark, restoreTram } from './tram.js';
 import { stops, floats } from './neighbours.js';
 import { Harbour } from './game.js';
 import { highWater } from './story.js';
@@ -6,7 +7,7 @@ import { restoreYard, yardMilestone } from './yard.js';
 
 // Store milestones, never live objects, timers, user input or pixels.
 // Always resume on solid ground, outside the cutscene.
-const key = 'vse-doma/port-1';
+
 const stages = ['port', 'rescue', 'bath', 'homeward'];
 function read(raw) {
   if (!raw) return null;
@@ -85,36 +86,51 @@ function load(v) {
     Object.assign(f.kit, { x: stops[Math.min(2, f.cat - 1)], z: 2.41 });
     g.dog.x = [0, -4.57, -9.41, -23.32, -25.99][v.cat];
   }
+  restoreTram(g, v.tram);
   g.water = highWater(g);
   return g;
 }
 
-// Accessing the storage object itself can throw, as can individual writes.
-function fetchSave(storage) {
-  try {
-    return read(storage().getItem(key));
-  } catch {
-    return null;
+// A shareable visit uses its own tab-only slot, including on reset.
+// Ordinary and legacy saves must never be read, migrated or cleared here.
+export function tramVisit() {
+  const g = load({ phase: 'port', lights: [true, false, false, false], last: 0 });
+  Object.assign(g.dog, { x: 27.5, z: -14.45, yaw: Math.PI });
+  Object.assign(g.port, { selected: 0, stamp: 0, departure: 1 });
+  return g;
+}
+export function checkpoints(
+  storage = () => window.localStorage,
+  session = () => window.sessionStorage,
+  key = 'vse-doma/port-1',
+) {
+  // Accessing the storage object itself can throw, as can individual writes.
+  function fetchSave(storage) {
+    try {
+      return read(storage().getItem(key));
+    } catch {
+      return null;
+    }
   }
-}
-function writeSave(storage, value) {
-  try {
-    storage().setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
+  function writeSave(storage, value) {
+    try {
+      storage().setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
   }
-}
-function removeSave(storage) {
-  try {
-    storage().removeItem(key);
-  } catch {}
-}
-const savedAt = (v) => (Number.isSafeInteger(v?.savedAt) ? v.savedAt : 0);
-export function checkpoints(storage = () => window.localStorage, session = () => window.sessionStorage) {
+  function removeSave(storage) {
+    if (!storage) return;
+    try {
+      storage().removeItem(key);
+    } catch {}
+  }
+  const savedAt = (v) => (Number.isSafeInteger(v?.savedAt) ? v.savedAt : 0);
+
   let saved = fetchSave(storage),
     previous;
-  const tab = fetchSave(session);
+  const tab = session && fetchSave(session);
   // An old untimed tab must not roll back a later game. A newer session
   // checkpoint may be the only copy after a failed localStorage write.
   if (tab && (!saved || savedAt(tab) > savedAt(saved))) {
@@ -139,7 +155,11 @@ export function checkpoints(storage = () => window.localStorage, session = () =>
       if (g.phase === 'win' && saved) return clear();
       if (!stages.includes(g.phase)) return;
       const yard = yardMilestone(g.port);
+      const tram = tramMark(g);
       const id = [
+        tram?.story,
+        tram?.at,
+        tram?.seen,
         g.phase,
         g.port.finished.filter(Boolean).length,
         g.folk.letter,
@@ -155,6 +175,7 @@ export function checkpoints(storage = () => window.localStorage, session = () =>
         phase: g.phase,
         lights: [...g.port.finished],
         waypoint: g.port.waypoint,
+        tram,
         yard,
         onYard: g.phase === 'port' && sector(g.dog) === 4,
         round: g.port.round,
@@ -166,7 +187,7 @@ export function checkpoints(storage = () => window.localStorage, session = () =>
         photo: g.photo,
       };
       if (writeSave(storage, saved)) removeSave(session);
-      else writeSave(session, saved);
+      else if (session) writeSave(session, saved);
     },
   };
 }

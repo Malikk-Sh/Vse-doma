@@ -237,6 +237,7 @@ function bridge(p, i, j) {
   for (const s of sides) {
     const x = s * 1.814;
     if (!incline) box(k, tar, x, -0.29, 0, 0.195, 0.38, size);
+    if (i === 2 && j === 3 && s === 1) continue;
     const spans = Math.ceil(size / 2.5),
       gap = (size - 0.34) / spans;
     for (let b = 0; b <= spans; b++) {
@@ -517,10 +518,10 @@ function skyline(k) {
     east = group(k);
   // Unreachable skerries and rows of painted warehouses break up the horizon.
   for (const [x, z, r] of [
-    [11, -23, 3.6],
-    [24, -25, 4.12],
-    [33, -26, 5.1],
-    [47, -23, 3.42],
+    [11, -46, 3.6],
+    [24, -47, 4.12],
+    [33, -48, 5.1],
+    [47, -46, 3.42],
     [56, -12, 4.9],
     [69, -11, 5.184],
     [74, -4, 3.6],
@@ -766,7 +767,7 @@ export function archipelago(scene) {
         bird.flap(t * 0.58 + 0.18 * i, true);
         return;
       }
-      bird.root.visible = x > 6 && width > 7;
+      bird.root.visible = x > 6 && width > 7 && z > -27;
       bird.root.position.set(
         1.1 * x - 5 + (v - 0.5) * Math.max(36, width * 1.7),
         3.49 + deck(x, z) + 0.46 * Math.cos(t * 2 + i),

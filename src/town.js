@@ -58,6 +58,12 @@ export function travelX(g) {
 }
 
 export function district(g) {
+  if (g.dog.z < -21) {
+    const t = g.port.tram;
+    return t.dest !== null
+      ? 'Последний рейс'
+      : ['Дом с двумя чашками', 'Верхняя улица', 'Трамвайное депо'][t.stop];
+  }
   const seen = viewAcross(g);
   if (seen) return nodes[seen + 2].name;
   if (g.dog.x > 23.59 && g.dog.x < 31.4 && g.dog.z < -12) return 'Каменный гребень';

@@ -5,6 +5,9 @@ export const RISE = 1.6;
 export const NORTH = Z - 17;
 export const TOE = Z - 5.2;
 export const LIP = NORTH + 5.2;
+export const HEIGHT = 3.1;
+const uphill = (x, z) => z < -16.2 && (z <= -23.6 ? x > 6 && x < 49 : Math.abs(x - 27.5) < 3.55);
+const gradeAt = (z) => Math.min(1, (-16.2 - z) / 7.4);
 const shoulder = 1.2;
 const grade = RISE / (TOE - LIP - shoulder);
 
@@ -16,6 +19,10 @@ function within(x, z) {
 // Integrate a trapezoidal grade: level tangents at each end, a constant
 // pitch between the two quadratic easements. Rise is exact at both joints.
 export function deck(x, z) {
+  if (uphill(x, z)) {
+    const u = gradeAt(z);
+    return RISE + (HEIGHT - RISE) * u * u * (3 - 2 * u);
+  }
   if (!within(x, z)) return 0;
   if (z <= LIP) return RISE;
   const a = TOE - z;
@@ -25,12 +32,16 @@ export function deck(x, z) {
   return grade * (a - shoulder * 0.5);
 }
 export function slope(x, z) {
+  if (uphill(x, z)) {
+    const u = gradeAt(z);
+    return (-(HEIGHT - RISE) * 6 * u * (1 - u)) / 7.4;
+  }
   return within(x, z) && z > LIP ? -grade * Math.min(1, (TOE - z) / shoulder, (z - LIP) / shoulder) : 0;
 }
 export function footing(d) {
   const pitch = Math.atan(Math.abs(slope(d.x, d.z)));
   const y = deck(d.x, d.z);
-  return { y, pitch, climb: (-Math.cos(d.yaw) * pitch) / Math.atan(grade), wind: y / RISE };
+  return { y, pitch, climb: (-Math.cos(d.yaw) * pitch) / Math.atan(grade), wind: Math.min(1, y / RISE) };
 }
 
 // A single little cutter tacks inside the basin between the two approaches.

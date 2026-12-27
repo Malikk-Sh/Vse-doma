@@ -13,6 +13,7 @@ import { acting, doorway } from './story.js';
 import { makeVillage } from './village.js';
 import { travelX, STATION } from './town.js';
 import * as T from 'three';
+import { buildTram } from './tram-model.js';
 import { coastline } from './coast.js';
 import { makeDog, makeBaker, gull } from './cast.js';
 import { makeHouse } from './houses.js';
@@ -62,7 +63,7 @@ export function createView(canvas, capture = false) {
   const village = makeVillage(scene);
   const life = harbourLife(scene);
   const rising = surge(scene);
-  let east;
+  let east, heights;
   const coast = coastline(scene),
     dog = makeDog(scene),
     baker = makeBaker(scene);
@@ -207,6 +208,7 @@ export function createView(canvas, capture = false) {
     ray.rotation.z = Math.PI / 2 + s * 0.49;
     ray.castShadow = false;
   }
+  const rollAxis = new T.Vector3(0, 0, 1);
   const quality = resolution();
   function resize(delta) {
     const w = canvas.clientWidth,
@@ -343,8 +345,15 @@ export function createView(canvas, capture = false) {
       coast.horizon.position.x = targetX;
       coast.light.position.x = targetX - 1;
     }
-    coast.horizon.position.z = targetX > 7 ? -38 : -34;
-    coast.light.position.z = targetX > 7 ? -29 : -15.8;
+    const onHill = port && (targetZ < 0 || g.phase === 'signal') && !across && !capture;
+    if (onHill) heights ??= buildTram(scene);
+    if (heights) {
+      heights.root.visible = onHill;
+      if (onHill) heights.update(g, t);
+    }
+    const inland = onHill ? smooth((-targetZ - 11) / 9) : 0;
+    coast.horizon.position.z = targetX > 7 ? -38 - 21 * inland : -34;
+    coast.light.position.z = targetX > 7 ? -29 - 20 * inland : -15.8;
     // The atlas uses parallel projection. Live shots share its focal plane
     // but give near objects parallax against the town and the far shore.
     const distance = capture
@@ -381,6 +390,7 @@ export function createView(canvas, capture = false) {
     );
     camera.lookAt(targetX, targetY, targetZ);
     camera.updateProjectionMatrix();
+    if (onHill) heights.cull(camera);
     dog.root.visible = g.phase !== 'voyage' && !(g.phase === 'board' && g.age > 2.066);
 
     const pose = -0.71 + Math.sin(t * 0.82) * 0.095;
@@ -389,6 +399,7 @@ export function createView(canvas, capture = false) {
     let interest;
     if (g.phase === 'call') interest = g.baker;
     if (g.phase === 'port') interest = g.folk.letter ? letterPose(g) : maya;
+    if (onHill && d.z < -22) interest = heights.person.root.position;
     if (g.phase === 'homeward') interest = g.folk.cat ? g.folk.kit : ledge;
     const distanceToFriend = interest ? Math.hypot(d.x - interest.x, d.z - interest.z) : Infinity;
     const attention = title ? 0 : 1 - smooth((distanceToFriend - 1.6) / 2.86);
@@ -412,6 +423,11 @@ export function createView(canvas, capture = false) {
         ground: port ? footing(d) : null,
       },
     );
+    if (onHill && Math.abs(d.z + 25.8) <= 0.63) {
+      const tilt = heights.car.rotation.z;
+      dog.root.rotateOnWorldAxis(rollAxis, tilt);
+      dog.root.position.y += tilt * (d.x - g.port.tram.x);
+    }
     if (intro || inside) dog.root.position.y = inside ? 0.127 : 0.052;
     if (doorway(g)) dog.root.position.y = 0.142 * smooth((0.729 - d.z) / 0.61);
     const beats = answer(g);

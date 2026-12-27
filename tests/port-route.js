@@ -99,3 +99,42 @@ export function cape(g) {
   bark(g, 1, 1.6);
   assert.equal(g.phase, 'sailhome');
 }
+
+// A continuous round trip from the mill. See the empty seat first,
+// cross the central stop in both directions and come back on foot.
+export function lastRide(g) {
+  const t = g.port.tram;
+  function ride(dir, dest, skip = false) {
+    run(g, t.x, -25.8);
+    run(g, t.x + dir * 1.52, -25.8);
+    wait(g, 0.42);
+    bark(g, skip ? 2 : 1);
+    wait(g, skip ? 5.3 : 3.26);
+    assert.equal(t.stop, dest);
+    run(g, t.x, -25.8);
+  }
+  run(g, 27.5, -14.45);
+  run(g, 27.5, -23.73);
+  wait(g, 0.6);
+  ride(-1, 0);
+  run(g, 12.5, -31.12);
+  wait(g, 1.52);
+  run(g, 12.5, -25.8);
+  ride(1, 2, true);
+  run(g, 42.5, -32.58);
+  wait(g, 0.81);
+  bark(g);
+  wait(g, 2.52);
+  assert.equal(t.story, 'aboard');
+  ride(-1, 1);
+  ride(-1, 0);
+  run(g, 12.5, -30.83);
+  bark(g);
+  wait(g, 3.54);
+  assert.equal(t.story, 'tea');
+  bark(g);
+  wait(g, 4.14);
+  assert.equal(t.story, 'safe');
+  ride(1, 1);
+  run(g, 27.5, -14.45);
+}

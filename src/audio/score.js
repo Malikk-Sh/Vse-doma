@@ -31,6 +31,12 @@ export function score(g) {
     level = 0.43 + 0.045 * lights;
     if (g.port.selected >= 0 && g.time - g.port.stamp < 0.72) level *= 0.58;
   }
+  if (g.dog.z < -21 && g.port.tram) {
+    const t = g.port.tram;
+    const quiet = t.watch.start !== null && g.time - t.watch.start < 1.17;
+    level *=
+      quiet || t.story === 'homebound' ? 0.14 : t.dest !== null ? 0.48 : t.story === 'tea' ? 0.85 : 0.67;
+  }
   if (g.trail || g.phase === 'sailhome') level = 0;
   if (g.card || g.timer != null || g.port.listening || g.port.survey) level *= 0.14;
   else if (g.port.waypoint == null && g.port.inTower && (!g.port.finished[1] || g.port.encore)) level *= 0.37;

@@ -1,3 +1,4 @@
+import { drawTram } from './canvas-tram.js';
 import { pennants, flyPennant } from './pennants.js';
 import { deck, slope, RISE, cutter } from './terrain.js';
 import { trumpets, viewAcross } from './lookout.js';
@@ -93,6 +94,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     ctx.fillRect(px, start, width, 120);
     ctx.restore();
   }
+  if (py < -9) drawTram(ctx, images.heights, g, t, y);
   const ring = (x, z, r, k, color, fill = false) => {
     ctx.beginPath();
     ctx.ellipse(x, z, r, r * k, 0, 0, tau);

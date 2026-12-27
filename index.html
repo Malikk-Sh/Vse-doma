@@ -395,6 +395,15 @@
           font-size: 21px;
         }
       }
+      #stub {
+        position:absolute;
+        left:72%;
+        bottom:calc(6% + env(safe-area-inset-bottom));
+        width:min(147px,32vw,29vh);
+        height:auto;
+        filter:drop-shadow(0 3px 4px #2c152688);
+        pointer-events:none;
+      }
       #chart {
         position: absolute;
         left: max(2vw, env(safe-area-inset-left));
@@ -634,6 +643,7 @@
     <main>
       <button id="skip" type="button" aria-label="Пропустить вступление">Пропустить ›</button>
       <div id="finalMark" aria-hidden="true"></div>
+      <canvas id="stub" hidden width="360" height="168" aria-hidden="true"></canvas>
       <div id="chart" hidden>
         <svg viewBox="0 0 160 94" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect
@@ -647,7 +657,17 @@
             stroke="#ffe0a6"
             stroke-opacity=".58"
           />
-          <g transform="translate(15 46)">
+          <g id="lineMap" style="display:none" stroke="#ffe0a6" stroke-width="2.5" stroke-linejoin="round" fill="none">
+            <path d="M25 39H135M80 39V61m-6-5 6 6 6-6"/>
+            <path id="kitchen" d="M13 24L25 14L37 24H34V34H16V24Z"/>
+            <circle cx="135" cy="24" r="10"/><path d="M135 17v7l5 3" />
+            <circle id="carPin" cy="39" r="6" fill="#ec4935"/>
+            <g fill="#ffe0a6" font-size="12" font-weight="700" text-anchor="middle" stroke="none">
+              <text x="25" y="57">Дом</text><text x="80" y="77">Порт</text><text x="135" y="57">Депо</text>
+            </g>
+          </g>
+          <g id="portMap" transform="translate(15 46)">
+            <path d="M58.5-29V-39m-6 0h12" stroke="#e8b969" stroke-width="3"/>
             <path
               d="M0 0H82M35 0V-29H82V29H35V0"
               fill="none"

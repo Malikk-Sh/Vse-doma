@@ -11,17 +11,19 @@ const assert = require('node:assert/strict');
     args: ['--disable-webgl'],
   });
   try {
-    for (const [stories, ridge] of [
+    for (const [stories, ridge, tram] of [
       [false, false],
       [true, false],
       [false, true],
+      [false, false, true],
     ]) {
       const tape = JSON.parse(
         execFileSync(process.execPath, [
-          'tools/route-08.mjs',
+          'tools/route-09.mjs',
           '--tape',
           ...(stories ? ['--stories'] : []),
           ...(ridge ? ['--ridge'] : []),
+          ...(tram ? ['--tram'] : []),
         ]),
       );
       const page = await browser.newPage({
@@ -31,7 +33,7 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', (err) => errors.push(err.message));
       const url = 'http://localhost/offline.html';
-      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-08.html' }));
+      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-09.html' }));
       page.on('request', (req) => {
         if (req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
       });
@@ -57,7 +59,7 @@ const assert = require('node:assert/strict');
         { polling: 100 },
       );
       const finish = await page.evaluate(
-        ({ tape, ridge }) => {
+        ({ tape, ridge, tram }) => {
           const get = (id) => document.getElementById(id);
           get('start').click();
           const point = (type, x = 0, z = 0) => {
@@ -72,7 +74,8 @@ const assert = require('node:assert/strict');
               }),
             );
           };
-          let drag = false;
+          let drag = false,
+            ticket = false;
           let pinned = false,
             dock = false,
             nest = false;
@@ -98,6 +101,7 @@ const assert = require('node:assert/strict');
               count++;
             }
             window.advance(count);
+            if (tram) ticket ||= !get('stub').hidden;
             if (ridge) {
               pinned ||= !!get('course').getAttribute('d');
               dock ||= get('tip').textContent.includes('отметить верфь');
@@ -106,12 +110,18 @@ const assert = require('node:assert/strict');
             i += count;
           }
           for (let i = 0; i < 60; i++) window.advance(5);
+          if (tram && !ticket) throw Error('Missed the ticket');
           if (ridge && !(pinned && dock && nest)) throw Error('A ridge choice never reached the screen');
           return [document.body.className, get('tip').textContent, get('count').textContent];
         },
-        { tape, ridge },
+        { tape, ridge, tram },
       );
-      console.log(stories ? 'Side stories' : ridge ? 'Ridge' : 'Direct', tape.length, finish, errors);
+      console.log(
+        stories ? 'Side stories' : ridge ? 'Ridge' : tram ? 'Tram' : 'Direct',
+        tape.length,
+        finish,
+        errors,
+      );
       assert.ok(finish[0].includes('won'));
       assert.deepEqual(errors, []);
       await page.evaluate(() => {

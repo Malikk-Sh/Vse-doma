@@ -1,0 +1,25 @@
+{
+  sea: {
+    windows: 86,
+    minimum: -24.93848808459548,
+    maximum: -21.30975597989009
+  }
+}
+{ line: { counts: [ 2, 3, 2, 2, 1, 1 ], peak: 0.2568565309047699 } }
+{
+  mono: false,
+  failPort: false,
+  distant: 0.24488788843154907,
+  nearby: 0.5819836854934692,
+  music: [ 'port', 'aria' ],
+  peak: 0.5819836854934692
+}
+{ line: { counts: [ 2, 3, 2, 2, 1, 1 ], peak: 0.2744775712490082 } }
+{
+  mono: true,
+  failPort: true,
+  distant: 0.22798776626586914,
+  nearby: 0.569923460483551,
+  music: [ 'aria' ],
+  peak: 0.569923460483551
+}

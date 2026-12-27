@@ -45,11 +45,24 @@ const jade = 0x368883;
 // The sleeves, head and knees are separate joints. Nothing is stretched
 // to suggest height; adults share the same scale throughout town.
 export function villager(parent, role) {
-  const kid = role === 'maya',
-    skipper = role === 'captain',
+  const driver = role === 'driver',
+    kid = role === 'maya' || role === 'child',
+    skipper = role === 'captain' || driver,
     fish = role === 'fish',
     signal = role === 'signal';
-  const coat = kid ? red : skipper ? cap : signal ? 0x285e78 : fish ? jade : 0xe98723;
+  const coat = driver
+    ? 0x14546a
+    : role === 'child'
+      ? 0xec941c
+      : kid
+        ? red
+        : skipper
+          ? cap
+          : signal
+            ? 0x285e78
+            : fish
+              ? jade
+              : 0xe98723;
   const root = group(parent),
     body = group(root),
     head = group(root, 0, 1.479, 0.026);
@@ -60,21 +73,21 @@ export function villager(parent, role) {
   cyl(body, coat, 0, 0.941, 0, 0.315, 0.398, 0.782, 10);
   cyl(body, kid ? milk : walnut, 0, 0.624, 0, 0.402, 0.411, 0.052, 10);
   for (let i = 0; i < 3; i++) ell(body, gold, 0.04, 0.79 + i * 0.164, 0.362 - i * 0.021, 0.052, 0.057, 0.058);
-  cyl(body, kid ? milk : skipper ? gold : red, 0, 1.33, 0, 0.334, 0.347, 0.129, 11);
+  cyl(body, driver ? red : kid ? milk : skipper ? gold : red, 0, 1.33, 0, 0.334, 0.347, 0.129, 11);
   const hair = skipper ? 0xeed4b4 : 0x632f24;
   ell(head, skin, 0, 0.14, 0.044, 0.795, 0.751, 0.733);
   ell(head, hair, 0, 0.204, -0.079, 0.832, 0.783, 0.586);
   ell(head, 0xe7784c, 0, 0.091, 0.406, 0.163, 0.149, 0.143);
   ell(head, 0x672c2e, 0, -0.013, 0.366, 0.113, 0.054, 0.035);
   if (skipper) {
-    cyl(head, milk, 0, 0.556, 0, 0.515, 0.396, 0.238, 12);
+    cyl(head, driver ? 0x165773 : milk, 0, 0.556, 0, 0.515, 0.396, 0.238, 12);
     cyl(head, cap, 0, 0.423, 0, 0.436, 0.416, 0.107);
     ell(head, ink, 0, 0.377, 0.329, 0.84, 0.087, 0.518);
     ell(head, gold, 0, 0.536, 0.461, 0.127, 0.144, 0.048);
     ell(head, hair, 0, -0.135, 0.199, 0.636, 0.321, 0.33);
   } else {
-    ell(head, fish || signal ? red : gold, 0, 0.461, -0.067, 0.93, 0.613, 0.862);
-    cyl(head, fish || signal ? brick : bread, 0, 0.394, 0, 0.491, 0.496, 0.147);
+    ell(head, fish || signal || (kid && role === 'child') ? red : gold, 0, 0.461, -0.067, 0.93, 0.613, 0.862);
+    cyl(head, fish || signal || role === 'child' ? brick : bread, 0, 0.394, 0, 0.491, 0.496, 0.147);
     ell(head, milk, 0, 0.819, -0.039, 0.213, 0.212, 0.211);
   }
   for (const s of sides) {
@@ -101,6 +114,7 @@ export function villager(parent, role) {
   bake(body);
   return {
     root,
+    arms,
     update(t, yaw, wave, walk = 0, work = 0) {
       const gait = Math.sin(t * 7.71) * walk;
       root.rotation.y = yaw + 0.054 * Math.sin(t * 1.508);
@@ -512,7 +526,7 @@ function farShore(parent) {
   const far = group(parent);
   for (let j = 0; j < 17; j++) {
     const x = -47 + 8.54 * j,
-      z = -28 - 7.051 * Math.cos(j * 0.713);
+      z = (x > 4 && x < 51 ? -48 : -28) - 7.051 * Math.cos(j * 0.713);
     const islet = group(far, x, -0.4, z);
     const h = 1.168 + 1.481 * (1 + Math.cos(j * 2.52));
     cyl(islet, j % 3 ? 0x3f536b : 0x555574, 0, 0, 0, 3.911, 6.17, h, 7);

@@ -1,0 +1,60 @@
+{
+  "0.8.0": {
+    "bytes": 27661168,
+    "vertices": 568831,
+    "triangles": 431376,
+    "shots": {
+      "village": {
+        "triangles": 226556,
+        "calls": 113
+      },
+      "ramp": {
+        "triangles": 191972,
+        "calls": 104
+      },
+      "ridge": {
+        "triangles": 139632,
+        "calls": 81
+      },
+      "descent": {
+        "triangles": 136464,
+        "calls": 79
+      }
+    }
+  },
+  "0.9.0": {
+    "bytes": 31385628,
+    "vertices": 647153,
+    "triangles": 477922,
+    "shots": {
+      "village": {
+        "triangles": 225596,
+        "calls": 113
+      },
+      "ramp": {
+        "triangles": 231888,
+        "calls": 117
+      },
+      "ridge": {
+        "triangles": 174960,
+        "calls": 94
+      },
+      "descent": {
+        "triangles": 171768,
+        "calls": 91
+      },
+      "tram": {
+        "triangles": 127384,
+        "calls": 69
+      },
+      "depot": {
+        "triangles": 72082,
+        "calls": 65
+      },
+      "kitchen": {
+        "triangles": 124606,
+        "calls": 70
+      }
+    }
+  }
+}

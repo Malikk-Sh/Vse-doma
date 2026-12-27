@@ -1,3 +1,4 @@
+import { buildTram } from '../src/tram-model.js';
 import { PerspectiveCamera } from 'three';
 import { acrossCamera } from '../src/direction.js';
 import { restoreYard } from '../src/yard.js';
@@ -607,4 +608,86 @@ window.paintRidge = () => {
     ctx.drawImage(canvas, x, y, w, h, poses.length * patchW + w * i, cell, w, h);
   }
   return webp(sheet, 0.842);
+};
+
+// The upper street and independently moving pieces share a single sheet.
+// Keep moving actors out of the street plate so that a restored game can
+// begin on either side of the viaduct, even without WebGL.
+window.paintHeights = () => {
+  const sheet = document.createElement('canvas');
+  sheet.width = 1920;
+  sheet.height = 1600;
+  const ctx = sheet.getContext('2d');
+  for (const k of scene.children) k.visible = !!k.isLight;
+  scene.background = scene.fog = null;
+  renderer.setClearColor(0, 0);
+  const m = buildTram(scene);
+  const { root, house, cabin, car, person, child, feet, steam, tread, lamps, pads, shadow, light } = m;
+  const cam = sun.shadow.camera;
+  Object.assign(cam, { left: -29, right: 29, top: 26, bottom: -26 });
+  cam.updateProjectionMatrix();
+  function frameAt(x, y, w, h, foot, scale, object) {
+    setCam(w, h, foot, scale);
+    const p = object.position;
+    camera.position.add(p);
+    sun.target.position.copy(p);
+    sun.position.set(p.x + 6.6, p.y + 9.18, p.z - 4.1);
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, x, y);
+  }
+  const hide = () => {
+    for (const k of root.children) k.visible = false;
+  };
+  hide();
+  for (const k of [m.fixed, ...m.blocks]) k.visible = true;
+  setCam(1920, 1024, 1216, 32);
+  camera.position.x = 27.5;
+  sun.target.position.set(27.5, 3, -26);
+  sun.position.set(34.1, 12, -30);
+  renderer.render(scene, camera);
+  ctx.drawImage(canvas, 0, 0);
+  hide();
+  car.visible = true;
+  for (const k of [...lamps, ...pads]) k.visible = false;
+  frameAt(0, 1024, 480, 384, 318, 60, car);
+  hide();
+  house.visible = true;
+  for (const k of [child.root, ...steam, ...feet.map((f) => f.boot), tread, shadow]) k.visible = false;
+  light.material.opacity = 0.2;
+  frameAt(480, 1024, 480, 384, 318, 60, house);
+  light.material.opacity = 0.82;
+  frameAt(960, 1024, 480, 384, 318, 60, house);
+  cabin.visible = false;
+  for (const k of [tread, feet[0].boot]) k.visible = true;
+  tread.position.z = 0;
+  feet[0].boot.position.set(0, 0, 0);
+  tread.position.x = -1.52;
+  feet[0].boot.position.x = 1.5;
+  frameAt(1440, 1024, 480, 384, 318, 60, house);
+  hide();
+  person.root.visible = true;
+  person.root.position.set(0, 0, 0);
+  for (let i = 0; i < 8; i++) {
+    const yaw = [-0.52, -0.52, -0.54, -0.98, 0, 0, 2.95, 2.95][i];
+    const time = i % 2 ? 0.61 : 0.21;
+    person.update(time, yaw, i === 1 ? 1 : 0, i > 3 ? 1 : 0, i === 3 ? 0.85 : 0.34);
+    m.lantern.rotation.x = -person.arms[0].rotation.x;
+    m.lantern.rotation.z = -person.arms[0].rotation.z;
+    m.lantern.visible = i !== 3;
+    frameAt(160 * i, 1408, 160, 192, 166, 64, person.root);
+  }
+  person.root.visible = false;
+  root.add(child.root);
+  child.root.visible = true;
+  for (let i = 0; i < 4; i++) {
+    child.update(
+      i * 0.36,
+      0.657 + (i === 3 ? 0.53 : 0),
+      i === 3 ? 0.22 : i === 0 ? 0 : 1,
+      0,
+      i === 3 ? 0.69 : 0,
+    );
+    frameAt((i + 8) * 160, 1408, 160, 192, 166, 64, child.root);
+  }
+  return webp(sheet, 0.891);
 };

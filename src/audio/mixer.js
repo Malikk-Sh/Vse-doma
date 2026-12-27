@@ -204,6 +204,21 @@ export function mixer(files, browser) {
     const far = Math.min(1, 6 / Math.max(1, Math.hypot(dx, dz)));
     if (e.type === 'listen') {
       duckUntil = g.time + 0.96;
+    } else if (e.type === 'boots') {
+      play('board', 0.136 * far, pan, 0.86, { length: 0.186 });
+    } else if (e.type === 'dispatch' || e.type === 'through') {
+      play('latch', 0.31, pan, 1.27, { delay: 0.1 });
+      play('bell', 0.38, e.dir * 0.32, 1.34, { delay: 0.21, length: 0.67 });
+      if (e.type === 'through') play('bell', 0.28, e.dir * 0.4, 1.34, { delay: 0.43, length: 0.64 });
+    } else if (e.type === 'rail') {
+      // Two axles, one joint. Less space between impacts as the car picks up.
+      play('board', 0.19, -e.dir * 0.46, 0.74, { length: 0.145, lowpass: 1800 });
+      play('latch', 0.114, e.dir * 0.38, 0.86, { length: 0.12, delay: 0.72 / e.speed });
+    } else if (e.type === 'brake') {
+      play('creak', 0.27, pan, 1.09, { offset: 0.21, length: 0.41 });
+      play('latch', 0.39, e.dir * 0.17, 0.83, { delay: 0.23 });
+    } else if (e.type === 'punch') {
+      play('shutter', 0.29, 0, 1.27, { delay: 0.48 });
     } else if (e.type === 'knock') {
       duckUntil = Math.max(duckUntil, g.time + 0.33);
       if (e.distant || g.phase === 'lookout') {
@@ -310,7 +325,8 @@ export function mixer(files, browser) {
     const duck = pair ? 0.45 : 1;
     const sea = g.phase === 'win' ? 0.13 : quiet ? 0.49 : (1 + weather * 0.58) * (1 - 0.61 * exposed);
     const gust = 0.82 + 0.13 * Math.sin(g.time * 1.06) + 0.05 * Math.sin(g.time * 4.3);
-    const shelter = survey || g.port.listening ? 0.39 : 1;
+    const shed = port ? smooth((-dog.z - 28) / 4) : 0;
+    const shelter = survey || g.port.listening ? 0.39 : 1 - 0.81 * shed;
     if (beds.air) fade(context, beds.air, 0.438 * exposed * gust * duck * shelter, 0.26, 0.18);
     const rain = Math.max(0, weather - 0.18) * (sheltered ? 0.4 : 1);
     if (beds.sea) fade(context, beds.sea, 0.178 * sea * duck, 0.42, pair ? 0.042 : 0.21);

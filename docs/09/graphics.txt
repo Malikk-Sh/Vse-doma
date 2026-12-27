@@ -1,0 +1,1 @@
+Graphics: zero initial plate requests, failed and cancelled 2D loading, 3D → 2D, reload and 2D → 3D, checkpoint, course, controls and orientation passed.

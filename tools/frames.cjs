@@ -16,7 +16,12 @@ const pattern = new RegExp(process.env.SHOTS || '.');
 const sizes = (process.env.SIZES || '390x844,844x390').split(',');
 const samples = Number(process.env.SAMPLES || 0);
 const instructions = JSON.parse(
-  execFileSync(process.execPath, ['tools/route-08.mjs', '--tape', ...(stories ? ['--stories'] : [])]),
+  execFileSync(process.execPath, [
+    'tools/route-09.mjs',
+    '--tape',
+    ...(process.argv.includes('--tram') ? ['--tram'] : []),
+    ...(stories ? ['--stories'] : []),
+  ]),
 );
 mkdirSync(output, { recursive: true });
 
@@ -57,6 +62,7 @@ function record({ instructions, bump, stories }) {
       frames[name] ||
       g.phase !== 'port' ||
       Math.abs(g.dog.x - (job === 2 ? 25.52 : 29.48)) > 0.061 ||
+      g.dog.z < -16 ||
       g.dog.z > -13
     )
       return;
@@ -97,8 +103,22 @@ function record({ instructions, bump, stories }) {
     register('right', north && d.x > 37 && d.z > -10 && port.finished[1]);
     register('down', north && d.x > 37 && d.z > -6 && port.finished[1]);
     register('landing', north && d.x > 37 && d.z > -2.29 && port.finished[1]);
+    const tram = port.tram;
+    register('trail', d.z < -18.3 && Math.abs(d.x - 27.5) < 1.6);
+    register('tram', d.z < -23.65 && Math.abs(d.x - 27.5) < 1.6);
+    register('pad', d.z < -25.45 && d.x < 26.1 && tram.stop === 1);
+    register('ride', tram.dest === 0 && tram.x < 20);
+    register('street', tram.stop === 0 && d.z < -27.8);
+    register('kitchen', tram.stop === 0 && d.z < -31 && tram.age > 4);
+    register('depot', tram.stop === 2 && d.z < -32.45);
+    register('driver', tram.story === 'called' && tram.age > 1.17);
+    register('pax', tram.story === 'aboard' && tram.dest === 1 && d.x < 34);
+    register('home', tram.story === 'homebound' && tram.age > 1.68);
+    register('tea', tram.story === 'tea' && tram.age > 1.22);
+    register('steps', tram.story === 'moving' && tram.age > 0.92);
+    register('ticket', tram.story === 'safe' && tram.age > 0.91);
     register('mill', p === 'port' && d.z < -13);
-    register('bells', p === 'port' && d.x > 36 && d.z < -13);
+    register('bells', p === 'port' && d.x > 36 && d.z < -13 && d.z > -20);
     register('yard', p === 'port' && d.x < 18 && d.z > 18);
     register('glove', y.stage === 'returning' && y.age > 0.91);
     register('behind', y.stage === 'ready' && d.x > 20.3);
@@ -144,7 +164,7 @@ function record({ instructions, bump, stories }) {
     frames[name] = structuredClone(walk);
     walk.tick(1, 0);
   }
-  window.frames08 = frames;
+  window.frames09 = frames;
   return Object.keys(frames);
 }
 
@@ -186,7 +206,7 @@ function record({ instructions, bump, stories }) {
       for (const name of names.filter((n) => pattern.test(n))) {
         const stats = await page.evaluate(
           ({ name, samples }) => {
-            probe.show(frames08[name]);
+            probe.show(frames09[name]);
             const el = document.getElementById('world'),
               gl = el.getContext('webgl2'),
               times = [];

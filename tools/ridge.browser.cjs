@@ -7,7 +7,9 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const gl = process.argv.includes('--webgl');
 const dir = process.env.OUTPUT || 'captures';
-const url = 'http://localhost/standalone.html';
+const visit = process.argv.includes('--visit');
+const tram = visit || process.argv.includes('--tram');
+const url = (process.env.GAME_URL || 'http://localhost/standalone.html') + (visit ? '?start=tram' : '');
 const portrait = { width: 390, height: 844 },
   landscape = { width: 844, height: 390 };
 (async () => {
@@ -17,7 +19,12 @@ const portrait = { width: 390, height: 844 },
     args: gl ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : ['--disable-webgl'],
   });
   try {
-    const page = await browser.newPage({ offline: true, viewport: portrait, hasTouch: true });
+    const page = await browser.newPage({
+      offline: !process.env.GAME_URL,
+      viewport: portrait,
+      hasTouch: true,
+    });
+    if (gl) page.setDefaultTimeout(180000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -29,9 +36,9 @@ const portrait = { width: 390, height: 844 },
         return;
       if (m.type() === 'error') errors.push(m.text().slice(0, 200));
     });
-    await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-08.html' }));
+    if (!process.env.GAME_URL) await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-09.html' }));
     page.on('request', (req) => {
-      if (req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
+      if (!process.env.GAME_URL && req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
     });
     await page.addInitScript(() => {
       const key = 'vse-doma/port-1';
@@ -64,20 +71,98 @@ const portrait = { width: 390, height: 844 },
       });
       await page.touchscreen.tap(x, y);
     };
-    const start = async () => {
+    const start = async (opening = false) => {
       await page.waitForFunction(() => !document.getElementById('start').disabled, null, { polling: 100 });
       assert.equal(await page.evaluate(() => !!document.getElementById('world').getContext('webgl2')), gl);
-      assert.match(await get('start'), /Продолжить/);
+      assert.match(await get('start'), visit && opening ? /К трамваю/ : /Продолжить/);
       await page.keyboard.press('Enter');
       await clock(0);
     };
     await page.goto(url, { timeout: 90000 });
-    await start();
+    await start(true);
     const keys = async (code, n) => {
       await page.keyboard.down(code);
       await clock(n);
       await page.keyboard.up(code);
     };
+    if (tram) {
+      const read = () =>
+        page.evaluate(
+          (v) =>
+            JSON.parse(
+              v ? sessionStorage.getItem('vse-doma/last-ride') : localStorage.getItem('vse-doma/port-1'),
+            ).tram,
+          visit,
+        );
+      const mainSave = () => page.evaluate(() => localStorage.getItem('vse-doma/port-1'));
+      const original = await mainSave();
+      const tap = () => page.touchscreen.tap(186, 231);
+      if (visit) await clock(1);
+      else await keys('ArrowRight', 133);
+      assert.match(await get('tip'), /трамваю/);
+      const session = await page.context().newCDPSession(page);
+      const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await touch('touchStart', { id: 1, x: 190, y: 517 });
+      await touch('touchMove', { id: 1, x: 190, y: 396 });
+      await page.locator('#stick').waitFor({ state: 'visible' });
+      await clock(144);
+      await touch('touchEnd');
+      assert.match(await get('tip'), /педалям/);
+      await shot('board');
+      await keys('ArrowRight', 19);
+      await tap();
+      await clock(71);
+      await button('openSettings');
+      await clock(4);
+      await page.setViewportSize(landscape);
+      await clock(6);
+      await button('done');
+      await clock(3);
+      await shot('enroute');
+      await clock(154);
+      assert.equal((await read()).at, 2);
+      await keys('ArrowUp', 91);
+      assert.match(await get('tip'), /Позови вагоновожатого/);
+      await shot('depot');
+      await tap();
+      await clock(172);
+      assert.equal((await read()).story, 'aboard');
+      await page.reload({ timeout: 90000 });
+      await start();
+      await keys('ArrowLeft', 19);
+      await tap();
+      await clock(20);
+      await tap();
+      await clock(344);
+      assert.equal((await read()).at, 0);
+      await keys('ArrowUp', 65);
+      assert.match(await get('tip'), /пассажира/);
+      await tap();
+      await clock(222);
+      assert.equal((await read()).story, 'tea');
+      await shot('supper');
+      await tap();
+      await clock(186);
+      assert.equal((await read()).story, 'safe');
+      assert.ok(await page.locator('#stub').isVisible());
+      await shot('punch');
+      await keys('ArrowDown', 66);
+      await keys('ArrowRight', 34);
+      await tap();
+      await clock(214);
+      assert.equal((await read()).at, 1);
+      await keys('ArrowDown', 150);
+      assert.equal((await read()).at, null);
+      assert.equal(await get('count'), '1 / 4');
+      if (visit) assert.equal(await mainSave(), original);
+      assert.deepEqual(errors, []);
+      console.log(
+        gl ? 'WebGL2' : 'Canvas',
+        visit ? 'Isolated ride, original save intact.' : 'Tram from the mill.',
+        'Touch drag, rotation in transit, driver, reload, express, ticket and return passed.',
+      );
+      return;
+    }
     await keys('ArrowRight', 108);
     assert.match(await get('tip'), /верфь через рупор/);
     await page.touchscreen.tap(188, 331);

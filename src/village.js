@@ -1,3 +1,4 @@
+import { ticket } from './ticket.js';
 import { zina } from './zina.js';
 import { afterBridge, doorPose } from './story.js';
 import * as T from 'three';
@@ -732,6 +733,18 @@ export function makeVillage(scene) {
   const print = shape(card, new T.PlaneGeometry(0.646, 0.646), paper, 0, 0.045, 0.02);
   print.castShadow = false;
   card.visible = false;
+  const stubMap = new T.CanvasTexture(ticket());
+  stubMap.colorSpace = T.SRGBColorSpace;
+  const stub = shape(
+    home.room,
+    new T.PlaneGeometry(0.771, 0.36),
+    new T.MeshBasicMaterial({ map: stubMap, alphaTest: 0.49 }),
+    1.514,
+    0.852,
+    -3.78,
+  );
+  stub.rotation.z = 0.116;
+  stub.visible = stub.castShadow = false;
   let lastPrint;
   return {
     west,
@@ -749,6 +762,7 @@ export function makeVillage(scene) {
       roads.visible = gate.visible = !wide;
       anchored.visible = g.phase !== 'win';
       if (wide) station.visible = true;
+      stub.visible = g.phase === 'win' && g.port.tram.story === 'safe';
       if (g.phase === 'win') {
         home.room.add(card);
         card.position.set(1.54, 1.551, -3.825);
