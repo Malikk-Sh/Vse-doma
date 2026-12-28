@@ -249,6 +249,54 @@ function record({ instructions, bump, stories, film, rate }) {
       }
     }
   }
+  // Mobile bug reports. Preserve the route state (including house positions)
+  // and reproduce the camera from the side paths, off the replay centreline.
+  for (const [key, state, x, z, yaw] of [
+    ['quay', 'boots', -2.54, -2.23, 3.14],
+    ['cottage', 'fork', -2.37, -7.42, 1.56],
+    ['alley', 'fork', 12.23, -4.41, 1.5],
+    ['smokehouse', 'fork', 20.5, -4.01, 1.5],
+    ['pass', 'fork', 15.84, 0.51, 0],
+    ['ropewalk', 'fork', -10.75, 2.61, 1.55],
+    ['garden', 'fork', -12, -1.55, 2.2],
+    ['fuel', 'fork', 30.18, 8.52, -0.5],
+    ['pots', 'stone', -17.11, 0.36, -1.55],
+    ['printbank', 'stone', -8.03, 7.41, 1.76],
+    ['slipway', 'fork', 17, 5.94, 1],
+    ['net', 'fork', 21.12, 3.53, -2],
+    ['mast', 'fork', 20.48, 1.91, 1.94],
+    ['orchard', 'fork', 0.7, -10.52, 1.8],
+    ['wash', 'fork', 1.75, -10.26, 1.83],
+    ['beach', 'fork', 40.1, 27.64, -1.78],
+    ['below', 'fork', 7.97, 0.56, -1.57],
+    ['strand', 'fork', 11.84, 5.14, 1.56],
+    ['eastbank', 'fork', 24.36, 5.76, 1.56],
+    ['dunes', 'fork', 38, 24.5, 0],
+    ['jetty', 'fork', -1, 3.54, 1.56],
+    ['stepsouth', 'stone', -27, 6.69, 0],
+    ['copper', 'fork', 46.93, -10.98, 0],
+    ['wheat', 'fork', 8.63, -15.99, 0],
+    ['tar', 'fork', 8.02, 23.05, 0],
+  ]) {
+    const sample = Object.assign(new g.constructor(), structuredClone(frames[state]));
+    Object.assign(sample.dog, { x, z, yaw, speed: 0 });
+    Object.assign(sample.port, { leadX: 0, leadZ: 0 });
+    if (state === 'fork')
+      Object.assign(sample.folk, { letter: key === 'below' ? 2 : 1, slip: false, lostAt: -10, mark: -4 });
+    if (key === 'quay') Object.assign(sample.houses[0], { x: -2.95, z: -10.65, mode: 'safe', landed: 3 });
+    if (key === 'beach') {
+      // The reference shot is after the two southern lights. Otherwise
+      // the lost chick still answers before the fish can react.
+      sample.port.finished[2] = sample.port.finished[3] = true;
+      sample.port.chicks.forEach((v, i) => Object.assign(v, { found: true, follow: i }));
+      sample.reaction = null;
+      for (let i = 0; i < 99; i++) sample.tick();
+      sample.bark();
+      if (sample.reaction?.kind !== 'fish') throw Error('Missed breach at bird beach');
+      for (let i = 0; i < 31; i++) sample.tick();
+    }
+    frames['check-' + key] = structuredClone(sample);
+  }
   window.frames10 = frames;
   return Object.keys(frames);
 }

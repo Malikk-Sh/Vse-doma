@@ -1,4 +1,19 @@
-import { group, bake, box, cyl, ell, prism, ring, shade, glow, milk, ink, gold, red } from './shapes.js';
+import {
+  group,
+  bake,
+  cutaway,
+  box,
+  cyl,
+  ell,
+  prism,
+  ring,
+  shade,
+  glow,
+  milk,
+  ink,
+  gold,
+  red,
+} from './shapes.js';
 import { villager } from './harbour-life.js';
 import { foundation, dais, yardPose } from './yard.js';
 import { smooth } from './motion.js';
@@ -179,25 +194,7 @@ export function yardModel(parent) {
   root.traverse((o) => {
     if (!o.isMesh || o === shadow) return;
     const m = o.material;
-    if (!fades.has(m)) {
-      const copy = m.clone();
-      copy.transparent = true;
-      copy.onBeforeCompile = (shader) => {
-        shader.uniforms.cutaway = { value: centre };
-        shader.fragmentShader =
-          'uniform vec3 cutaway;\n' +
-          shader.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `if (opacity < 1.) {
-            vec3 eye = -(viewMatrix * vec4(cutaway, 1.)).xyz;
-            vec2 delta = eye.xy * vViewPosition.z / max(.1,eye.z) - vViewPosition.xy;
-            diffuseColor.a = mix(opacity, 1., smoothstep(.44, 1.24, length(delta * vec2(.93, 1.14))));
-          }
-          #include <opaque_fragment>`,
-          );
-      };
-      fades.set(m, copy);
-    }
+    if (!fades.has(m)) fades.set(m, cutaway(m, centre));
     o.material = fades.get(m);
   });
   function animate(q, t, fade = 0) {

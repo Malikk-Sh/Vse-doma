@@ -53,6 +53,7 @@ if (process.argv.includes('--serve')) {
       'portrait',
       'quay',
       'bank',
+      'lanes',
       'harbour',
       'ridge',
       'heights',

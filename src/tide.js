@@ -68,7 +68,7 @@ function strokes(scene, opacity) {
   return { add, finish };
 }
 function skiff(scene) {
-  const boat = group(scene, -7.496, -0.54, 6.228);
+  const boat = group(scene, -5.01, -0.54, 8.271);
   const hull = [
     [-0.41, 1.31],
     [-0.532, 0.481],

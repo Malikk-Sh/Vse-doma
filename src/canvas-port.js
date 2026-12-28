@@ -1,3 +1,4 @@
+import { lanes, patch } from './lanes.js';
 import { cord } from './passage.js';
 import { MARKET, crouch, eastern } from './shore.js';
 import { drawTram } from './canvas-tram.js';
@@ -77,6 +78,47 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   if (offset) ctx.drawImage(images.bank, -32, -20, 36.03, 40);
   ctx.drawImage(images.harbour, 4, -20, 36.025, 40);
   ctx.drawImage(images.outer, 40, -20, 36.025, 40);
+  if (offset && d.z < 0 && d.x > -10 && d.x < 25) {
+    // Match the two plate edges exactly, including their subpixel overlap.
+    const chest = y(d.z, deck(d.x, d.z) + 0.38);
+    for (const [i, [x, cy, half, front]] of lanes.entries()) {
+      const gap = Math.max(Math.abs(x - d.x) - half, Math.abs(cy - chest) - 1.94, d.z - front + 0.79);
+      if (gap >= 0.79) continue;
+      const left = x < 4 ? -32 : 4;
+      const factor = (x < 4 ? 36.03 : 36.025) / 36;
+      if (!images.alley) {
+        const layer = document.createElement('canvas');
+        layer.width = layer.height = patch;
+        images.alley = layer.getContext('2d');
+      }
+      const layer = images.alley;
+      layer.clearRect(0, 0, patch, patch);
+      layer.drawImage(
+        images.lanes,
+        (i % 3) * patch,
+        Math.floor(i / 3) * patch,
+        patch,
+        patch,
+        0,
+        0,
+        patch,
+        patch,
+      );
+      const u = (d.x - x + 3) * 48,
+        v = (chest - cy + 3) * 48;
+      const mask = layer.createRadialGradient(u, v, 44, u, v, 103);
+      mask.addColorStop(0, '#000');
+      mask.addColorStop(1, '#0000');
+      layer.save();
+      layer.globalCompositeOperation = 'destination-in';
+      layer.fillStyle = mask;
+      layer.fillRect(0, 0, patch, patch);
+      layer.restore();
+      ctx.globalAlpha = 1 - smooth(gap / 0.79);
+      ctx.drawImage(layer.canvas, left + (x - 3 - left) * factor, cy - 3, 6 * factor, 6);
+      ctx.globalAlpha = 1;
+    }
+  }
   for (const sign of [-1, 1]) {
     const start = sign === 1 ? 16.5 : 15.42;
     if (sign === 1 ? py + height < start : py > -start) continue;

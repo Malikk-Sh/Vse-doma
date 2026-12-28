@@ -237,6 +237,7 @@ export function coastline(scene) {
   const skerries = group(scene);
   function rock(x, z, r) {
     if ((x < -6.8 && z > -4.92 && z < 7.79) || (x > 5.7 && z < 5.34)) return;
+    if (z > 5.3 && ((x < -6 && z < 9.91) || Math.hypot(x + 5.01, z - 8.27) < 1.64 + r)) return;
     rocks.push({ x, z, r });
     ell(skerries, 0x407991, x, -0.526, z, r * 2.35, 0.064, r * 2.228);
     const o = shape(

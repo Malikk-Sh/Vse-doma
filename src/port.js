@@ -1,5 +1,5 @@
 import { leaveSail } from './neighbours.js';
-import { MARKET, JOIN, coastClear, eastern, sideWalk } from './shore.js';
+import { MARKET, JOIN, coastClear, eastern, sideWalk, beachObstacle } from './shore.js';
 import {
   boardingSlide,
   makeTram,
@@ -102,6 +102,7 @@ export function createPort() {
   };
 }
 export function passable(x, z, walk = false) {
+  if ((z > 6.9 || z < -9.1) && beachObstacle(x, z)) return false;
   if (sideWalk(x, z)) return true;
   if (x < 27.8 && z > -14.45 && z < 9.5 && (x < 10.85 || z > -6.21)) {
     if (coastClear(x, z)) return true;

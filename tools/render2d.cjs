@@ -24,6 +24,7 @@ async function bakeAssets() {
       voyage: () => window.paintSequence('voyage'),
       room: () => window.paintSequence('room'),
       bank: () => window.paintPort(-14),
+      lanes: () => window.paintLanes(),
       harbour: () => window.paintPort(22),
       outer: () => window.paintPort(58),
       ridge: () => window.paintRidge(),

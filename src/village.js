@@ -363,7 +363,7 @@ function rescueStation(root) {
     for (const y of [0.192, 0.804]) cyl(pot, dark, 0, y, 0, 0.534, 0.517, 0.089, 9);
   }
   for (let i = 0; i < 5; i++) bollard(p, -5.529, 0, 4.736 - i * 1.43);
-  waypost(p, 4.96, 0.21, 1, 'bread');
+  waypost(p, 4.96, -0.35, 1, 'bread');
   bake(p);
   shell.remove(hinge, bulb);
   bake(shell);
@@ -564,7 +564,7 @@ function bakeryCourt(root) {
   }
   for (let i = 0; i < 5; i++) {
     const x = -4.474 + 0.541 * (i % 3);
-    const sack = group(p, x, 0, -0.297 - 0.546 * Math.floor(i / 3));
+    const sack = group(p, x, 0, -0.57 - 0.546 * Math.floor(i / 3));
     cyl(sack, 0xecc88d, 0, 0.431, 0, 0.266, 0.316, 0.842, 9);
     cyl(sack, 0xffddb5, 0, 0.879, 0, 0.087, 0.271, 0.132, 9);
     cyl(sack, 0x995639, 0, 0.932, 0, 0.107, 0.099, 0.063, 9);
@@ -589,8 +589,9 @@ function bakeryCourt(root) {
     for (let j = -1; j < 2; j++) ell(p, milk, x + 0.105, 0.015, z + j * 0.079, 0.08, 0.019, 0.055);
   }
   // Bread cart, wheel spokes, crust scoring and a tin watering can.
-  const cart = group(p, 3.079, 0, -0.337);
-  cart.rotation.y = -0.168;
+  const cart = group(p, 2.34, 0, -0.682);
+  cart.rotation.y = -0.091;
+  cart.scale.setScalar(0.74);
   for (const x of [-0.518, 0.518]) {
     ring(cart, ink, x, 0.329, 0.51, 0.297, 0.046);
     for (let i = 0; i < 4; i++) box(cart, trim, x, 0.329, 0.51, 0.041, 0.533, 0.057).rotation.z = i * 0.785;
@@ -605,9 +606,9 @@ function bakeryCourt(root) {
     for (const y of [0.081, 0.235, 0.391])
       ell(loaf, 0xffdb7a, 0, y, 0.128, 0.173, 0.055, 0.041).rotation.z = 0.364;
   }
-  for (const s of pair) flowerBox(p, s * 1.989, -0.138);
+  flowerBox(p, -1.9, -0.47);
   waypost(p, -4.855, -0.323, -1, 'life');
-  waypost(p, 4.977, 0.364, 1, 'bread');
+  waypost(p, 5.83, 0.431, 1, 'bread');
   cameraBooth(p);
   bake(p);
   for (const s of pair) glow(root, s * 3.03, 1.738, -0.571, 1.521);
@@ -680,20 +681,32 @@ export function makeVillage(scene) {
   bake(float);
   const rig = bunting(yard);
   const roads = group(west);
-  // The channels are cuts in the same island. Leave the planks and water
-  // open in front, connecting the cottages on a turf and granite spine.
-  for (let i = 0; i < 35; i++) {
-    const x = -32 + i * 0.87;
-    const z = -4.1 - 0.53 * Math.sin(i * 0.68);
-    const cliff = shape(roads, new T.DodecahedronGeometry(1, 0), i % 2 ? 0x796b7b : 0x846f72, x, -0.31, z);
-    cliff.scale.set(1.47, 1.12, 2.84);
-    ell(roads, i % 3 ? 0x91a047 : 0x858f42, x, 0.357, z, 2.89, 1.14, 4.99);
-    if (i % 3 === 0) {
-      cyl(roads, dark, x, 1.35, z, 0.101, 0.144, 1.69, 6);
+  // The station (including the path of its first step) faces open water.
+  // Keep the headland behind the north edge of the square and the high lane.
+  const headland = group(west);
+  for (let i = 0; i < 17; i++) {
+    const x = -21.52 + i * 0.88;
+    const z = -6.68 - 0.27 * Math.sin(i * 0.68) - 0.22 * Math.cos(i * 0.92);
+    const cliff = shape(headland, new T.DodecahedronGeometry(1, 0), i % 2 ? 0x796b7b : 0x846f72, x, -0.43, z);
+    cliff.scale.set(1.47, 1.12, 2.71);
+    ell(headland, i % 3 ? 0x91a047 : 0x858f42, x, 0.32, z, 2.89, 1.14, 4.99);
+    if (i % 3 === 0 || i === 16) {
+      cyl(headland, dark, x, 1.35, z, 0.101, 0.144, 1.69, 6);
       for (let n = 0; n < 3; n++)
-        cyl(roads, [0x234f48, 0x366857, 0x4c7554][n], x, 2.08 + n * 0.689, z, 0, 1.15 - n * 0.247, 2.08, 7);
+        cyl(
+          headland,
+          [0x234f48, 0x366857, 0x4c7554][n],
+          x,
+          2.08 + n * 0.689,
+          z,
+          0,
+          1.15 - n * 0.247,
+          2.08,
+          7,
+        );
     }
   }
+  bake(headland);
   for (const b of bridges) if (!b.shortcut) plankBridge(roads, b.left - 0.159, b.right + 0.138, b.z, b.width);
   waypost(roads, -5.982, 0.076, -1, 'camera');
   // The short passage opens once the bakery reaches the bridge.
@@ -780,6 +793,7 @@ export function makeVillage(scene) {
       if (station.visible) home.update(g, t);
       const wide = g.phase === 'voyage' && g.age >= 3.06;
       roads.visible = gate.visible = !wide;
+      headland.visible = !wide && g.phase !== 'win';
       anchored.visible = g.phase !== 'win';
       if (wide) station.visible = true;
       stub.visible = g.phase === 'win' && g.port.tram.story === 'safe';

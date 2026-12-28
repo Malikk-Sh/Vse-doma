@@ -441,11 +441,41 @@ export function eastCamera(g, aspect, base) {
         under,
       );
     const overlook = smooth((-d.z - 4.9) / 4.3) * smooth((8.01 - Math.abs(d.x + 1)) / 4.1);
-    street.pitch -= overlook * 0.337;
-    street.yaw -= overlook * 0.897;
+    street.pitch -= overlook * 0.269;
+    street.yaw -= overlook * 0.836;
     street.x += overlook * 1.52;
-    street.y += overlook * 0.16;
+    street.y += overlook * 0.314;
     street.z -= overlook * 0.47;
+    // The rear lanes lie directly behind tall eaves. Rise on approach
+    // and settle again before the signal pier, on the same path both ways.
+    const backstreet =
+      smooth((-d.z - 1.33) / 2.43) *
+      smooth((d.x - 6.02) / 4.59) *
+      smooth((26 - d.x) / 3.87) *
+      (1 - smooth((-d.z - 5.06) / 2.54));
+    // Clear the tip of the crane boom as the southern bridge comes into view.
+    const slipway =
+      smooth((d.z - 2.92) / 3.13) * smooth((11.31 - d.z) / 2.46) * smooth((5.39 - Math.abs(d.x - 17)) / 2.68);
+    street.pitch += 0.124 * slipway * (1 - tall);
+    const bend = smooth((-d.z - 0.63) / 3.37) * smooth((5.2 - Math.abs(d.x - 8.73)) / 3.87);
+    street.pitch += 0.22 * backstreet + 0.255 * bend * (1 - backstreet);
+    street.z += 0.61 * backstreet;
+    const roof =
+      smooth((d.z + 10.56) / 3.17) *
+      smooth((-d.z - 3.68) / 1.98) *
+      smooth((5.3 - Math.abs(d.x + 0.34)) / 2.39);
+    street.pitch += 0.41 * roof;
+    street.pitch += 0.17 * fork * smooth((-d.z - 0.34) / 1.53);
+    const gateView = smooth((2.86 - Math.abs(d.x + 11.97)) / 2.44) * smooth((0.31 - d.z) / 1.63);
+    street.pitch += 0.166 * gateView;
+    street.yaw -= 0.403 * gateView;
+    street.pitch += 0.115 * smooth((2.61 - Math.abs(d.x - 4.33)) / 2.4) * smooth((-d.z - 4.1) / 2.5);
+    street.pitch +=
+      0.21 *
+      smooth((2.32 - Math.abs(d.x + 10.42)) / 1.31) *
+      smooth((d.z - 0.53) / 1.48) *
+      smooth((d.x + 11.94) / 1.14);
+    street.yaw += under * (0.66 + 0.06 * tall) * smooth((d.x + 11.96) / 1.16);
     const f = g.folk;
     const first = f.slip
       ? smooth((g.time - f.lostAt) / 0.39) * (1 - smooth((g.time - f.lostAt - 1.04) / 0.92))
@@ -479,7 +509,8 @@ export function eastCamera(g, aspect, base) {
         ),
         near,
       );
-    return blendShots(normal, street, u);
+    const alley = backstreet * smooth((Math.abs(d.x - 17) - 0.58) / 1.94);
+    return blendShots(normal, street, u + alley * (1 - u));
   }
   return normal;
 }

@@ -129,7 +129,7 @@ export function bankHeight(x, z) {
 export const obstacles = [
   [gate.x, -3.02, 0.37, 0.38],
   [gate.x, -0.1, 0.38, 0.38],
-  [-8.13, 0.14, 0.56, 0.52],
+  [-6.45, -0.29, 0.52, 0.44],
   [-5.48, -4.29, 1.58, 1.26],
   [0.41, -2.14, 1.88, 1.33],
   [-10.77, -4.55, 0.56, 0.52],
@@ -140,12 +140,16 @@ export const obstacles = [
   [9.21, -0.57, 0.32, 0.49],
   [12.94, -1.864, 1.98, 1.37],
   [21.08, -1.966, 1.663, 1.33],
-  [12.18, -0.21, 1.35, 0.42],
+  [12.18, -0.342, 1.32, 0.736],
+  [21.37, -0.421, 1.34, 0.72],
+  [22.51, -1.86, 0.314, 1.59],
+  [15.18, -0.36, 0.33, 0.32],
+  [11.63, 5.51, 1.031, 0.488],
   [10.45, 1.06, 0.35, 0.37],
-  [14.64, 5.72, 0.34, 0.32],
+  [12.863, 5.95, 0.34, 0.32],
   [7.5, -5.25, 0.84, 0.83],
-  [20.4, 6.97, 0.78, 0.42],
-  [13.65, 6.97, 0.78, 0.42],
+  [20.566, 6.956, 1.16, 0.55],
+  [13.434, 6.956, 1.16, 0.55],
 ];
 export function coastClear(x, z) {
   if (hitsPost(x - MARKET, z)) return false;
@@ -183,24 +187,31 @@ export const shoreName = (d) =>
         ? 'Рыбацкая слобода'
         : 'Паромная';
 
-// The three-quarter projection uses the same travelling gust as the 3D cloth.
+// Pin the fabric to the uphill side of the orchard. The pegs, hanging
+// hems and the lower-cost projection all sample the same sagging line.
+export const wash = { x: 4.08, z: -13.49, span: 2.79 };
 export function clothesline(d, t, i) {
-  const gust = smooth((-d.z - 4.45) / 3.48) * smooth((6.41 - Math.abs(d.x + 2.6)) / 2.1);
+  const gust = smooth((-d.z - 4.45) / 3.48) * smooth((8.45 - Math.abs(d.x + 0.9)) / 2.83);
   const curl = 0.5 + 0.5 * Math.sin(t * 2.56 - i * 0.56);
-  const x = -4.53 + 1.37 * i;
+  const u = (i - 1.5) * 1.323;
   return {
-    x,
-    y: 4.28 + 0.03 * (x + 2.48) ** 2,
-    lift: -0.124 + 0.244 * curl + gust * (0.711 + 0.34 * curl),
-    sway: (i - 1.5) * gust * 0.23 + 0.065 * Math.sin(t * 3 + i),
+    x: wash.x + u,
+    z: wash.z,
+    y: 4.189 + 0.039 * u * u,
+    slope: Math.atan(0.078 * u),
+    lift: -0.124 + 0.244 * curl + gust * (0.422 + 0.361 * curl),
+    sway: (i - 1.5) * gust * 0.13 + 0.065 * Math.sin(t * 3 + i),
     gust,
   };
 }
 // Small secondary walks. First and last points are landings or a viewpoint.
 // Height stays level across the workshop, optical circuit and bell targets.
+// Position, collision half extents including paw clearance, and yaw.
+// Put each prop on the actual outside of its bend in world coordinates.
 export const spits = [
   {
     name: 'Станционный пляж',
+    prop: [-29.16, 9.24, 1.54, 0.48],
     west: true,
     path: [
       [-27, 4.11, 1.19],
@@ -211,6 +222,7 @@ export const spits = [
   },
   {
     name: 'Проявочная',
+    prop: [-10.64, 5.48, 1.88, 0.41],
     west: true,
     path: [
       [-13.8, 4.23, 1.16],
@@ -221,6 +233,7 @@ export const spits = [
   },
   {
     name: 'Зерновой двор',
+    prop: [5.53, -16.88, 0.63, 1.56, Math.PI / 2],
     y: 1.6,
     path: [
       [12.51, -14.45, 1.33],
@@ -232,6 +245,7 @@ export const spits = [
   },
   {
     name: 'Медная коса',
+    prop: [49.83, -11.64, 0.64, 1.73, Math.PI / 2],
     y: 1.6,
     path: [
       [43, -14.45, 1.43],
@@ -243,6 +257,7 @@ export const spits = [
   },
   {
     name: 'Смоляной спуск',
+    prop: [5.02, 22.58, 0.63, 1.56, -Math.PI / 2],
     path: [
       [12, 19.55, 1.4],
       [9.61, 19.68, 1.37],
@@ -254,6 +269,7 @@ export const spits = [
   },
   {
     name: 'Птичья отмель',
+    prop: [40.24, 29.28, 1.78, 0.58],
     path: [
       [38.02, 23.55, 1.45],
       [37.99, 26.06, 1.48],
@@ -265,6 +281,7 @@ export const spits = [
   },
   {
     name: 'Навес у парома',
+    prop: [32.44, 7.64, 1.72, 0.63],
     path: [
       [32.97, 2.52, 1.48],
       [30.4, 3.7, 1.27],
@@ -276,6 +293,7 @@ export const spits = [
   },
   {
     name: 'Горячий ключ',
+    prop: [62.83, 12.19, 1.54, 0.48],
     path: [
       [60.12, 6.96, 1.37],
       [59.84, 9.09, 1.71],
@@ -293,6 +311,14 @@ for (const q of spits) {
   q.top = Math.min(...b) - 2.5;
   q.bottom = Math.max(...b) + 2.5;
 }
+export function beachObstacle(x, z, west = false) {
+  for (const q of spits) {
+    if (!!q.west !== west || x < q.left || x > q.right || z < q.top || z > q.bottom) continue;
+    const [u, v, w, h] = q.prop;
+    if (Math.abs(x - u) < w && Math.abs(z - v) < h) return true;
+  }
+  return false;
+}
 export function sideWalk(x, z, west = false) {
   return spits.find(
     (q) =>
@@ -303,4 +329,72 @@ export function sideWalk(x, z, west = false) {
       z < q.bottom &&
       clearance([q.path], x, z) <= 0,
   );
+}
+
+// On the optional beaches, follow the bend back to the nearest usable
+// landing. The two western paths and grain yard have a single way out.
+export function landingHint(g) {
+  const d = g.dog;
+  if (
+    !['walk', 'port', 'call', 'homeward', 'rescue'].includes(g.phase) ||
+    g.timer !== null ||
+    g.card ||
+    g.port.toast > 0
+  )
+    return null;
+  const q = sideWalk(d.x, d.z, !eastern(g));
+  if (!q) return null;
+  const path = q.path;
+  const dist = ([x, z]) => Math.hypot(d.x - x, d.z - z);
+  const two = !q.west && q.name !== 'Зерновой двор';
+  if (dist(path[0]) < 1.46 || (two && dist(path.at(-1)) < 1.46)) return null;
+  // Project onto segments, not the nearest vertex. The middle of a
+  // long segment otherwise points back to the same bend from both sides.
+  let nearest = Infinity,
+    at = 0,
+    length = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i - 1];
+    const u = path[i][0] - x,
+      v = path[i][1] - z;
+    const span = Math.hypot(u, v);
+    const k = Math.max(0, Math.min(1, ((d.x - x) * u + (d.z - z) * v) / (span * span)));
+    const gap = Math.hypot(x + u * k - d.x, z + v * k - d.z);
+    if (gap < nearest) {
+      nearest = gap;
+      at = length + k * span;
+    }
+    length += span;
+  }
+  let ahead = Math.max(0, Math.min(length, at + (two && at > length / 2 ? 1.3 : -1.3)));
+  let [x, z] = path[0];
+  for (let i = 1; i < path.length; i++) {
+    const u = path[i][0] - x,
+      v = path[i][1] - z;
+    const span = Math.hypot(u, v);
+    const k = Math.min(1, ahead / span);
+    x += k * u;
+    z += k * v;
+    ahead -= span;
+    if (ahead <= 0) break;
+  }
+  const dx = x - d.x,
+    dz = z - d.z;
+  const arrow =
+    Math.abs(dx) > 1.58 * Math.abs(dz)
+      ? dx > 0
+        ? '→'
+        : '←'
+      : Math.abs(dz) > 1.58 * Math.abs(dx)
+        ? dz > 0
+          ? '↓'
+          : '↑'
+        : dx > 0
+          ? dz > 0
+            ? '↘︎'
+            : '↗︎'
+          : dz > 0
+            ? '↙︎'
+            : '↖︎';
+  return (q.west ? (q.name === 'Проявочная' ? 'К фотоавтомату' : 'К станции') : 'К настилу') + '  ' + arrow;
 }

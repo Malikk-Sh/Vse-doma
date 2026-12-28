@@ -1,5 +1,5 @@
 import { deck } from './terrain.js';
-import { cloth, eastern } from './shore.js';
+import { cloth, crouch, eastern, MARKET } from './shore.js';
 import { clamp, mix } from './math.js';
 import { smooth } from './motion.js';
 
@@ -9,6 +9,12 @@ import { smooth } from './motion.js';
 export const maya = { x: 22, z: 0.92 },
   captain = { x: 33.33, z: 0.86 };
 export const floats = [24.416, 26.26, 28.73, 31.12];
+// The alder stack has a dry shelf facing the street. Both views put the
+// boots on its top board at the second light and leave the prints below.
+export const steps = {
+  ground: { x: 20.128, y: 0.003, z: -0.087 },
+  shelf: { x: 20.128, y: 0.566, z: -0.709 },
+};
 export const ledge = { x: 5.24, z: -0.445 };
 export const buoy = (i) => ({ x: floats[i] + 0.389, z: -0.547 });
 export const stops = [-5.31, -18.48, -25.87];
@@ -44,66 +50,111 @@ export function canTug(g) {
 export const slip = { x: 9.54, z: 1.04 };
 export function mayaPose(g) {
   const f = g.folk;
-  if (!f.letter && g.dog.x < 14.4) return { ...slip, walk: 0, reach: 0 };
-  if (!f.slip || f.letter === 5) return { ...maya, walk: 0, reach: 0 };
-  const a = g.time - f.lostAt;
+  const bySlip = !f.letter && g.dog.x < 14.4;
+  const a = f.slip && f.letter !== 5 ? g.time - f.lostAt : bySlip ? 0 : 6;
   const u = smooth((a - 1.94) / 3.06),
     walk = Math.sin(Math.PI * u);
   const reach = smooth((a - 0.34) / 0.48) * (1 - smooth((a - 1.36) / 0.49));
-  return { x: mix(slip.x, maya.x, u) - 0.393 * reach, z: mix(slip.z, maya.z, u) + 0.537 * walk, walk, reach };
+  const turn = smooth((a - 1.69) / 0.66) * (1 - smooth((a - 4.77) / 0.53));
+  const cast = f.letter === 5 ? smooth((g.time - f.mark - 0.46) / 0.63) : 0;
+  const yaw = mix(mix(-0.88, 1.49, turn), 1.98, cast);
+  const x = mix(slip.x, maya.x, u) - 0.201 * reach;
+  const z = mix(slip.z, maya.z, u) + 0.774 * walk;
+  // Bend at the waist, leaving both boots planted. The toy follows the
+  // midpoint of the hands, also used to anchor the cord after casting.
+  const bend = 0.347 * reach,
+    knee = 1 - 0.36 * reach;
+  const arm = -1.233 + 0.362 * reach - 0.18 * cast;
+  const bob = 0.055 * walk * Math.abs(Math.sin(g.time * 7.71)) + 0.012 * Math.sin(g.time * 2.849);
+  const handY = 0.686 * (0.664 * knee + (0.564 + bob) * Math.cos(bend) - 0.565 * Math.cos(arm + bend));
+  const forward = 0.686 * ((0.564 + bob) * Math.sin(bend) - 0.565 * Math.sin(arm + bend)) + 0.04;
+  const grip = { x: x + forward * Math.sin(yaw), y: handY, z: z + forward * Math.cos(yaw) };
+  return { x, z, walk, reach, yaw, grip, arm, bend, knee, bob };
 }
-export function toyPose(g) {
+export function toyPose(g, actor = mayaPose(g)) {
   const f = g.folk;
-  const happy = f.letter === 5;
-  const launch = happy ? smooth((g.time - f.mark - 0.72) / 1.59) : 0;
-  const child = mayaPose(g);
-  const water = -0.519 + 0.513 * g.water + 0.047 * Math.sin(4.2 * g.time);
+  const launch = f.letter === 5 ? smooth((g.time - f.mark - 0.91) / 1.52) : 0;
+  const { grip, yaw } = actor;
+  const water = -0.504 + 0.513 * g.water + 0.044 * Math.sin(4.2 * g.time);
   return {
-    x: mix(child.x + 0.311, 26.39 + 0.32 * Math.sin(g.time * 1.04), launch),
-    y: mix(0.746 - 0.433 * child.reach, water, launch) + 0.23 * Math.sin(Math.PI * launch),
-    z: mix(child.z + 0.349, -1.618 + 0.21 * Math.sin(g.time * 0.82), launch),
+    x: mix(grip.x, 26.99 + 0.29 * Math.sin(g.time * 1.04), launch),
+    y: mix(grip.y - 0.02, water, launch) + 0.56 * Math.sin(Math.PI * launch),
+    z: mix(grip.z, -1.62 + 0.17 * Math.sin(g.time * 0.82), launch),
+    yaw: mix(yaw * 0.47, 0.12, launch),
     launch,
-    roll: 0.056 * Math.sin(5.1 * g.time),
+    roll: (0.024 + launch * 0.047) * Math.sin(5.1 * g.time),
   };
 }
-export function sailPose(g) {
+export function sailPose(g, mouth, toy = toyPose(g)) {
   const f = g.folk,
     d = g.dog,
     age = g.time - f.mark;
-  const toy = toyPose(g),
-    at = sailTarget(g);
+  const at = sailTarget(g);
   const hold = f.letter === 2;
   const tug = hold ? smooth(age / 0.435) : 1;
   const bark = hold ? 1 - smooth((g.time - g.lastBark - 0.135) / 0.18) : 0;
-  const height = deck(d.x, d.z);
   const fly = f.letter === 1 ? smooth((g.time - f.lostAt) / (f.slip ? 0.61 : 1.31)) : 0;
-  let x = toy.x - 0.02,
-    y = toy.y + 0.164,
-    z = toy.z + 0.021,
-    angle = 0,
+  const x0 = at.x - 0.245,
+    z0 = at.z + 0.226;
+  const flutter = 0.051 * Math.sin(g.time * 7.6);
+  const mastX = -0.071 - 0.135 * Math.sin(toy.roll);
+  let x = toy.x + mastX * Math.cos(toy.yaw),
+    y = toy.y + 0.141,
+    z = toy.z - mastX * Math.sin(toy.yaw),
+    angle = toy.roll,
+    yaw = toy.yaw,
+    tilt = 0,
     k = 0.85;
   if (f.letter === 1) {
-    x = mix(x, at.x, fly);
-    y = mix(y, 0.115, fly) + Math.sin(fly * Math.PI) * (f.slip ? 0.93 : 2.48);
-    z = mix(z, at.z, fly) + Math.sin(fly * Math.PI) * 0.68;
-    angle = -1.047 * fly + 0.141 * Math.sin(g.time * 7.6) * fly;
-    k += 0.37 * fly;
+    x = mix(x, x0, fly);
+    y = mix(y, 0.047, fly) + Math.sin(fly * Math.PI) * (f.slip ? 0.49 : 2.33);
+    z = mix(z, z0, fly) + Math.sin(fly * Math.PI) * 0.63;
+    angle = mix(angle, 0.061 + flutter, fly) + 0.47 * Math.sin(fly * Math.PI * 2);
+    tilt = -(1.082 + flutter) * fly;
+    yaw = mix(yaw, -0.261, fly);
+    k = mix(k, 1.063, fly);
   } else if (hold) {
-    const down =
-      (1 - bark) * (0.43 - 0.25 * smooth((1.56 - d.z) / 0.91) * smooth((1.89 - Math.abs(d.x - 7.43)) / 0.88));
-    x = mix(at.x, d.x + 0.48 * Math.sin(d.yaw), tug);
-    z = mix(at.z, d.z + 0.48 * Math.cos(d.yaw), tug);
-    y = mix(0.11, height + 0.079 + down, tug) + 0.136 * Math.sin(Math.PI * tug);
-    angle = -1.04 - 0.62 * tug + 0.121 * Math.sin(d.gait);
-    k = mix(1.13, 0.633, tug);
+    const low = crouch(d.x, d.z);
+    const snout = mouth || {
+      x: d.x + 0.548 * Math.sin(d.yaw),
+      y: deck(d.x, d.z) + 0.576 - 0.264 * low,
+      z: d.z + 0.548 * Math.cos(d.yaw),
+    };
+    x = mix(x0, snout.x, tug);
+    z = mix(z0, snout.z, tug);
+    const ground = deck(x, z);
+    y = mix(0.047, mix(snout.y, ground + 0.082, bark), tug) + 0.235 * Math.sin(Math.PI * tug);
+    angle = mix(0.061 + flutter, -2.323 + 0.086 * Math.sin(d.gait), tug);
+    k = mix(1.063, 0.644 - 0.074 * low, tug);
+    yaw = mix(-0.261, -0.243 * Math.sin(d.yaw) + flutter, tug);
+    tilt = -mix(1.082 + flutter, 0.117, tug);
+    // Fold out onto the boards as the jaw drops. Keep both lower
+    // corners above the local surface even at the bottom of a stride.
+    const fall = k * Math.max(0, -0.654 * Math.sin(angle), -0.766 * Math.cos(angle));
+    const room = Math.max(0, y - ground - 0.034);
+    if (fall > room) tilt = Math.min(tilt, -Math.acos(room / fall));
   } else if (f.letter === 5 && f.hand) {
     const u = smooth(age / 0.626);
     x = mix(f.hand.x, x, u);
-    y = mix(0.37, y, u) + 0.28 * Math.sin(Math.PI * u);
+    y = mix(0.55, y, u) + 0.29 * Math.sin(Math.PI * u);
     z = mix(f.hand.z, z, u);
-    angle = -1.454 * (1 - u);
+    angle = mix(-2.323, angle, u);
+    k = mix(0.644, k, u);
   }
-  return { x, y, z, angle, k, hold, bark };
+  // Check both free corners in world axes on sloping paths. A bark can
+  // put the leading edge uphill of the grip even on a level-looking turn.
+  if (hold || f.letter === 1) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    const edge = (u, v) => {
+      const w = k * (u * Math.cos(angle) - v * Math.sin(angle));
+      const h = k * (u * Math.sin(angle) + v * Math.cos(angle));
+      const depth = h * Math.sin(tilt);
+      return deck(x + c * w + s * depth, z - s * w + c * depth) + 0.029 - h * Math.cos(tilt);
+    };
+    y = Math.max(y, edge(0.654, 0), edge(0, 0.766), deck(x, z) + 0.029);
+  }
+  return { x, y, z, angle, yaw, tilt, k, hold, bark };
 }
 export function leaveSail(g) {
   const f = g.folk;
@@ -113,9 +164,15 @@ export function leaveSail(g) {
     f.lostAt = -10;
   }
 }
-export function catPose(g) {
+export function catPose(g, t = g.time) {
   const f = g.folk,
     k = f.kit;
+  if (!f.cat) {
+    const x = ledge.x + (eastern(g) ? MARKET : 0);
+    const d = g.dog;
+    const step = smooth((2.29 - Math.hypot(d.x - x, d.z + 0.93)) / 1.2) * smooth((0.22 - d.z) / 0.75);
+    return { ...k, x, y: 0.005, z: ledge.z + 0.095 * Math.cos(t * 0.801) + 0.93 * step, yaw: -0.748 };
+  }
   // The kitten clears the gaps left by the two submerged planks.
   const jump = Math.max(0, ...[-7.17, -20.56].map((x) => 1 - ((k.x - x) / 1.334) ** 2));
   if (f.cat === 4 && g.phase === 'reply') {
@@ -184,7 +241,7 @@ export function neighboursTick(g, dt) {
     }
     if (f.letter === 2 && near(d, maya) < 1.9) {
       f.letter = 5;
-      f.hand = { x: d.x, z: d.z };
+      f.hand = { x: d.x + 0.548 * Math.sin(d.yaw), z: d.z + 0.548 * Math.cos(d.yaw) };
       f.mark = g.time;
       f.dropped = false;
       g.emit('latch', maya);

@@ -13,13 +13,12 @@ import {
   floats,
   buoy,
   catPose,
+  steps,
   tidePhase,
   sailPose,
   toyPose,
   mayaPose,
-  maya,
   captain,
-  ledge,
 } from './neighbours.js';
 import { flood } from './weather.js';
 
@@ -120,8 +119,9 @@ export function drawLocals(ctx, images, g, t, port) {
       const cloth = clothesline(d, t, i);
       const h = 1.38 * (c * Math.cos(cloth.lift) - s * Math.sin(cloth.lift));
       ctx.save();
-      ctx.translate(cloth.x, y(-8.32, cloth.y));
-      ctx.rotate(-cloth.sway);
+      ctx.translate(cloth.x, y(cloth.z, cloth.y));
+      ctx.rotate(-cloth.slope);
+      ctx.transform(1, 0, cloth.sway, 1, 0, 0);
       for (let j = 0; j < 6; j++) {
         ctx.fillStyle = i === 2 ? (j % 2 ? '#f7b347' : '#ef9b3a') : j % 2 ? '#ffeed7' : '#ead7c5';
         ctx.fillRect(-0.59 + 0.197 * j, 0, 0.206, h + 0.025 * Math.cos(j * 2.4));
@@ -134,18 +134,24 @@ export function drawLocals(ctx, images, g, t, port) {
     if (girl.reach > 0.03) {
       ctx.save();
       ctx.translate(girl.x, y(girl.z));
-      ctx.rotate(-girl.reach * 0.99);
+      ctx.rotate(-girl.reach * 0.297);
+      ctx.scale(1, 1 - 0.15 * girl.reach);
       ctx.translate(-girl.x, -y(girl.z));
-      cast(0, girl, true, true);
+      cast(0, girl, false, true);
       ctx.restore();
-    } else cast(0, girl, !!f.letter, f.letter === 1 && girl.walk < 0.04);
+    } else cast(0, girl, f.letter === 5 && g.time - f.mark > 1.46, girl.yaw < 0);
     const lights = g.port.finished.filter(Boolean).length;
-    const bx = lights < 2 ? 20.41 : 21.47,
-      bz = lights < 2 ? -0.18 : -3.67;
-    for (const s of [-1, 1]) {
-      ctx.fillStyle = '#ffae13';
-      ctx.fillRect(bx + 0.27 * s, y(bz, 0.37), 0.19, 0.33);
-      shape(bx + 0.27 * s + 0.15, y(bz, 0.064), 0.17, 0.084, '#e78d06');
+    const boots = lights < 2 ? steps.ground : steps.shelf;
+    for (const side of [-1, 1]) {
+      const bx = boots.x + side * 0.14,
+        by = y(boots.z, boots.y);
+      if (lights >= 2) shape(bx, y(steps.ground.z + 0.08), 0.115, 0.101, '#765844');
+      shape(bx, by + 0.043, 0.115, 0.096, '#42333b');
+      ctx.fillStyle = '#ee9017';
+      ctx.fillRect(bx - 0.101, by - 0.327, 0.202, 0.337);
+      shape(bx, by + 0.006, 0.109, 0.084, '#ffb017');
+      shape(bx, by - 0.328, 0.108, 0.058, '#ffb017');
+      shape(bx, by - 0.328, 0.077, 0.042, '#4d3021');
     }
     const afloat = lights === 4,
       basinY = y(afloat ? 7.46 : 4.84, afloat ? -0.147 + 0.043 * Math.sin(t * 3.21) : 0.02);
@@ -189,8 +195,8 @@ export function drawLocals(ctx, images, g, t, port) {
       shape(x, b, 0.214, 0.127, '#dc502b');
       shape(x, b - 0.133, 0.143, 0.092, '#fff3d4');
     }
-    const p = toyPose(g),
-      v = sailPose(g);
+    const p = toyPose(g, girl),
+      v = sailPose(g, undefined, p);
     if (g.phase === 'sail' && f.letter === 5) {
       p.x = 44.43 - 0.45 * g.age;
       p.y = g.water * 0.513 - 0.468;
@@ -204,13 +210,14 @@ export function drawLocals(ctx, images, g, t, port) {
       ctx.strokeStyle = '#ffe1a3';
       ctx.lineWidth = 0.028;
       ctx.beginPath();
-      ctx.moveTo(maya.x, y(maya.z, 0.76));
+      ctx.moveTo(girl.grip.x, y(girl.grip.z, girl.grip.y));
       ctx.lineTo(p.x, y(p.z, p.y));
       ctx.stroke();
     }
     localSprite(ctx, images, 5, frame, p.x, y(p.z, p.y));
     ctx.save();
     ctx.translate(v.x, y(v.z, v.y));
+    ctx.scale(1, c * Math.cos(v.tilt) - s * Math.sin(v.tilt));
     ctx.rotate(-v.angle);
     ctx.scale(v.k, v.k);
     ctx.fillStyle = '#f13821';
@@ -259,13 +266,16 @@ export function drawLocals(ctx, images, g, t, port) {
     const morning = ['call', 'herd', 'return', 'walk'].includes(g.phase);
     if (morning)
       cast(3, { x: -12.702 + 2.269 * Math.sin(0.541 * t), z: 0.417 }, false, Math.cos(0.541 * t) < 0);
-    if (morning || g.phase === 'bath' || g.phase === 'homeward') {
-      const cat = f.cat ? catPose(g) : ledge;
-      const rest = f.cat === 4 || (!f.cat && g.phase !== 'homeward');
-      shape(cat.x, y(cat.z), 0.29, 0.108, '#2518245e');
-      localSprite(ctx, images, 4, rest ? 5 : cat.speed > 0.3 ? frame % 5 : 0, cat.x, y(cat.z, cat.y));
-      if (!f.cat && g.phase === 'homeward') signal(cat.x, cat.z, 0.791);
-    }
+  }
+  if (
+    (port && !f.cat && (g.phase === 'walk' || g.phase === 'port')) ||
+    (!port && ['call', 'herd', 'return', 'walk', 'bath', 'homeward'].includes(g.phase))
+  ) {
+    const cat = catPose(g, t);
+    const rest = f.cat === 4 || (!f.cat && g.phase !== 'homeward');
+    shape(cat.x, y(cat.z), 0.29, 0.108, '#2518245e');
+    localSprite(ctx, images, 4, rest ? 5 : cat.speed > 0.3 ? frame % 5 : 0, cat.x, y(cat.z, cat.y));
+    if (!f.cat && g.phase === 'homeward') signal(cat.x, cat.z, 0.791);
   }
   ctx.restore();
 }

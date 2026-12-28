@@ -79,7 +79,12 @@ function skipIntro() {
 $('skip').onclick = skipIntro;
 
 const chartX = (x) => (x <= 17 ? (x - MARKET) * 1.47 : 51.45 + (x - 17) * 1.76);
-const chartZ = (z) => (z - Z) * 1.57;
+// Compress only the outer beaches so the entire pin fits inside the rim.
+const chartZ = (z) => {
+  const span = z - Z,
+    metres = Math.abs(span);
+  return Math.sign(span) * (1.56 * Math.min(17, metres) + 1.045 * Math.max(0, metres - 17));
+};
 const coords = ([x, z]) => [chartX(x).toFixed(2), chartZ(z).toFixed(2)].join(' ');
 const stroke = (lane) => 'M' + lane.map(coords).join('L');
 const toNode = (i) => [nodes[i].x, nodes[i].z];
@@ -121,7 +126,7 @@ function chart(g) {
   }
   const u = chartX(x);
   $('pin').setAttribute('cx', clamp(u, -5, 135));
-  $('pin').setAttribute('cy', clamp(chartZ(z), -37, 40));
+  $('pin').setAttribute('cy', clamp(chartZ(z), -37, 37));
   const p = g.port,
     lights = $('lights').children;
   const path = route(g);

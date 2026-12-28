@@ -173,65 +173,70 @@ function platform(p, s) {
   }
 }
 // Layered, walk-up houses. Details are kept on the approach side.
-function street(p, x) {
+function street(p, x, distant = false) {
   for (let i = -3; i <= 3; i++) {
     const h = 4.72 + 2.26 * Math.cos(i * 4.57 + x);
     const k = group(p, x + i * 3.54, 0, -40.2 - 1.42 * Math.cos(i * 3.7));
     const col = [0xb96840, 0x438784, 0xda9b4a, 0x9e4441][(i + 5) % 4];
     box(k, rail, 0, -2.14, 0, 3.6, 4.39, 4.18);
     box(k, col, 0, h * 0.5, 0, 3.48, h, 3.64);
-    // Waterline, patched stonework and kitchen balconies above the tide.
-    const side = i < 0 ? -1 : 1;
-    for (let n = 0; n < 3; n++) {
-      const low = -2.56 + (n === 1 ? 0.37 : 0.16 * Math.cos(i + n));
-      const u = (n - 1) * 1.13;
-      cyl(
-        k,
-        [0x564f62, 0x645568, 0x726070][n],
-        u,
-        low,
-        2.073,
-        0.85,
-        1.22,
-        2.97 + 0.54 * Math.sin(i * 1.7 + n),
-        6,
-      );
-      if (n !== 1) cyl(k, 0x757b3e, u, low + 1.62, 2.19, 0.67, 0.85, 0.23, 6);
-    }
-    for (const a of sides) {
-      box(k, 0x693b39, a * 1.611, h * 0.5, 1.841, 0.134, h, 0.161);
-      if (i % 2 !== 0) {
-        box(k, teal, 0.776 * a, 1.017, 2.114, 1.23, 0.227, 0.54);
-        for (let q = 0; q < 4; q++) {
-          const u = 0.766 * a + (q - 1.5) * 0.24;
-          cyl(k, 0x738a44, u, 1.247, 2.129, 0.129, 0.072, 0.287, 6);
-          cyl(k, q % 2 ? milk : red, u, 1.402 + 0.08 * Math.sin(i + q), 2.164, 0.127, 0.067, 0.185, 6);
+    if (!distant) {
+      // Waterline, patched stonework and kitchen balconies above the tide.
+      const side = i < 0 ? -1 : 1;
+      for (let n = 0; n < 3; n++) {
+        const low = -2.56 + (n === 1 ? 0.37 : 0.16 * Math.cos(i + n));
+        const u = (n - 1) * 1.13;
+        cyl(
+          k,
+          [0x564f62, 0x645568, 0x726070][n],
+          u,
+          low,
+          2.073,
+          0.85,
+          1.22,
+          2.97 + 0.54 * Math.sin(i * 1.7 + n),
+          6,
+        );
+        if (n !== 1) cyl(k, 0x757b3e, u, low + 1.62, 2.19, 0.67, 0.85, 0.23, 6);
+      }
+      for (const a of sides) {
+        box(k, 0x693b39, a * 1.611, h * 0.5, 1.841, 0.134, h, 0.161);
+        if (i % 2 !== 0) {
+          box(k, teal, 0.776 * a, 1.017, 2.114, 1.23, 0.227, 0.54);
+          for (let q = 0; q < 4; q++) {
+            const u = 0.766 * a + (q - 1.5) * 0.24;
+            cyl(k, 0x738a44, u, 1.247, 2.129, 0.129, 0.072, 0.287, 6);
+            cyl(k, q % 2 ? milk : red, u, 1.402 + 0.08 * Math.sin(i + q), 2.164, 0.127, 0.067, 0.185, 6);
+          }
         }
       }
-    }
-    if (i % 2 === 0) {
-      box(k, cedar, 0, 0.613, 2.16, 3.225, 0.17, 0.731);
-      for (let j = 0; j < 8; j++) box(k, teal, -1.47 + 0.42 * j, 1.037, 2.493, 0.063, 0.76, 0.062);
-      box(k, teal, 0, 1.416, 2.49, 3.12, 0.107, 0.101);
-      if (h > 4) {
-        bar(k, ink, -1.6, 2.629, 2.29, 1.6, 2.49, 0.044);
-        for (const [j, color] of [milk, tile, 0xe89b34, milk].entries()) {
-          const cloth = group(k, -1.09 + j * 0.724, 2.597 - j * 0.032, 2.293);
-          cloth.rotation.z = Math.sin(j + i) * 0.1;
-          box(cloth, color, 0, -0.331, 0, 0.539, 0.694, 0.071);
-          box(cloth, teal, 0, -0.557, 0.039, 0.54, 0.092, 0.03);
-          for (const a of sides) box(cloth, trim, a * 0.19, 0.043, 0.057, 0.044, 0.162, 0.065);
+      if (i % 2 === 0) {
+        box(k, cedar, 0, 0.613, 2.16, 3.225, 0.17, 0.731);
+        for (let j = 0; j < 8; j++) box(k, teal, -1.47 + 0.42 * j, 1.037, 2.493, 0.063, 0.76, 0.062);
+        box(k, teal, 0, 1.416, 2.49, 3.12, 0.107, 0.101);
+        if (h > 4) {
+          bar(k, ink, -1.6, 2.629, 2.29, 1.6, 2.49, 0.044);
+          for (const [j, color] of [milk, tile, 0xe89b34, milk].entries()) {
+            const cloth = group(k, -1.09 + j * 0.724, 2.597 - j * 0.032, 2.293);
+            cloth.rotation.z = Math.sin(j + i) * 0.1;
+            box(cloth, color, 0, -0.331, 0, 0.539, 0.694, 0.071);
+            box(cloth, teal, 0, -0.557, 0.039, 0.54, 0.092, 0.03);
+            for (const a of sides) box(cloth, trim, a * 0.19, 0.043, 0.057, 0.044, 0.162, 0.065);
+          }
         }
       }
+      if (Math.abs(i) === 3) fir(k, side * 1.717, -1, 2.65, 4.103);
     }
-    if (Math.abs(i) === 3) fir(k, side * 1.717, -1, 2.65, 4.103);
-
     box(k, i % 2 ? teal : oxide, 0, h + 0.25, 0, 3.73, 0.69, 3.81).rotation.x = 0.19;
     box(k, dark, 1.05, h + 0.77, 0.17, 0.58, 1.04, 0.56);
     for (let j = 0; j < 3; j++)
       for (const u of sides) {
         const y = 1.27 + j * 2;
         if (y > h - 0.5) continue;
+        if (distant) {
+          box(k, (i + j + u) % 3 ? 0xffc162 : 0x406879, 0.77 * u, y, 1.92, 0.74, 1.22, 0.06);
+          continue;
+        }
         box(k, ink, 0.77 * u, y, 1.851, 0.93, 1.37, 0.11);
         box(k, (i + j + u) % 3 ? 0xffc162 : 0x406879, 0.77 * u, y, 1.92, 0.687, 1.19, 0.06);
         box(k, ink, 0.77 * u, y + 0.21, 1.98, 0.75, 0.066, 0.059);
@@ -595,4 +600,83 @@ export function buildTram(scene) {
     shadow,
     update,
   };
+}
+
+// From the orchard the line is in fog, beyond the shadow map. Keep the
+// actual roofline, wire and moving carriage, without instantiating the
+// driver, kitchen interior and station props until the ridge approach.
+export function tramVista(scene) {
+  const root = group(scene, 0, HEIGHT);
+  const city = group(root),
+    car = group(root, 0, 0, track);
+  for (const i of [0, 2]) {
+    const x = stops[i];
+    street(city, x, true);
+    box(city, rail, x, -2.04, track - 6.22, 10.1, 4.07, 10.6);
+    box(city, plank, x, 0, track - 6.22, 10.1, 0.06, 10.6);
+    box(city, trim, x, 0.01, track - 1.21, 10.14, 0.1, 0.19);
+    for (const s of sides) {
+      const railX = x + s * 4.89;
+      box(city, teal, railX, 0.77, track - 6, 0.09, 0.09, 10.42);
+      lamp(city, x + s * 4.4, 0, track - 2.38);
+      for (let j = 0; j < 5; j++) {
+        box(city, teal, railX, 0.45, track - 1.177 - 2.42 * j, 0.15, 0.93, 0.15);
+        const h = 3.71 + 1.06 * Math.sin(j * 3 + s);
+        cyl(
+          city,
+          teal,
+          x + s * (5.72 - 0.3 * Math.cos(j * 3)),
+          h * 0.5 - 1.43,
+          track - 1.177 - 1.455 * j,
+          0.01,
+          0.95,
+          h,
+          5,
+        );
+      }
+    }
+  }
+  box(city, teal, stops[2], 2, -34.86, 8.83, 4.2, 1.76);
+  const house = group(city, stops[0], 0, sill.z - 1.6);
+  box(house, plank, 0, 1.75, -1.32, 5.72, 3.27, 0.28);
+  box(house, tile, 0, 3.12, 0.42, 0.64, 0.46, 0.64);
+  box(house, gold, 0, 2.85, 0.42, 0.47, 0.16, 0.45);
+  box(house, cedar, 0, 1.17, 0.59, 1.52, 0.24, 1.52);
+  box(house, oxide, 1.93, 4.27, -0.88, 0.647, 1.52, 0.62);
+  for (const s of sides) {
+    box(house, teal, 2.76 * s, 1.79, 0, 0.28, 3.35, 3.04);
+    box(house, tile, 1.42 * s, 4.01, 0, 3.536, 0.26, 3.44).rotation.z = -s * 0.341;
+    box(house, trim, 1.429 * s, 3.78, 1.79, 3.46, 0.17, 0.13).rotation.z = -s * 0.341;
+    box(house, teal, 1.83 * s, 2.22, -1.05, 1.16, 1.54, 0.19);
+    box(house, tile, 2.24 * s, 2.22, -0.91, 0.29, 1.55, 0.11);
+  }
+  const span = group(city, stops[1], 0, track);
+  box(span, teal, 0, -0.81, 0, 37.52, 0.57, 2);
+  for (const s of sides) box(span, rail, 0, -0.46, 0.57 * s, 37.52, 0.18, 0.16);
+  box(span, dark, 0, 3.47, -0.17, 36.4, 0.035, 0.038);
+  for (const x of [-18.16, -8, 8, 18.16]) box(span, rail, x, 1.45, -1.12, 0.141, 4.24, 0.14);
+  for (let i = -3; i <= 3; i++) box(span, rail, i * 5, -2.61, 0, 1.25, 3.26, 1.58);
+  box(car, red, 0, -0.19, 0, 5.51, 0.49, 1.88);
+  box(car, trim, 0, 2.14, -0.86, 4.4, 0.154, 0.205);
+  box(car, teal, 0, 2.32, -0.87, 4.56, 0.25, 0.26);
+  for (const s of sides) {
+    box(car, red, 2.39 * s, 0.335, 0, 0.92, 1.21, 1.94);
+    box(car, trim, 2.39 * s, 0.865, 0, 0.93, 0.17, 2);
+    box(car, trim, 2.39 * s, 1.985, 0, 0.93, 0.41, 1.94);
+    for (const a of sides) box(car, trim, 2.39 * s + a * 0.38, 1.37, 0.9, 0.11, 1.1, 0.15);
+    box(car, gold, 2.39 * s, 0.47, 0.99, 0.35, 0.35, 0.11);
+    box(car, ink, 2.39 * s, 2.09, 1.03, 0.46, 0.56, 0.06);
+    for (const u of [0.64, 1.17]) {
+      box(car, cedar, u * s, 2, -0.87, 0.053, 0.28, 0.062);
+      face(car, gold, u * s, 1.79, -0.86, 0.134, 0.04, 6);
+    }
+    box(car, teal, 2.39 * s, 2.355, 0, 1.29, 0.22, 2.21);
+    bar(car, rail, 0, 2.52, -0.401, s * 0.66, 3.01, 0.056);
+    bar(car, rail, s * 0.66, 3.01, -0.401, 0, 3.441, 0.056);
+  }
+  for (const part of [city, car]) {
+    const mesh = bake(part).children[0];
+    mesh.castShadow = mesh.receiveShadow = false;
+  }
+  return { root, car };
 }

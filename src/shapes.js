@@ -156,3 +156,26 @@ export function glow(parent, x, y, z, width) {
   sprite.renderOrder = 3;
   return sprite;
 }
+
+// Project the dog's position onto a foreground facade. Only soften the
+// area immediately around him, keeping the roof and the frame intact.
+export function cutaway(m, centre, radius = 1) {
+  const copy = m.clone();
+  copy.transparent = true;
+  copy.onBeforeCompile = (shader) => {
+    shader.uniforms.cutaway = { value: centre };
+    shader.uniforms.cutRadius = { value: radius };
+    shader.fragmentShader =
+      'uniform vec3 cutaway; uniform float cutRadius;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `if (opacity < 1.) {
+            vec3 eye = -(viewMatrix * vec4(cutaway, 1.)).xyz;
+            vec2 delta = eye.xy * vViewPosition.z / max(.1,eye.z) - vViewPosition.xy;
+            diffuseColor.a = mix(opacity, 1., smoothstep(.44, 1.24, length(delta * vec2(.93, 1.14)) / cutRadius));
+          }
+          #include <opaque_fragment>`,
+      );
+  };
+  return copy;
+}

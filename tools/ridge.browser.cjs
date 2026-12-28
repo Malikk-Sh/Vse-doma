@@ -263,12 +263,21 @@ const portrait = { width: 390, height: 844 },
     await shot('birds');
     await page.keyboard.press('Space');
     await clock(5);
-    assert.match(await course(), /88\.41 -26\.69L88\.41 0L88\.41 26\.69$/);
+    // The compressed chart must land on the lights, including after reload.
+    const lightPositions = await page
+      .locator('#lights circle')
+      .evaluateAll((lights) =>
+        lights.map((light) => light.getAttribute('cx') + ' ' + light.getAttribute('cy')),
+      );
+    const [bells, nest] = [lightPositions[1], lightPositions[3]];
+    assert.equal(bells, '88.41 -26.52');
+    assert.equal(nest, '88.41 26.52');
+    assert.ok((await course()).endsWith('L' + bells + 'L88.41 0L' + nest));
     assert.equal(await get('count'), '1 / 4');
     await shot('marked');
     await page.reload({ timeout: 90000 });
     await start();
-    assert.match(await course(), /88\.41 26\.69$/);
+    assert.ok((await course()).endsWith('L' + nest));
     assert.doesNotMatch(await get('tip'), /отметить/);
     assert.deepEqual(errors, []);
     console.log(

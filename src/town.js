@@ -1,4 +1,4 @@
-import { MARKET, eastern, shoreName, sideWalk } from './shore.js';
+import { MARKET, eastern, shoreName, sideWalk, beachObstacle } from './shore.js';
 import { viewAcross } from './lookout.js';
 import { nodes, sector, passable } from './port.js';
 import { clamp, mix } from './math.js';
@@ -27,11 +27,17 @@ export const isWest = (d) => d.x < -5.81;
 // Clip each axis independently so dragging diagonally along a wall lets
 // Buksir slide onto a walkway. Rails end just inside the landing.
 export function walkable(x, z, open) {
-  if (z > 4.25 && sideWalk(x, z, true)) return true;
-  if (x < -32.12 || x > 5.81 || z > 4.25 || z < -3.55) return false;
+  if (z > 4.25) return !!sideWalk(x, z, true) && !beachObstacle(x, z, true);
+  if (x < -32.12 || x > 5.81 || z < -3.55) return false;
   if (x >= -5.81) return !(x > 1.97 && x < 4.98 && z < -2.04);
   if (x <= -22.05) return z >= 0.36;
-  if (x >= -18.96 && x <= -8.63) return z >= 0.018 || (x >= -10.74 && z >= -2.55);
+  if (x >= -18.96 && x <= -8.63) {
+    // The bakery cart ends left of the open alley. Leave room for the
+    // muzzle in front of the flour bags, without closing the photo booth.
+    if (x >= -10.74) return z >= -2.55;
+    if (Math.abs(x - YARD) < 1.26) return z >= 0.018;
+    return z >= 0.34;
+  }
   return bridges.some(
     (b) => x >= b.left && x <= b.right && (!b.shortcut || open) && Math.abs(z - b.z) <= b.width / 2 - 0.276,
   );

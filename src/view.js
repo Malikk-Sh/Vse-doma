@@ -16,7 +16,7 @@ import { acting, doorway } from './story.js';
 import { makeVillage } from './village.js';
 import { travelX, STATION } from './town.js';
 import * as T from 'three';
-import { buildTram } from './tram-model.js';
+import { buildTram, tramVista } from './tram-model.js';
 import { coastline } from './coast.js';
 import { makeDog, makeBaker, gull } from './cast.js';
 import { makeHouse } from './houses.js';
@@ -67,13 +67,14 @@ export function createView(canvas, capture = false) {
   const village = makeVillage(townRoot);
   const life = harbourLife(scene);
   const rising = surge(scene);
-  let east, heights;
+  let east, heights, vista;
   const coast = coastline(townRoot),
     dog = makeDog(scene),
     baker = makeBaker(scene);
   const hatch = !capture && silhouette(dog.root);
   const bird = gull(scene),
     observer = gull(townRoot),
+    mouth = new T.Vector3(),
     ridge = new T.Vector3(),
     perch = new T.Vector3(-5.71, 0.642, -2.668);
   observer.root.position.set(3.01, 0.798, 4.831);
@@ -338,7 +339,6 @@ export function createView(canvas, capture = false) {
     scene.fog.color.setHex(inside ? 0xde8f4c : rain > 0.55 ? 0x687b97 : 0x879db5);
     if (across) scene.fog.color.setHex(rain > 0.18 ? 0xb6acb2 : 0xe9c9ae);
     scene.background.copy(scene.fog.color);
-    life.update(g, t, targetX, targetZ, h * aspect, title, offset);
     rising(g, t, targetX, targetZ);
     if (port || targetX > -6 || capture) {
       east ??= archipelago(scene);
@@ -354,11 +354,18 @@ export function createView(canvas, capture = false) {
       coast.light.position.x = targetX - offset - 1;
     }
     steadyShadow(sun);
-    const onHill = port && ((targetZ < 0 && targetX > 4) || g.phase === 'signal') && !across && !capture;
-    if (onHill) heights ??= buildTram(scene);
+    const onHill = port && (targetZ < 1.7 || g.phase === 'signal') && !across && !capture;
+    // Change levels of detail on the steep, downward-looking bend where
+    // the viaduct is above the frame, never at the orchard overlook.
+    const distant = onHill && targetX < 8.5 && targetZ > -15 && d.z > -17 && g.phase !== 'signal';
+    if (distant) {
+      vista ??= tramVista(scene);
+      vista.car.position.x = g.port.tram.x;
+    } else if (onHill) heights ??= buildTram(scene);
+    if (vista) vista.root.visible = distant;
     if (heights) {
-      heights.root.visible = onHill;
-      if (onHill) heights.update(g, t);
+      heights.root.visible = onHill && !distant;
+      if (heights.root.visible) heights.update(g, t);
     }
     const inland = onHill ? smooth((-targetZ - 11) / 9) : 0;
     const distanceEast = smooth((targetX - 1) / 13);
@@ -400,7 +407,7 @@ export function createView(canvas, capture = false) {
     );
     camera.lookAt(targetX, targetY, targetZ);
     camera.updateProjectionMatrix();
-    if (onHill) heights.cull(camera);
+    if (heights?.root.visible) heights.cull(camera);
     dog.root.visible = g.phase !== 'voyage' && !(g.phase === 'board' && g.age > 2.066);
 
     const pose = -0.71 + Math.sin(t * 0.82) * 0.095;
@@ -433,7 +440,9 @@ export function createView(canvas, capture = false) {
         crouch: port ? crouch(d.x, d.z) : 0,
         rest:
           g.folk.letter === 2 && port
-            ? 0.83 * Math.sin(Math.PI * smooth((g.time - g.folk.mark - 0.18) / 0.56)) * (1 - smooth(d.speed))
+            ? (0.83 - 0.68 * crouch(d.x, d.z)) *
+              Math.sin(Math.PI * smooth((g.time - g.folk.mark - 0.18) / 0.56)) *
+              (1 - smooth(d.speed))
             : acting(g).rest,
         ground: port ? footing(d) : null,
       },
@@ -445,6 +454,12 @@ export function createView(canvas, capture = false) {
     }
     if (intro || inside) dog.root.position.y = inside ? 0.127 : 0.052;
     if (doorway(g)) dog.root.position.y = 0.142 * smooth((0.729 - d.z) / 0.61);
+    if (east?.root.visible)
+      east.sightline(camera.position, !capture && offset && !across ? dog.root.position : null);
+    // Use this frame's animated jaw, including head turns and deck pitch.
+    const carrying = port && g.folk.letter === 2;
+    if (carrying) dog.head.localToWorld(mouth.set(0, -0.163, 0.451));
+    life.update(g, t, targetX, targetZ, h * aspect, title, offset, carrying ? mouth : null);
     const beats = answer(g);
     echoes.forEach((band, i) => {
       band.visible = beats[i] !== undefined;

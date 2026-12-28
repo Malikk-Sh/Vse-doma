@@ -1,5 +1,6 @@
-import { spits, sideWalk } from './shore.js';
+import { spits, sideWalk, beachObstacle } from './shore.js';
 import { buildBank, fringes } from './bank.js';
+import { nets } from './harbour-life.js';
 import { placeBird } from './flock.js';
 import { trumpets, replyLight, viewAcross } from './lookout.js';
 import { buildRidge, windSigns } from './ridge.js';
@@ -7,6 +8,7 @@ import { deck, RISE } from './terrain.js';
 import { chickHop } from './reactions.js';
 import {
   group,
+  cutaway,
   bake,
   ell,
   box,
@@ -188,7 +190,14 @@ function base(n, i, parent) {
   }
   for (const s of sides)
     for (const e of sides) {
-      if (sideWalk(n.x + 6.43 * s, n.z + 3.75 * e)) continue;
+      // Keep the entire corner clear of beach approaches, including the
+      // shrubs at the end of the rope and the bench under the striped awning.
+      if (
+        sideWalk(n.x + 6.43 * s, n.z + 3.75 * e) ||
+        sideWalk(n.x + 5.96 * s, n.z + 4.89 * e) ||
+        beachObstacle(n.x + 5.96 * s, n.z + 4.89 * e)
+      )
+        continue;
       for (const a of [2.26, 4.86]) post(p, 6.43 * s, e * a);
       tube(
         p,
@@ -246,17 +255,21 @@ function bridge(p, i, j) {
     const x = s * 1.814;
     if (!incline) box(k, tar, x, -0.29, 0, 0.195, 0.38, size);
     if (i === 2 && j === 3 && s === 1) continue;
+    // The ramps onto the new ferry beach open on the southern rail.
+
     const spans = Math.ceil(size / 2.5),
       gap = (size - 0.34) / spans;
     for (let b = 0; b <= spans; b++) {
       const z = (b - spans / 2) * gap;
+      if (i === 1 && j === 2 && b === spans) continue;
+      if (i === 1 && j === 6 && ((s === 1 && b === 0) || (s === -1 && b >= spans - 1))) continue;
       const foot = group(k, x, rise(z), z);
       post(foot, 0, 0, 0.64);
       if (incline && b > 0 && b < spans) {
         cyl(foot, tar, 0, -1.23, 0, 0.136, 0.181, 2.1, 7);
         cyl(foot, 0x296067, 0, -rise(z) - 0.39, 0, 0.177, 0.183, 0.32, 7);
       }
-      if (b)
+      if (b && !(i === 1 && j === 6 && s === 1 && b === 1))
         tube(
           k,
           0x78403a,
@@ -274,7 +287,7 @@ function bridge(p, i, j) {
 function mill(p, moving) {
   const k = group(p, 5.06, 0, -3.775);
   cyl(k, milk, 0, 1.88, 0, 0.84, 1.37, 3.86, 9);
-  cyl(k, teak, 0, 0.36, 0, 1.358, 1.41, 0.577, 9);
+  cyl(k, teak, 0, 0.274, 0, 1.358, 1.41, 0.736, 9);
   cyl(k, red, 0, 4.445, 0, 0.012, 1.338, 1.63, 9);
   cyl(k, tar, 0, 3.697, 0, 1.38, 1.38, 0.22, 9);
   cyl(k, teak, 0, 2.127, 0, 1.23, 1.23, 0.128, 9);
@@ -367,7 +380,7 @@ function shipyard(k) {
   stageYard(group(k, -nodes[4].x, 0, -nodes[4].z));
   for (const s of sides) {
     for (let i = 0; i < 3; i++)
-      ring(k, ink, 5.91 * s, 0.129 + 0.169 * i, 4.02, 0.302, 0.091).rotation.x = Math.PI / 2;
+      ring(k, ink, 5.91 * s, 0.129 + 0.169 * i, s < 0 ? 2.98 : 4.02, 0.302, 0.091).rotation.x = Math.PI / 2;
   }
   for (const v of docks) {
     const q = group(k, v.x - 17, 0.024, v.z - nodes[4].z);
@@ -420,29 +433,29 @@ function boat(p) {
   ell(f, gold, -1.835, 2.959, -1.358, 0.192, 0.192, 0.192);
   return bake(f);
 }
-function fishing(k) {
-  house(k, -4.063, -4.413, 3.244, 2.495, 0xffac55, red);
-  house(k, 4.077, -4.516, 2.66, 1.841, jade, spruce);
+function fishing(k, terrace, smokehouse) {
+  house(terrace, -4.063, -4.413, 3.244, 2.495, 0xffac55, red);
+  house(smokehouse, 4.077, -4.516, 2.66, 1.841, jade, spruce);
   // A blackened lintel, a curing rack and a basket of alder offcuts
   // distinguish the smokehouse when coming down from the orchard.
-  box(k, tar, 4.075, 0.895, -3.589, 0.816, 1.77, 0.106);
-  box(k, 0x964827, 4.075, 0.831, -3.514, 0.708, 1.608, 0.087);
-  for (const s of [-1, 1]) box(k, teak, 4.075 + s * 0.25, 0.84, -3.451, 0.049, 1.599, 0.052);
-  ell(k, gold, 4.256, 0.676, -3.399, 0.103, 0.119, 0.122);
-  box(k, 0x4a2d28, 4.077, 1.88, -3.43, 2.77, 0.149, 0.27);
-  box(k, teak, 4.077, 1.799, -3.34, 2.74, 0.06, 0.2);
+  box(smokehouse, tar, 4.075, 0.895, -3.589, 0.816, 1.77, 0.106);
+  box(smokehouse, 0x964827, 4.075, 0.831, -3.514, 0.708, 1.608, 0.087);
+  for (const s of [-1, 1]) box(smokehouse, teak, 4.075 + s * 0.25, 0.84, -3.451, 0.049, 1.599, 0.052);
+  ell(smokehouse, gold, 4.256, 0.676, -3.399, 0.103, 0.119, 0.122);
+  box(smokehouse, 0x4a2d28, 4.077, 1.88, -3.43, 2.77, 0.149, 0.27);
+  box(smokehouse, teak, 4.077, 1.799, -3.34, 2.74, 0.06, 0.2);
   for (const s of [-1, 1])
     for (let i = 0; i < 3; i++) {
       const x = 4.077 + s * (0.57 + i * 0.259);
       const y = 1.398 - 0.061 * Math.sin(5.3 * x);
-      cyl(k, tar, x, 1.62, -3.31, 0.011, 0.011, 0.29, 5);
-      ell(k, i % 2 ? 0xb96932 : 0xe9a249, x, y, -3.31, 0.171, 0.46, 0.115);
-      ell(k, ink, x + 0.03, y - 0.11, -3.25, 0.04, 0.044, 0.024);
+      cyl(smokehouse, tar, x, 1.62, -3.31, 0.011, 0.011, 0.29, 5);
+      ell(smokehouse, i % 2 ? 0xb96932 : 0xe9a249, x, y, -3.31, 0.171, 0.46, 0.115);
+      ell(smokehouse, ink, x + 0.03, y - 0.11, -3.25, 0.04, 0.044, 0.024);
     }
   for (let i = 0; i < 10; i++) {
     const x = 2.999 + 0.21 * (i % 3);
     const stick = box(
-      k,
+      smokehouse,
       i % 3 ? teak : sand,
       x,
       0.085 + Math.floor(i / 3) * 0.125,
@@ -453,42 +466,35 @@ function fishing(k) {
     );
     stick.rotation.y = 0.048 * Math.sin(i * 4);
   }
-  flags(k, -3.56, -2.524, 4.616, 2.2);
-  for (let i = 0; i < 5; i++) {
-    const x = -5.417 + i * 0.88;
-    ell(k, 0x67a8b1, x, 0.231, -2.618, 0.366, 0.452, 0.918);
-    prism(
-      k,
-      jade,
-      [
-        [-0.183, 0],
-        [0.183, 0],
-        [0, 0.351],
-      ],
-      x,
-      0.112,
-      -3.026,
-      0.144,
-      0,
-    );
+  nets(smokehouse, 5.51, -4.41, Math.PI / 2);
+  flags(terrace, -3.96, -2.899, 4.278, 2.2);
+  // The actual catch and its moving lid live in harbour-life. A low
+  // trestle supports the neighbouring crates, leaving room for the seller.
+  for (const x of [-5.64, -3.04]) {
+    box(terrace, tar, x, 0.26, -2.98, 0.094, 0.64, 0.1);
+    box(terrace, teak, x, 0.44, -2.91, 0.13, 0.105, 0.48);
   }
+  box(terrace, teak, -4.34, 0.47, -2.95, 2.77, 0.11, 0.164);
   for (const s of sides)
     for (let j = 0; j < 3; j++) {
-      const x = 3.339 * s + j * 0.684 * s;
-      cyl(k, teak, x, 0.405, 4.687, 0.35, 0.331, 0.814, 8);
-      cyl(k, tar, x, 0.582, 4.687, 0.364, 0.364, 0.13, 8);
-      cyl(k, sand, x, 0.782, 4.687, 0.364, 0.364, 0.117, 8);
+      const x = (2.94 + j * 0.637) * s;
+      cyl(k, teak, x, 0.37, 4.406, 0.35, 0.331, 0.814, 8);
+      cyl(k, tar, x, 0.55, 4.406, 0.364, 0.364, 0.13, 8);
+      cyl(k, sand, x, 0.75, 4.406, 0.364, 0.364, 0.117, 8);
     }
 }
 function reef(k) {
   for (let i = 0; i < 15; i++) {
     const v = i * 2.399;
+    const x = Math.sin(v) * 4.142,
+      z = 5.84 + Math.cos(v) * 0.27;
+    if (sideWalk(38 + x, 19.55 + z) || Math.abs(x) < 2.57 || x > 0) continue;
     const stone = cyl(
       k,
       i % 2 ? 0x777082 : 0x514f68,
-      Math.sin(v) * 4.142,
-      -0.18,
-      5.206 + Math.cos(v) * 0.48,
+      x,
+      -0.46,
+      z,
       0.53,
       0.968,
       1.285 + 0.553 * Math.sin(v),
@@ -563,13 +569,13 @@ function skyline(k) {
     [56, -12, 4.9],
     [69, -11, 5.184],
     [74, -4, 3.6],
-    [28, 12, 1.69],
+    [26, 12.98, 1.69],
     [47, 11, 2.45],
     [25, -3.18, 0.83],
     [8, 15, 2.163],
-    [49, 23, 2.72],
+    [50, 23, 2.72],
     [56, 18, 4.1],
-    [34, 30, 4.3],
+    [31, 32, 4.3],
     [6, 32, 4.94],
     [14, 38, 6.32],
     [25, 34, 3.74],
@@ -637,7 +643,22 @@ export function archipelago(scene) {
   const plots = nodes.map((n, i) => (i ? base(n, i, land) : null));
   buildRidge(land, plots, spruceTree);
   const flutter = windSigns(land, moving);
-  fishing(plots[1]);
+  const screens = [],
+    centre = root.position.clone();
+  function foreground(k, rearOnly = false) {
+    const mesh = bake(k).children[0];
+    const solid = mesh.material,
+      faded = cutaway(solid, centre, 1.81);
+    mesh.geometry.computeBoundingBox();
+    mesh.updateWorldMatrix(true, false);
+    const box = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+    screens.push({ mesh, solid, faded, box, rearOnly });
+  }
+  const terrace = group(root, 17, 0, 2.55),
+    smokehouse = group(root, 17, 0, 2.55);
+  fishing(plots[1], terrace, smokehouse);
+  foreground(terrace);
+  foreground(smokehouse);
   const high = group(moving, 0, RISE);
   const horns = trumpets.map((h) => glow(high, h.x, 0.86, h.z - 0.51, 1.67));
   const craneLamp = glow(moving, 11.831, 5.49, 15.48, 5.85);
@@ -719,12 +740,64 @@ export function archipelago(scene) {
   const shore = group(land);
   for (const k of [...land.children]) if (!plots.includes(k) && k !== shore) shore.attach(k);
   bake(shore);
-  const bank = buildBank(root, moving, house, spruceTree);
+  const bank = buildBank(root, moving, house, spruceTree, foreground);
   fringes(
     root,
     spits.filter((q) => !q.west),
   );
 
+  // Compare a short section of the sight line against pre-baked bounds.
+  // Leave the shadow and foundations intact. An opaque draw is restored
+  // outside the alley and on every atlas render. No per-triangle raycasts.
+  // Flying gulls keep their world path. Soften just the foreground
+  // pass across the player, never the perched or puzzle birds.
+  const flybys = flying.map(({ root }) => {
+    const parts = [];
+    root.traverse((m) => {
+      if (!m.isMesh || m.material.transparent) return;
+      const solid = m.material,
+        faded = solid.clone();
+      faded.transparent = true;
+      parts.push({ m, solid, faded });
+    });
+    return { root, parts };
+  });
+  function sightline(camera, dog) {
+    if (dog) centre.set(dog.x, dog.y + 0.41, dog.z);
+    for (const { root, parts } of flybys) {
+      const p = root.position;
+      let visibility = 1;
+      if (dog && p.y > dog.y + 1 && camera.y > p.y) {
+        const u = (p.y - dog.y - 0.39) / (camera.y - dog.y - 0.39);
+        const gap = Math.hypot(p.x - mix(dog.x, camera.x, u), p.z - mix(dog.z, camera.z, u));
+        visibility = smooth((gap - 0.82) / 1.27);
+      }
+      for (const { m, solid, faded } of parts) {
+        faded.opacity = 0.083 + visibility * 0.917;
+        m.material = visibility === 1 ? solid : faded;
+      }
+    }
+    for (const { mesh, solid, faded, box, rearOnly } of screens) {
+      const { min, max } = box;
+      let gap = Infinity;
+      if (dog && dog.z < (rearOnly ? min.z + 0.46 : max.z + 0.12) && dog.z > min.z - 9.5) {
+        const dx = camera.x - dog.x,
+          dy = camera.y - dog.y - 0.4,
+          dz = Math.max(0.001, camera.z - dog.z);
+        for (let i = 0; i < 13; i++) {
+          const z = min.z + ((max.z - min.z) * i) / 12;
+          const u = (z - dog.z) / dz;
+          if (u < 0 || u > 1) continue;
+          const x = dog.x + dx * u,
+            y = dog.y + 0.4 + dy * u;
+          gap = Math.min(gap, Math.max(min.x - x, x - max.x, y - max.y, 0.32 - z + dog.z));
+        }
+      }
+      const visibility = smooth((gap - 0.08) / 0.82);
+      mesh.material = visibility === 1 ? solid : faded;
+      faded.opacity = 0.068 + visibility * 0.932;
+    }
+  }
   function update(g, t, x, z, width) {
     const p = g.port;
     flutter(t);
@@ -853,6 +926,8 @@ export function archipelago(scene) {
     moving,
     back,
     update,
+    sightline,
+    screens,
     rotor,
     chimes,
     cargo,

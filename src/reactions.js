@@ -1,3 +1,4 @@
+import { eastern } from './shore.js';
 import { deck } from './terrain.js';
 import { smooth, tau } from './motion.js';
 import { near, buoy, floats } from './neighbours.js';
@@ -9,30 +10,40 @@ export const sellerSpot = { x: 14.708, z: -0.099 };
 const post = { x: YARD + 1.635, z: 4.919, y: 0.665 };
 // Open water with enough clearance for the whole arc, including at high tide.
 // In particular, keep the north/south walkways at 17 and 38 clear.
-const shoals = [
-  [-31, 6],
-  [-23.07, 6],
-  [-20.47, 5.31],
-  [-7.3, 5.32],
-  [-2.4, 6.09],
-  [2.41, 6.09],
-  [8.44, 5.42],
-  [13.66, 8.73],
-  [20.44, 8.73],
-  [27.5, 5.41],
-  [34.5, 8.73],
-  [41.39, 8.73],
-  [49.5, 5.42],
-  [61.1, 8.75],
-  [13.5, -6.77],
-  [20.41, -6.77],
-  [27.5, -9.93],
-  [34.5, -6.77],
-  [41.4, -6.77],
-  [17, 25.75],
-  [27.5, 22.56],
-  [38, 25.75],
-].map(([x, z]) => ({ x, z }));
+// Keep the two map origins separate. A world-space shoal on one
+// side can lie directly under a cottage in the other coordinate system.
+const sites = (points) => points.map(([x, z]) => ({ x, z }));
+export const shoals = {
+  west: sites([
+    [-30, 10.96],
+    [-23.07, 6.82],
+    [-20.47, 6.4],
+    [-3.63, 6.48],
+    [2.41, 6.91],
+  ]),
+  east: sites([
+    [-20.47, 6.4],
+    [-13.43, 6.3],
+    [-1.28, 7.69],
+    [2.41, 6.91],
+    [8.44, 6.98],
+    [13.32, 9.73],
+    [20.7, 9.81],
+    [25.4, 9.52],
+    [32.54, 12.58],
+    [41.39, 9.13],
+    [49.5, 5.42],
+    [63, 14],
+    [13.46, -7.76],
+    [20.41, -6.77],
+    [27.5, -8.17],
+    [34.5, -6.77],
+    [41.4, -6.77],
+    [17, 26.35],
+    [27.5, 22.56],
+    [41.59, 32.16],
+  ]),
+};
 
 function occupied(g) {
   const p = g.port;
@@ -78,7 +89,7 @@ export function answerBark(g, detail, reach) {
   if (near(d, sellerSpot) < 5.05) return answer('seller');
   if (g.port.chicks.some((c) => near(d, c) < 5.44)) return answer('chicks');
   if (floats.some((_, i) => near(d, buoy(i)) < 4.67)) return answer('buoys');
-  const spot = shoals.reduce((a, b) => (near(d, b) < near(d, a) ? b : a));
+  const spot = (eastern(g) ? shoals.east : shoals.west).reduce((a, b) => (near(d, b) < near(d, a) ? b : a));
   if (near(d, spot) < 5.46) return answer('fish', spot);
   // A stray plume skitters along otherwise empty boards. Capture the origin
   // on the simulation tick so it doesn't follow a running dog.

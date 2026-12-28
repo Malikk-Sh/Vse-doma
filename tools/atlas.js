@@ -1,3 +1,4 @@
+import { lanes, patch } from '../src/lanes.js';
 import { buildTram } from '../src/tram-model.js';
 import { PerspectiveCamera } from 'three';
 import { acrossCamera } from '../src/direction.js';
@@ -121,7 +122,7 @@ window.paintFinal = () => {
   }
   return webp(sheet, 0.862);
 };
-window.paintPort = (x) => {
+window.paintPort = (x, cutaways) => {
   g = new Harbour('quay');
   g.enter('port');
   g.dog.x = x;
@@ -145,10 +146,50 @@ window.paintPort = (x) => {
   Object.assign(cam, { left: -28, right: 28, top: 28, bottom: -28 });
   cam.updateProjectionMatrix();
   renderer.render(scene, camera);
+  if (cutaways) {
+    // Capture one building at a time to keep neighbouring roofs, shadows
+    // and the trestles in front intact. The patch also contains the road.
+    for (const [i, [cx, cy]] of lanes.entries()) {
+      if (Math.abs(cx - x) > 18) continue;
+      const screen = view.east.screens.find(
+        ({ box: { min, max } }) =>
+          Math.abs((min.x + max.x) * 0.5 - cx) < 0.6 &&
+          Math.abs((min.z + max.z) * Math.sin(0.592) * 0.5 - (min.y + max.y) * Math.cos(0.592) * 0.5 - cy) <
+            1.35,
+      );
+      if (!screen) throw Error('Missing alley behind ' + cx + ', ' + cy);
+      const { mesh, solid } = screen;
+      const faded = solid.clone();
+      faded.transparent = true;
+      faded.opacity = 0.166;
+      mesh.material = faded;
+      renderer.render(scene, camera);
+      cutaways.drawImage(
+        canvas,
+        (cx - x + 15) * ppm,
+        (cy + 17) * ppm,
+        patch,
+        patch,
+        (i % 3) * patch,
+        Math.floor(i / 3) * patch,
+        patch,
+        patch,
+      );
+      mesh.material = solid;
+      faded.dispose();
+    }
+  }
   [cam.left, cam.right, cam.top, cam.bottom] = prev;
   cam.updateProjectionMatrix();
   view.east.moving.visible = true;
   return webp(canvas, 0.86);
+};
+window.paintLanes = () => {
+  const sheet = document.createElement('canvas');
+  sheet.width = patch * 3;
+  sheet.height = patch * 2;
+  for (const x of [-14, 22]) window.paintPort(x, sheet.getContext('2d'));
+  return webp(sheet, 0.89);
 };
 window.paintProps = () => {
   if (!view.east) {

@@ -1,6 +1,7 @@
 // Stage 10. The default route is still the north-first comparison run from 07.
 // node tools/route-10.mjs [--stories] [--ridge] [--tram]. Simulation time only, including explicit waits.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Harbour, DT } from '../src/game.js';
 import { locked } from '../src/story.js';
 import { trumpets } from '../src/lookout.js';
@@ -168,7 +169,7 @@ const mechanisms = byType(['Ветряная коса', 'Три колокола
 const round = (t) => +t.toFixed(3);
 const seconds = Object.values(phases).reduce((s, v) => s + v.locked, 0) * DT;
 const report = {
-  version: '0.10.0',
+  version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version,
   stories,
   ridge,
   tram,
