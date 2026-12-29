@@ -121,7 +121,8 @@ export function passable(x, z, walk = false) {
     if (coastClear(x, z)) return true;
     if (x < 15.4 || (x > 18.6 && (x < 21 || Math.abs(z - Z) > 1.56))) return false;
   }
-  if (nodes.slice(2).some((n) => Math.abs(x - n.x) <= 6.13 && Math.abs(z - n.z) <= 4.83)) return true;
+  if (nodes.slice(2).some((n) => n.job !== 3 && Math.abs(x - n.x) <= 6.13 && Math.abs(z - n.z) <= 4.83))
+    return true;
   if (walk && x > 43 && x < 57 && Math.abs(z - Z) <= 1.44) return true;
   return links.some(([i, j]) => {
     if (!i) return false;

@@ -1,0 +1,112 @@
+✔ Контроль — обычный северный обход сохраняется у пера (45.139233ms)
+✖ 01 — после обхода гнезда сверху можно продолжить урок у пера (36.879317ms)
+✖ 02 — подсказки для возвращения не ведут в непроходимую часть лагуны (28.495737ms)
+✖ 03 — плавный вход на верфь с востока (657.17997ms)
+✖ 04 — плавный переход при передаче паруса Мае (0.4499ms)
+✖ 05 — при перезагрузке прямого старта ?start=birds игрок остаётся у острова (4.128949ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 1
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 970.615897
+
+✖ failing tests:
+
+test at ../kit/Stage11-review.test.mjs:66:1
+✖ 01 — после обхода гнезда сверху можно продолжить урок у пера (36.879317ms)
+  AssertionError [ERR_ASSERTION]: Игра приняла маршрут до пера, но при загрузке потеряла урок
+  
+  'rest' !== 'drawing'
+  
+      at checkAtFeather (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:58:10)
+      at TestContext.<anonymous> (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:69:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'rest',
+    expected: 'drawing',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ../kit/Stage11-review.test.mjs:72:1
+✖ 02 — подсказки для возвращения не ведут в непроходимую часть лагуны (28.495737ms)
+  AssertionError [ERR_ASSERTION]: Полсекунды на месте при подсказке «← К гнезду» у (49.154, 18.714)
+      at TestContext.<anonymous> (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:88:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../kit/Stage11-review.test.mjs:128:1
+✖ 03 — плавный вход на верфь с востока (657.17997ms)
+  AssertionError [ERR_ASSERTION]: Время 165.033 с, шаг 0.079 м, скачок центра X 3.074 м, высоты кадра 0.004 м
+      at continuous (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:125:10)
+      at TestContext.<anonymous> (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:128:49)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../kit/Stage11-review.test.mjs:129:1
+✖ 04 — плавный переход при передаче паруса Мае (0.4499ms)
+  AssertionError [ERR_ASSERTION]: Время 191.833 с, шаг 0.079 м, скачок центра X 1.444 м, высоты кадра 1.134 м
+      at continuous (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:125:10)
+      at TestContext.<anonymous> (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:129:57)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../kit/Stage11-review.test.mjs:131:1
+✖ 05 — при перезагрузке прямого старта ?start=birds игрок остаётся у острова (4.128949ms)
+  AssertionError [ERR_ASSERTION]: Ожидался мост или остров. Получено (-16.50, 2.55)
+      at TestContext.<anonymous> (file:///workspace/scratch/stage12/kit/Stage11-review.test.mjs:137:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

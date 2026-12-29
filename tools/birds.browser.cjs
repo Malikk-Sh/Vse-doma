@@ -49,7 +49,8 @@ const url = 'http://localhost/standalone.html?start=birds';
       await advance(25);
     };
     const open = async (first) => {
-      await page.goto(url);
+      if (first) await page.goto(url);
+      else await page.reload();
       await page.waitForFunction(() => !document.getElementById('start').disabled, null, {
         polling: 100,
         timeout: 90000,
@@ -100,7 +101,10 @@ const url = 'http://localhost/standalone.html?start=birds';
           [49.14, 22.84],
         ]
       : [
-          [43.4, 18.42],
+          [40.55, 18.55],
+          [40.55, 14.79],
+          [44.03, 14.79],
+          [44.03, 16.75],
           [45.61, 16.75],
           [48.17, 16.31],
           [50.32, 17.42],
@@ -116,11 +120,12 @@ const url = 'http://localhost/standalone.html?start=birds';
     await page.setViewportSize(wide);
     await advance(6);
     await call();
-    await advance(76);
-    await shot('aloft');
-    await advance(168);
-    await shot('land');
+    await advance(48);
     assert.match(await get('tip'), /Полетел/);
+    await shot('aloft');
+    await advance(257);
+    await shot('land');
+    assert.doesNotMatch(await get('tip'), /Полетел/);
     assert.equal((await current()).feather, true);
     await advance(172);
     await shot('home');

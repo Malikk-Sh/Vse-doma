@@ -69,7 +69,9 @@ export function mayaPose(g) {
   const handY = 0.686 * (0.664 * knee + (0.564 + bob) * Math.cos(bend) - 0.565 * Math.cos(arm + bend));
   const forward = 0.686 * ((0.564 + bob) * Math.sin(bend) - 0.565 * Math.sin(arm + bend)) + 0.04;
   const grip = { x: x + forward * Math.sin(yaw), y: handY, z: z + forward * Math.cos(yaw) };
-  return { x, z, walk, reach, yaw, grip, arm, bend, knee, bob };
+  const glance = smooth((a - 2.67) / 0.38) * (1 - smooth((a - 3.42) / 0.56));
+  const point = smooth((a - 3.04) / 0.34) * (1 - smooth((a - 4.05) / 0.51));
+  return { x, z, walk, reach, yaw, grip, arm, bend, knee, bob, glance, point };
 }
 export function toyPose(g, actor = mayaPose(g)) {
   const f = g.folk;
@@ -239,7 +241,7 @@ export function neighboursTick(g, dt) {
         if (!first) g.emit('gull', here ? slip : maya);
       }
     }
-    if (f.letter === 2 && near(d, maya) < 1.9) {
+    if (f.letter === 2 && near(d, maya) < 1.9 && (!f.slip || g.time - f.lostAt >= 5.28)) {
       f.letter = 5;
       f.hand = { x: d.x + 0.548 * Math.sin(d.yaw), z: d.z + 0.548 * Math.cos(d.yaw) };
       f.mark = g.time;
@@ -283,7 +285,11 @@ export function neighbourHint(g) {
   if (inStreet(g)) {
     if (f.letter === 5 && g.time - f.mark < 2.77) return 'Мая поймала ветер!';
     if (f.letter === 2 && d.x < 25 && d.z > -4 && d.z < 7)
-      return d.x < 22 ? 'Отнеси парус Мае  →' : '←  К Мае';
+      return near(d, maya) < 1.9
+        ? 'Дождись Маю у лодки'
+        : d.x < 22
+          ? 'Встреть Маю у лодки  →'
+          : '←  Встреть Маю у лодки';
     if (canTug(g)) return g.dog.speed < 0.21 ? 'Ухвати край' : '';
     if (f.letter === 1 && f.dropped && d.x > 33 && Math.abs(d.z - 2.55) < 5) return 'Парус на сухом причале';
     if (f.letter === 1 && !f.dropped) {

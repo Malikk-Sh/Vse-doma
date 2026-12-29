@@ -1,0 +1,1881 @@
+
+> vse-doma@0.11.0 route
+> node tools/route-11.mjs
+
+{
+  "version": "0.11.0",
+  "stories": false,
+  "ridge": false,
+  "tram": false,
+  "feather": false,
+  "gaps": [
+    2.717,
+    75.35,
+    2.783,
+    22.6,
+    2.267,
+    12.817,
+    0.183
+  ],
+  "takeoverSeconds": 52.283,
+  "simulationSeconds": 163.933,
+  "lockedSeconds": 49.767,
+  "barkInputs": 23,
+  "movingHouses": 8,
+  "millAndBells": 8,
+  "gapKioskToBath": 100.733,
+  "knocksBeforeWin": [
+    {
+      "phase": "wake",
+      "at": 1.15
+    },
+    {
+      "phase": "wake",
+      "at": 1.583
+    },
+    {
+      "phase": "call",
+      "at": 10.883
+    },
+    {
+      "phase": "return",
+      "at": 11.317
+    },
+    {
+      "phase": "port",
+      "at": 83.55
+    },
+    {
+      "phase": "port",
+      "at": 83.983
+    },
+    {
+      "phase": "lookout",
+      "at": 139.017
+    },
+    {
+      "phase": "lookout",
+      "at": 139.45
+    },
+    {
+      "phase": "reply",
+      "at": 150.067
+    },
+    {
+      "phase": "reply",
+      "at": 150.483
+    }
+  ],
+  "phases": {
+    "wake": {
+      "seconds": 5.867,
+      "lockedSeconds": 5.867,
+      "barks": 0
+    },
+    "call": {
+      "seconds": 5.35,
+      "lockedSeconds": 0,
+      "barks": 1
+    },
+    "return": {
+      "seconds": 1.5,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "herd": {
+      "seconds": 7.85,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "signal": {
+      "seconds": 6.717,
+      "lockedSeconds": 6.717,
+      "barks": 0
+    },
+    "port": {
+      "seconds": 79.15,
+      "lockedSeconds": 0,
+      "barks": 15
+    },
+    "sail": {
+      "seconds": 7.617,
+      "lockedSeconds": 7.617,
+      "barks": 0
+    },
+    "rescue": {
+      "seconds": 6.533,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "sailhome": {
+      "seconds": 9.6,
+      "lockedSeconds": 9.6,
+      "barks": 0
+    },
+    "arrival": {
+      "seconds": 1.35,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "bath": {
+      "seconds": 4.967,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "lookout": {
+      "seconds": 4.117,
+      "lockedSeconds": 4.117,
+      "barks": 0
+    },
+    "back": {
+      "seconds": 3.083,
+      "lockedSeconds": 3.083,
+      "barks": 0
+    },
+    "homeward": {
+      "seconds": 5.683,
+      "lockedSeconds": 0,
+      "barks": 1
+    },
+    "reply": {
+      "seconds": 3.283,
+      "lockedSeconds": 3.283,
+      "barks": 0
+    },
+    "threshold": {
+      "seconds": 1.783,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "board": {
+      "seconds": 3.117,
+      "lockedSeconds": 3.117,
+      "barks": 0
+    },
+    "voyage": {
+      "seconds": 6.367,
+      "lockedSeconds": 6.367,
+      "barks": 0
+    }
+  },
+  "barks": [
+    {
+      "at": 11.217,
+      "phase": "call",
+      "activity": "call",
+      "x": -3.25,
+      "z": 2.55
+    },
+    {
+      "at": 13.3,
+      "phase": "herd",
+      "activity": "herd",
+      "x": -3.25,
+      "z": 2.55
+    },
+    {
+      "at": 16.017,
+      "phase": "herd",
+      "activity": "herd",
+      "x": 1.5,
+      "z": 2.55
+    },
+    {
+      "at": 38.683,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 13.98,
+      "z": -13.09
+    },
+    {
+      "at": 40.533,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 41,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 53.4,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.12,
+      "z": -15.31
+    },
+    {
+      "at": 55.5,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.88,
+      "z": -15.31
+    },
+    {
+      "at": 62.783,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 38,
+      "z": -15.31
+    },
+    {
+      "at": 64.067,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.12,
+      "z": -15.31
+    },
+    {
+      "at": 66.167,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.88,
+      "z": -15.31
+    },
+    {
+      "at": 75.417,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 34.83,
+      "z": 17.42
+    },
+    {
+      "at": 76.983,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 36.79,
+      "z": 22.26
+    },
+    {
+      "at": 78.233,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 40.49,
+      "z": 22.62
+    },
+    {
+      "at": 86.167,
+      "phase": "port",
+      "activity": "Старая верфь",
+      "x": 12.45,
+      "z": 17.49
+    },
+    {
+      "at": 91.367,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 20.48,
+      "z": 16.15
+    },
+    {
+      "at": 94.15,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 22.36,
+      "z": 22.01
+    },
+    {
+      "at": 106.433,
+      "phase": "port",
+      "activity": "Паром",
+      "x": 42.41,
+      "z": 2.55
+    },
+    {
+      "at": 116.75,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 65.56,
+      "z": 2.55
+    },
+    {
+      "at": 119.017,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 60.69,
+      "z": 4.9
+    },
+    {
+      "at": 131.833,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 132.017,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 149.383,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -27,
+      "z": 2.55
+    }
+  ]
+}
+
+> vse-doma@0.11.0 route
+> node tools/route-11.mjs --stories
+
+{
+  "version": "0.11.0",
+  "stories": true,
+  "ridge": false,
+  "tram": false,
+  "feather": false,
+  "gaps": [
+    2.717,
+    75.35,
+    2.783,
+    33.433,
+    2.267,
+    12.817,
+    0.183
+  ],
+  "takeoverSeconds": 52.283,
+  "simulationSeconds": 186.383,
+  "lockedSeconds": 49.767,
+  "barkInputs": 29,
+  "movingHouses": 8,
+  "millAndBells": 8,
+  "gapKioskToBath": 111.567,
+  "knocksBeforeWin": [
+    {
+      "phase": "wake",
+      "at": 1.15
+    },
+    {
+      "phase": "wake",
+      "at": 1.583
+    },
+    {
+      "phase": "call",
+      "at": 16.583
+    },
+    {
+      "phase": "return",
+      "at": 17.017
+    },
+    {
+      "phase": "port",
+      "at": 89.25
+    },
+    {
+      "phase": "port",
+      "at": 89.683
+    },
+    {
+      "phase": "lookout",
+      "at": 155.55
+    },
+    {
+      "phase": "lookout",
+      "at": 155.983
+    },
+    {
+      "phase": "reply",
+      "at": 172.517
+    },
+    {
+      "phase": "reply",
+      "at": 172.933
+    }
+  ],
+  "phases": {
+    "wake": {
+      "seconds": 5.867,
+      "lockedSeconds": 5.867,
+      "barks": 0
+    },
+    "call": {
+      "seconds": 11.05,
+      "lockedSeconds": 0,
+      "barks": 3
+    },
+    "return": {
+      "seconds": 1.5,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "herd": {
+      "seconds": 7.85,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "signal": {
+      "seconds": 6.717,
+      "lockedSeconds": 6.717,
+      "barks": 0
+    },
+    "port": {
+      "seconds": 89.983,
+      "lockedSeconds": 0,
+      "barks": 16
+    },
+    "sail": {
+      "seconds": 7.617,
+      "lockedSeconds": 7.617,
+      "barks": 0
+    },
+    "rescue": {
+      "seconds": 6.533,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "sailhome": {
+      "seconds": 9.6,
+      "lockedSeconds": 9.6,
+      "barks": 0
+    },
+    "arrival": {
+      "seconds": 1.35,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "bath": {
+      "seconds": 4.967,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "lookout": {
+      "seconds": 4.117,
+      "lockedSeconds": 4.117,
+      "barks": 0
+    },
+    "back": {
+      "seconds": 3.083,
+      "lockedSeconds": 3.083,
+      "barks": 0
+    },
+    "homeward": {
+      "seconds": 11.6,
+      "lockedSeconds": 0,
+      "barks": 4
+    },
+    "reply": {
+      "seconds": 3.283,
+      "lockedSeconds": 3.283,
+      "barks": 0
+    },
+    "threshold": {
+      "seconds": 1.783,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "board": {
+      "seconds": 3.117,
+      "lockedSeconds": 3.117,
+      "barks": 0
+    },
+    "voyage": {
+      "seconds": 6.367,
+      "lockedSeconds": 6.367,
+      "barks": 0
+    }
+  },
+  "barks": [
+    {
+      "at": 9.383,
+      "phase": "call",
+      "activity": "call",
+      "x": -13.8,
+      "z": 0.73
+    },
+    {
+      "at": 14.233,
+      "phase": "call",
+      "activity": "call",
+      "x": -13.8,
+      "z": 2.55
+    },
+    {
+      "at": 16.917,
+      "phase": "call",
+      "activity": "call",
+      "x": -3.27,
+      "z": 2.55
+    },
+    {
+      "at": 19,
+      "phase": "herd",
+      "activity": "herd",
+      "x": -3.27,
+      "z": 2.55
+    },
+    {
+      "at": 21.717,
+      "phase": "herd",
+      "activity": "herd",
+      "x": 1.48,
+      "z": 2.55
+    },
+    {
+      "at": 44.383,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 13.98,
+      "z": -13.09
+    },
+    {
+      "at": 46.233,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 46.7,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 59.1,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.12,
+      "z": -15.31
+    },
+    {
+      "at": 61.2,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.88,
+      "z": -15.31
+    },
+    {
+      "at": 68.483,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 38,
+      "z": -15.31
+    },
+    {
+      "at": 69.767,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.12,
+      "z": -15.31
+    },
+    {
+      "at": 71.867,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.88,
+      "z": -15.31
+    },
+    {
+      "at": 81.117,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 34.83,
+      "z": 17.42
+    },
+    {
+      "at": 82.683,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 36.79,
+      "z": 22.26
+    },
+    {
+      "at": 83.933,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 40.49,
+      "z": 22.62
+    },
+    {
+      "at": 91.867,
+      "phase": "port",
+      "activity": "Старая верфь",
+      "x": 12.45,
+      "z": 17.49
+    },
+    {
+      "at": 97.067,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 20.48,
+      "z": 16.15
+    },
+    {
+      "at": 99.85,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 22.36,
+      "z": 22.01
+    },
+    {
+      "at": 111.917,
+      "phase": "port",
+      "activity": "Красный парус",
+      "x": 7.24,
+      "z": 0.57
+    },
+    {
+      "at": 122.967,
+      "phase": "port",
+      "activity": "Паром",
+      "x": 42.39,
+      "z": 2.55
+    },
+    {
+      "at": 133.283,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 65.56,
+      "z": 2.55
+    },
+    {
+      "at": 135.55,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 60.69,
+      "z": 4.9
+    },
+    {
+      "at": 148.367,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 148.55,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 161.4,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": 5.24,
+      "z": 0.75
+    },
+    {
+      "at": 165.867,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -9.56,
+      "z": 2.55
+    },
+    {
+      "at": 169.95,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -23.18,
+      "z": 2.55
+    },
+    {
+      "at": 171.833,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -26.98,
+      "z": 2.55
+    }
+  ]
+}
+
+> vse-doma@0.11.0 route
+> node tools/route-11.mjs --ridge
+
+{
+  "version": "0.11.0",
+  "stories": false,
+  "ridge": true,
+  "tram": false,
+  "feather": false,
+  "gaps": [
+    2.717,
+    52.467,
+    2.783,
+    56.467,
+    2.267,
+    12.817,
+    0.183
+  ],
+  "takeoverSeconds": 52.283,
+  "simulationSeconds": 174.917,
+  "lockedSeconds": 49.767,
+  "barkInputs": 26,
+  "movingHouses": 8,
+  "millAndBells": 8,
+  "gapKioskToBath": 111.717,
+  "knocksBeforeWin": [
+    {
+      "phase": "wake",
+      "at": 1.15
+    },
+    {
+      "phase": "wake",
+      "at": 1.583
+    },
+    {
+      "phase": "call",
+      "at": 10.883
+    },
+    {
+      "phase": "return",
+      "at": 11.317
+    },
+    {
+      "phase": "port",
+      "at": 60.667
+    },
+    {
+      "phase": "port",
+      "at": 61.1
+    },
+    {
+      "phase": "lookout",
+      "at": 150
+    },
+    {
+      "phase": "lookout",
+      "at": 150.433
+    },
+    {
+      "phase": "reply",
+      "at": 161.05
+    },
+    {
+      "phase": "reply",
+      "at": 161.467
+    }
+  ],
+  "phases": {
+    "wake": {
+      "seconds": 5.867,
+      "lockedSeconds": 5.867,
+      "barks": 0
+    },
+    "call": {
+      "seconds": 5.35,
+      "lockedSeconds": 0,
+      "barks": 1
+    },
+    "return": {
+      "seconds": 1.5,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "herd": {
+      "seconds": 7.85,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "signal": {
+      "seconds": 6.717,
+      "lockedSeconds": 6.717,
+      "barks": 0
+    },
+    "port": {
+      "seconds": 90.133,
+      "lockedSeconds": 0,
+      "barks": 18
+    },
+    "sail": {
+      "seconds": 7.617,
+      "lockedSeconds": 7.617,
+      "barks": 0
+    },
+    "rescue": {
+      "seconds": 6.533,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "sailhome": {
+      "seconds": 9.6,
+      "lockedSeconds": 9.6,
+      "barks": 0
+    },
+    "arrival": {
+      "seconds": 1.35,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "bath": {
+      "seconds": 4.967,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "lookout": {
+      "seconds": 4.117,
+      "lockedSeconds": 4.117,
+      "barks": 0
+    },
+    "back": {
+      "seconds": 3.083,
+      "lockedSeconds": 3.083,
+      "barks": 0
+    },
+    "homeward": {
+      "seconds": 5.683,
+      "lockedSeconds": 0,
+      "barks": 1
+    },
+    "reply": {
+      "seconds": 3.283,
+      "lockedSeconds": 3.283,
+      "barks": 0
+    },
+    "threshold": {
+      "seconds": 1.783,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "board": {
+      "seconds": 3.117,
+      "lockedSeconds": 3.117,
+      "barks": 0
+    },
+    "voyage": {
+      "seconds": 6.367,
+      "lockedSeconds": 6.367,
+      "barks": 0
+    }
+  },
+  "barks": [
+    {
+      "at": 11.217,
+      "phase": "call",
+      "activity": "call",
+      "x": -3.25,
+      "z": 2.55
+    },
+    {
+      "at": 13.3,
+      "phase": "herd",
+      "activity": "herd",
+      "x": -3.25,
+      "z": 2.55
+    },
+    {
+      "at": 16.017,
+      "phase": "herd",
+      "activity": "herd",
+      "x": 1.5,
+      "z": 2.55
+    },
+    {
+      "at": 42.517,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 13.98,
+      "z": -13.09
+    },
+    {
+      "at": 44.367,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 44.833,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 48.617,
+      "phase": "port",
+      "activity": "Рупоры",
+      "x": 29.52,
+      "z": -14.45
+    },
+    {
+      "at": 50.967,
+      "phase": "port",
+      "activity": "Рупоры",
+      "x": 25.56,
+      "z": -14.45
+    },
+    {
+      "at": 52.483,
+      "phase": "port",
+      "activity": "Рупоры",
+      "x": 25.56,
+      "z": -14.45
+    },
+    {
+      "at": 63.283,
+      "phase": "port",
+      "activity": "Старая верфь",
+      "x": 12.45,
+      "z": 17.49
+    },
+    {
+      "at": 68.483,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 20.48,
+      "z": 16.15
+    },
+    {
+      "at": 71.267,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 22.36,
+      "z": 22.01
+    },
+    {
+      "at": 79.867,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 34.8,
+      "z": 17.4
+    },
+    {
+      "at": 81.45,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 36.81,
+      "z": 22.31
+    },
+    {
+      "at": 82.7,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 40.52,
+      "z": 22.62
+    },
+    {
+      "at": 98.833,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.13,
+      "z": -15.3
+    },
+    {
+      "at": 100.933,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.89,
+      "z": -15.31
+    },
+    {
+      "at": 108.217,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 38.01,
+      "z": -15.31
+    },
+    {
+      "at": 109.5,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.13,
+      "z": -15.31
+    },
+    {
+      "at": 111.6,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.89,
+      "z": -15.31
+    },
+    {
+      "at": 117.417,
+      "phase": "port",
+      "activity": "Паром",
+      "x": 42.43,
+      "z": 2.55
+    },
+    {
+      "at": 127.733,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 65.56,
+      "z": 2.55
+    },
+    {
+      "at": 130,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 60.69,
+      "z": 4.9
+    },
+    {
+      "at": 142.817,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 143,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 160.367,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -27,
+      "z": 2.55
+    }
+  ]
+}
+
+> vse-doma@0.11.0 route
+> node tools/route-11.mjs --tram
+
+{
+  "version": "0.11.0",
+  "stories": false,
+  "ridge": false,
+  "tram": true,
+  "feather": false,
+  "gaps": [
+    2.717,
+    132.8,
+    2.783,
+    22.6,
+    2.267,
+    12.817,
+    0.183
+  ],
+  "takeoverSeconds": 52.283,
+  "simulationSeconds": 221.383,
+  "lockedSeconds": 49.767,
+  "barkInputs": 32,
+  "movingHouses": 8,
+  "millAndBells": 8,
+  "gapKioskToBath": 158.183,
+  "knocksBeforeWin": [
+    {
+      "phase": "wake",
+      "at": 1.15
+    },
+    {
+      "phase": "wake",
+      "at": 1.583
+    },
+    {
+      "phase": "call",
+      "at": 10.883
+    },
+    {
+      "phase": "return",
+      "at": 11.317
+    },
+    {
+      "phase": "port",
+      "at": 52.85
+    },
+    {
+      "phase": "port",
+      "at": 53.283
+    },
+    {
+      "phase": "port",
+      "at": 141
+    },
+    {
+      "phase": "port",
+      "at": 141.433
+    },
+    {
+      "phase": "lookout",
+      "at": 196.467
+    },
+    {
+      "phase": "lookout",
+      "at": 196.9
+    },
+    {
+      "phase": "reply",
+      "at": 207.517
+    },
+    {
+      "phase": "reply",
+      "at": 207.933
+    }
+  ],
+  "phases": {
+    "wake": {
+      "seconds": 5.867,
+      "lockedSeconds": 5.867,
+      "barks": 0
+    },
+    "call": {
+      "seconds": 5.35,
+      "lockedSeconds": 0,
+      "barks": 1
+    },
+    "return": {
+      "seconds": 1.5,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "herd": {
+      "seconds": 7.85,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "signal": {
+      "seconds": 6.717,
+      "lockedSeconds": 6.717,
+      "barks": 0
+    },
+    "port": {
+      "seconds": 136.6,
+      "lockedSeconds": 0,
+      "barks": 24
+    },
+    "sail": {
+      "seconds": 7.617,
+      "lockedSeconds": 7.617,
+      "barks": 0
+    },
+    "rescue": {
+      "seconds": 6.533,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "sailhome": {
+      "seconds": 9.6,
+      "lockedSeconds": 9.6,
+      "barks": 0
+    },
+    "arrival": {
+      "seconds": 1.35,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "bath": {
+      "seconds": 4.967,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "lookout": {
+      "seconds": 4.117,
+      "lockedSeconds": 4.117,
+      "barks": 0
+    },
+    "back": {
+      "seconds": 3.083,
+      "lockedSeconds": 3.083,
+      "barks": 0
+    },
+    "homeward": {
+      "seconds": 5.683,
+      "lockedSeconds": 0,
+      "barks": 1
+    },
+    "reply": {
+      "seconds": 3.283,
+      "lockedSeconds": 3.283,
+      "barks": 0
+    },
+    "threshold": {
+      "seconds": 1.783,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "board": {
+      "seconds": 3.117,
+      "lockedSeconds": 3.117,
+      "barks": 0
+    },
+    "voyage": {
+      "seconds": 6.367,
+      "lockedSeconds": 6.367,
+      "barks": 0
+    }
+  },
+  "barks": [
+    {
+      "at": 11.217,
+      "phase": "call",
+      "activity": "call",
+      "x": -3.25,
+      "z": 2.55
+    },
+    {
+      "at": 13.3,
+      "phase": "herd",
+      "activity": "herd",
+      "x": -3.25,
+      "z": 2.55
+    },
+    {
+      "at": 16.017,
+      "phase": "herd",
+      "activity": "herd",
+      "x": 1.5,
+      "z": 2.55
+    },
+    {
+      "at": 38.683,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 13.98,
+      "z": -13.09
+    },
+    {
+      "at": 40.533,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 41,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 48.067,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 26,
+      "z": -25.8
+    },
+    {
+      "at": 56.6,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 14,
+      "z": -25.8
+    },
+    {
+      "at": 57.067,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 14.23,
+      "z": -25.8
+    },
+    {
+      "at": 65.4,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 42.5,
+      "z": -32.61
+    },
+    {
+      "at": 70.55,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 41,
+      "z": -25.8
+    },
+    {
+      "at": 75.333,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 26,
+      "z": -25.8
+    },
+    {
+      "at": 80.45,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 12.5,
+      "z": -30.87
+    },
+    {
+      "at": 84.45,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 12.5,
+      "z": -30.87
+    },
+    {
+      "at": 90.85,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 14,
+      "z": -25.8
+    },
+    {
+      "at": 110.783,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.09,
+      "z": -15.31
+    },
+    {
+      "at": 112.9,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.92,
+      "z": -15.31
+    },
+    {
+      "at": 120.2,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 37.96,
+      "z": -15.31
+    },
+    {
+      "at": 121.483,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.09,
+      "z": -15.31
+    },
+    {
+      "at": 123.6,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.92,
+      "z": -15.31
+    },
+    {
+      "at": 132.867,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 34.83,
+      "z": 17.42
+    },
+    {
+      "at": 134.433,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 36.79,
+      "z": 22.26
+    },
+    {
+      "at": 135.683,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 40.49,
+      "z": 22.62
+    },
+    {
+      "at": 143.617,
+      "phase": "port",
+      "activity": "Старая верфь",
+      "x": 12.45,
+      "z": 17.49
+    },
+    {
+      "at": 148.817,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 20.48,
+      "z": 16.15
+    },
+    {
+      "at": 151.6,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 22.36,
+      "z": 22.01
+    },
+    {
+      "at": 163.883,
+      "phase": "port",
+      "activity": "Паром",
+      "x": 42.41,
+      "z": 2.55
+    },
+    {
+      "at": 174.2,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 65.56,
+      "z": 2.55
+    },
+    {
+      "at": 176.467,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 60.69,
+      "z": 4.9
+    },
+    {
+      "at": 189.283,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 189.467,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 206.833,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -27,
+      "z": 2.55
+    }
+  ]
+}
+
+> vse-doma@0.11.0 route
+> node tools/route-11.mjs --stories --tram --flight
+
+{
+  "version": "0.11.0",
+  "stories": true,
+  "ridge": false,
+  "tram": true,
+  "feather": true,
+  "gaps": [
+    2.717,
+    151.367,
+    2.783,
+    33.433,
+    2.267,
+    12.817,
+    0.183
+  ],
+  "takeoverSeconds": 52.283,
+  "simulationSeconds": 262.4,
+  "lockedSeconds": 49.767,
+  "barkInputs": 40,
+  "movingHouses": 8,
+  "millAndBells": 8,
+  "gapKioskToBath": 187.583,
+  "knocksBeforeWin": [
+    {
+      "phase": "wake",
+      "at": 1.15
+    },
+    {
+      "phase": "wake",
+      "at": 1.583
+    },
+    {
+      "phase": "call",
+      "at": 16.583
+    },
+    {
+      "phase": "return",
+      "at": 17.017
+    },
+    {
+      "phase": "port",
+      "at": 58.55
+    },
+    {
+      "phase": "port",
+      "at": 58.983
+    },
+    {
+      "phase": "port",
+      "at": 165.267
+    },
+    {
+      "phase": "port",
+      "at": 165.7
+    },
+    {
+      "phase": "lookout",
+      "at": 231.567
+    },
+    {
+      "phase": "lookout",
+      "at": 232
+    },
+    {
+      "phase": "reply",
+      "at": 248.533
+    },
+    {
+      "phase": "reply",
+      "at": 248.95
+    }
+  ],
+  "phases": {
+    "wake": {
+      "seconds": 5.867,
+      "lockedSeconds": 5.867,
+      "barks": 0
+    },
+    "call": {
+      "seconds": 11.05,
+      "lockedSeconds": 0,
+      "barks": 3
+    },
+    "return": {
+      "seconds": 1.5,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "herd": {
+      "seconds": 7.85,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "signal": {
+      "seconds": 6.717,
+      "lockedSeconds": 6.717,
+      "barks": 0
+    },
+    "port": {
+      "seconds": 166,
+      "lockedSeconds": 0,
+      "barks": 27
+    },
+    "sail": {
+      "seconds": 7.617,
+      "lockedSeconds": 7.617,
+      "barks": 0
+    },
+    "rescue": {
+      "seconds": 6.533,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "sailhome": {
+      "seconds": 9.6,
+      "lockedSeconds": 9.6,
+      "barks": 0
+    },
+    "arrival": {
+      "seconds": 1.35,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "bath": {
+      "seconds": 4.967,
+      "lockedSeconds": 0,
+      "barks": 2
+    },
+    "lookout": {
+      "seconds": 4.117,
+      "lockedSeconds": 4.117,
+      "barks": 0
+    },
+    "back": {
+      "seconds": 3.083,
+      "lockedSeconds": 3.083,
+      "barks": 0
+    },
+    "homeward": {
+      "seconds": 11.6,
+      "lockedSeconds": 0,
+      "barks": 4
+    },
+    "reply": {
+      "seconds": 3.283,
+      "lockedSeconds": 3.283,
+      "barks": 0
+    },
+    "threshold": {
+      "seconds": 1.783,
+      "lockedSeconds": 0,
+      "barks": 0
+    },
+    "board": {
+      "seconds": 3.117,
+      "lockedSeconds": 3.117,
+      "barks": 0
+    },
+    "voyage": {
+      "seconds": 6.367,
+      "lockedSeconds": 6.367,
+      "barks": 0
+    }
+  },
+  "barks": [
+    {
+      "at": 9.383,
+      "phase": "call",
+      "activity": "call",
+      "x": -13.8,
+      "z": 0.73
+    },
+    {
+      "at": 14.233,
+      "phase": "call",
+      "activity": "call",
+      "x": -13.8,
+      "z": 2.55
+    },
+    {
+      "at": 16.917,
+      "phase": "call",
+      "activity": "call",
+      "x": -3.27,
+      "z": 2.55
+    },
+    {
+      "at": 19,
+      "phase": "herd",
+      "activity": "herd",
+      "x": -3.27,
+      "z": 2.55
+    },
+    {
+      "at": 21.717,
+      "phase": "herd",
+      "activity": "herd",
+      "x": 1.48,
+      "z": 2.55
+    },
+    {
+      "at": 44.383,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 13.98,
+      "z": -13.09
+    },
+    {
+      "at": 46.233,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 46.7,
+      "phase": "port",
+      "activity": "Ветряная коса",
+      "x": 19.99,
+      "z": -15.74
+    },
+    {
+      "at": 53.767,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 26,
+      "z": -25.8
+    },
+    {
+      "at": 62.3,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 14,
+      "z": -25.8
+    },
+    {
+      "at": 62.767,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 14.23,
+      "z": -25.8
+    },
+    {
+      "at": 71.1,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 42.5,
+      "z": -32.61
+    },
+    {
+      "at": 76.25,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 41,
+      "z": -25.8
+    },
+    {
+      "at": 81.033,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 26,
+      "z": -25.8
+    },
+    {
+      "at": 86.15,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 12.5,
+      "z": -30.87
+    },
+    {
+      "at": 90.15,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 12.5,
+      "z": -30.87
+    },
+    {
+      "at": 96.55,
+      "phase": "port",
+      "activity": "Последний рейс",
+      "x": 14,
+      "z": -25.8
+    },
+    {
+      "at": 116.483,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.09,
+      "z": -15.31
+    },
+    {
+      "at": 118.6,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.92,
+      "z": -15.31
+    },
+    {
+      "at": 125.9,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 37.96,
+      "z": -15.31
+    },
+    {
+      "at": 127.183,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 34.09,
+      "z": -15.31
+    },
+    {
+      "at": 129.3,
+      "phase": "port",
+      "activity": "Три колокола",
+      "x": 41.92,
+      "z": -15.31
+    },
+    {
+      "at": 138.567,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 34.83,
+      "z": 17.42
+    },
+    {
+      "at": 140.133,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 36.79,
+      "z": 22.26
+    },
+    {
+      "at": 141.383,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 40.49,
+      "z": 22.62
+    },
+    {
+      "at": 144.75,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 41.3,
+      "z": 18.55
+    },
+    {
+      "at": 148.067,
+      "phase": "port",
+      "activity": "Птичий остров",
+      "x": 50.8,
+      "z": 19.84
+    },
+    {
+      "at": 167.883,
+      "phase": "port",
+      "activity": "Старая верфь",
+      "x": 12.45,
+      "z": 17.49
+    },
+    {
+      "at": 173.083,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 20.48,
+      "z": 16.15
+    },
+    {
+      "at": 175.867,
+      "phase": "port",
+      "activity": "Сторожка",
+      "x": 22.36,
+      "z": 22.01
+    },
+    {
+      "at": 187.933,
+      "phase": "port",
+      "activity": "Красный парус",
+      "x": 7.24,
+      "z": 0.57
+    },
+    {
+      "at": 198.983,
+      "phase": "port",
+      "activity": "Паром",
+      "x": 42.39,
+      "z": 2.55
+    },
+    {
+      "at": 209.3,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 65.56,
+      "z": 2.55
+    },
+    {
+      "at": 211.567,
+      "phase": "rescue",
+      "activity": "rescue",
+      "x": 60.69,
+      "z": 4.9
+    },
+    {
+      "at": 224.383,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 224.567,
+      "phase": "bath",
+      "activity": "bath",
+      "x": 0,
+      "z": 2.55
+    },
+    {
+      "at": 237.417,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": 5.24,
+      "z": 0.75
+    },
+    {
+      "at": 241.883,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -9.56,
+      "z": 2.55
+    },
+    {
+      "at": 245.967,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -23.18,
+      "z": 2.55
+    },
+    {
+      "at": 247.85,
+      "phase": "homeward",
+      "activity": "homeward",
+      "x": -26.98,
+      "z": 2.55
+    }
+  ]
+}

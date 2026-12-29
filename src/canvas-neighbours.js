@@ -139,7 +139,13 @@ export function drawLocals(ctx, images, g, t, port) {
       ctx.translate(-girl.x, -y(girl.z));
       cast(0, girl, false, true);
       ctx.restore();
-    } else cast(0, girl, f.letter === 5 && g.time - f.mark > 1.46, girl.yaw < 0);
+    } else
+      cast(
+        0,
+        girl,
+        girl.point > 0.4 || (f.letter === 5 && g.time - f.mark > 1.46),
+        girl.yaw < 0 || girl.glance > 0.72,
+      );
     const lights = g.port.finished.filter(Boolean).length;
     const boots = lights < 2 ? steps.ground : steps.shelf;
     for (const side of [-1, 1]) {

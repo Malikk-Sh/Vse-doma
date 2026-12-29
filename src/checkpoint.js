@@ -93,7 +93,14 @@ function load(v) {
   }
   p.flight.won = p.finished[3] && v.feather === true;
   if (inPort && v.birdShore && v.tram?.at == null) {
-    Object.assign(g.dog, v.birdShore === 'point' && p.flight.won ? tip : { x: nodes[5].x, z: nodes[5].z });
+    Object.assign(
+      g.dog,
+      v.birdShore === 'bridge'
+        ? { x: 31.17, z: 19.55 }
+        : v.birdShore === 'point' && p.flight.won
+          ? tip
+          : { x: nodes[5].x, z: nodes[5].z },
+    );
     restoreDrawing(g, v.drawing);
   }
   restoreTram(g, v.tram);
@@ -191,10 +198,12 @@ export function checkpoints(
       const tram = tramMark(g);
       const f = g.port.flight;
       const birdShore =
-        g.phase === 'port' && sector(g.dog) === 5 && g.dog.x > 31.28 && g.dog.z > 14.5
-          ? f.won && g.dog.x > 49
-            ? 'point'
-            : 'nest'
+        g.phase === 'port' && sector(g.dog) === 5 && g.dog.x >= 30.9 && g.dog.z > 14.4
+          ? g.dog.x < 32
+            ? 'bridge'
+            : f.won && g.dog.x > 49
+              ? 'point'
+              : 'nest'
           : null;
       const flock = g.port.finished[3]
         ? []
@@ -208,6 +217,9 @@ export function checkpoints(
         birdShore,
         flock.join(''),
         Math.floor(f.path.length / 4),
+        f.phase === 'drawing' && (g.dog.speed < 0.22 || Math.hypot(g.dog.x - tip.x, g.dog.z - tip.z) < 1.53)
+          ? [Math.round(g.dog.x * 3), Math.round(g.dog.z * 3)]
+          : null,
         f.phase === 'drawing' && Math.hypot(g.dog.x - tip.x, g.dog.z - tip.z) < 1.53,
         tram?.story,
         tram?.at,

@@ -1,6 +1,6 @@
 // The island is a continuous piece of land with two arms around an inlet.
 // Path radii are for the centre of the dog. The mesh adds a dry lip beyond.
-import { clearance, spits } from './shore.js';
+import { clearance, spits, beachObstacle } from './shore.js';
 import { smooth } from './motion.js';
 import { mix } from './math.js';
 
@@ -24,9 +24,9 @@ const shoal = spits.find((s) => s.name === 'Птичья отмель');
 export const islandPaths = [northPath, southPath, shoal.path];
 export const colony = (x, z) => x > 30.8 && x < 53.7 && z > 13.82 && z < 30.51;
 export function islandEdge(x, z) {
-  const u = Math.abs(x - 38) - 5.21,
-    v = Math.abs(z - 19.55) - 3.91;
-  const centre = Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(0, Math.max(u, v)) - 0.92;
+  const u = Math.abs(x - 38) - 5.89,
+    v = Math.abs(z - 19.55) - 4.59;
+  const centre = Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(0, Math.max(u, v)) - 0.24;
   return Math.min(centre, clearance(islandPaths, x, z));
 }
 export function islandHeight(x, z) {
@@ -45,7 +45,8 @@ export function tipClear(x, z) {
 export const sleepSpot = (i) =>
   i === 1 ? { x: nest.x + 0.752, z: nest.z + 0.468 } : { x: nest.x - 1.67 + i * 1.644, z: nest.z + 0.639 };
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const flyingZone = (d) => d.x >= 37.1 && d.z >= 14.4 && d.z <= 25.38 && colony(d.x, d.z);
+// End the lesson only at a bridge. Retain the full crescent beach.
+const flyingZone = ({ x, z }) => colony(x, z) && tipClear(x, z) && !beachObstacle(x, z);
 const home = sleepSpot(2);
 export const flightState = () => ({
   phase: 'rest',
@@ -71,7 +72,7 @@ export function lessonHint(g) {
     d = g.dog;
   if (f.phase === 'soaring' || f.phase === 'perch' || f.phase === 'return') {
     if (near(d, tip) > 4.4) return null;
-    return f.phase === 'perch' ? 'Полетел!' : '';
+    return f.phase === 'soaring' && f.age < 1.65 ? 'Полетел!' : '';
   }
   if (f.phase === 'drawing') {
     if (near(d, tip) <= 1.53) return 'Гавкни — позови малыша';
@@ -83,17 +84,23 @@ export function lessonHint(g) {
     return 'К белому перу →';
   }
   if (g.port.toast > 1.45) return null;
-  if (near(d, nest) <= 2.65) return f.won ? 'Ещё полёт? Гавкни у гнезда' : 'Гавкни — научи малыша летать';
+  if (d.x < 44.1 && near(d, nest) <= 2.65)
+    return f.won ? 'Ещё полёт? Гавкни у гнезда' : 'Гавкни — научи малыша летать';
   return null;
 }
 export function islandHint(g) {
   const d = g.dog;
   if (!['port', 'walk'].includes(g.phase) || d.x < 44.1 || d.z < 14 || d.z > 24.4 || g.port.toast > 0)
     return null;
-  if (d.x >= 49.61 && Math.abs(d.z - 19.9) < 1.17) return 'К гнезду вокруг лагуны ↖';
-  if (d.x > 49.95 && d.z > 21.01) return 'К нижней тропе ↙';
-  if (d.x > 50.04 && d.z < 18.73) return 'По гребню к гнезду ↖';
-  return d.z > 20 ? '← По нижней тропе к гнезду' : '← К гнезду';
+  // Aim for the next shoulder, keeping the diagonal off the inner waterline.
+  const low = d.z > 20;
+  const z = low ? (d.x > 48 ? 22.82 : 23.2) : d.x > 49 ? 17.12 : 16.56;
+  const dz = z - d.z;
+  const vertical =
+    Math.abs(dz) > 0.48 &&
+    ((d.x < 49.87 && d.z > 18 && d.z < 22) || (d.x - Math.abs(dz) < 48.58 && d.x > 49));
+  const arrow = Math.abs(dz) < 0.48 ? '←' : dz > 0 ? (vertical ? '↓' : '↙') : vertical ? '↑' : '↖';
+  return arrow + (low ? ' По нижней тропе к гнезду' : ' По гребню к гнезду');
 }
 function record(f, d, force = false) {
   const a = f.path.at(-1),
@@ -285,8 +292,10 @@ export function flightMark(g) {
   const f = g.port.flight;
   if (g.phase !== 'port' || !g.port.finished[3] || !['drawing', 'soaring'].includes(f.phase)) return;
   const path = f.path.map((q) => [q.x, q.z]);
-  if (f.phase === 'drawing' && near(g.dog, f.path.at(-1)) > 0.01 && path.length < 96)
+  if (f.phase === 'drawing' && near(g.dog, f.path.at(-1)) > 0.01) {
+    if (path.length === 96) path.splice(-2, 1);
     path.push([g.dog.x, g.dog.z]);
+  }
   return path;
 }
 export function restoreDrawing(g, data) {

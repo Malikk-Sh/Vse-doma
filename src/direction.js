@@ -381,8 +381,9 @@ export function eastCamera(g, aspect, base) {
   const outskirts = Math.min(
     ...nodes.slice(1).map((n) => Math.max(Math.abs(d.x - n.x) - 5.68, Math.abs(d.z - n.z) - 4.21)),
   );
-  if (outskirts > 0.2 && (d.z > 23.9 || d.x < 10.65 || d.x > 44.1 || (d.x > 24 && d.x < 36 && d.z > 5.3))) {
-    const strength = smooth((outskirts - 0.19) / 2.41);
+  if (outskirts > 0.19) {
+    const outside = Math.max(d.z - 23.9, 10.65 - d.x, d.x - 44.1, Math.min(d.x - 24, 36 - d.x, d.z - 5.3));
+    const strength = smooth((outskirts - 0.19) / 2.41) * smooth((outside + 1.6) / 3.2);
     normal.x = mix(normal.x, d.x, strength);
     normal.z = mix(normal.z, d.z - 0.49, strength);
   }
@@ -532,7 +533,8 @@ export function eastCamera(g, aspect, base) {
         frame(mix(d.x, 7.29, 0.43), 0.847, 0.51, 0.253 + 0.106 * tall, -0.19, 5.6 - 0.99 * tall, 4.23),
         inspect,
       );
-    const launch = f.letter === 5 ? 1 - smooth((g.time - f.mark - 2.23) / 1.17) : 0;
+    const launch =
+      f.letter === 5 ? smooth((g.time - f.mark) / 0.36) * (1 - smooth((g.time - f.mark - 2.23) / 1.17)) : 0;
     const near = smooth((4.95 - Math.hypot(d.x - 22, d.z - 0.92)) / 2.82);
     if (near)
       blendShots(

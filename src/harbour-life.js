@@ -134,6 +134,7 @@ export function villager(parent, role) {
       torso.position.set(0, 0.664 * (p.knee - Math.cos(p.bend)), -0.664 * Math.sin(p.bend));
       body.position.y = p.bob;
       head.position.y = 1.479 + p.bob;
+      head.rotation.y = -1.42 * p.glance;
       head.rotation.x = 0.216 + 0.112 * p.reach - 0.252 * release;
       for (const [i, s] of sides.entries()) {
         const foot = shoes[i],
@@ -141,7 +142,7 @@ export function villager(parent, role) {
         foot.scale.y = p.knee;
         foot.position.y = 0.664 * p.knee;
         a.position.y = 1.228 + p.bob;
-        if (!i || !release) a.rotation.set(p.arm, 0, -0.098 * s);
+        if (!i || !release) a.rotation.set(p.arm - i * p.point * 0.57, 0, -0.098 * s + i * p.point * 0.32);
         else
           a.rotation.set(
             mix(p.arm, -1.88, release),
