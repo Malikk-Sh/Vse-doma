@@ -1,3 +1,4 @@
+import { colony, islandEdge } from '../rookery.js';
 import { eastern, cloth } from '../shore.js';
 import { footing } from '../terrain.js';
 import { smooth } from '../motion.js';
@@ -198,6 +199,23 @@ export function mixer(files, browser) {
     play('board', power * 1.28, pan, 0.74, { delay: 0.46, length: 0.23, lowpass: cutoff });
   }
 
+  // A soft rush of air with two pressure peaks. Generate only once,
+  // on the first flight. Use the same bus and mute controls as the calls.
+  function wing() {
+    if (samples.wing || !context.createBuffer) return;
+    const voice = context.createBuffer(1, Math.floor(context.sampleRate * 0.159), context.sampleRate);
+    const data = voice.getChannelData(0);
+    let seed = 903;
+    for (let i = 0; i < data.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const t = i / data.length;
+      data[i] =
+        (seed / 2147483648 - 1) *
+        (Math.exp(-((t - 0.32) ** 2) / 0.018) + 0.35 * Math.exp(-((t - 0.7) ** 2) / 0.009)) *
+        Math.sin(Math.PI * t);
+    }
+    samples.wing = voice;
+  }
   function event(e, g) {
     if (!context || paused) return;
     begin(g);
@@ -205,7 +223,24 @@ export function mixer(files, browser) {
       dz = e.z - g.dog.z;
     const pan = dx / 8;
     const far = Math.min(1, 6 / Math.max(1, Math.hypot(dx, dz)));
-    if (e.type === 'listen') {
+    if (e.type === 'fledge') {
+      lastGull = g.time;
+      if (e.call === 'wing' || e.call === 'push') {
+        wing();
+        play('wing', far * 0.142, pan, e.call === 'push' ? 0.76 : 1, { lowpass: 1870 });
+        if (e.call === 'push') duckUntil = g.time + 2.76;
+      } else if (e.call === 'mum') {
+        play('gull', 0.23 * far, pan, 0.973, { length: 0.63, lowpass: 2950 });
+      } else {
+        const greeting = e.call === 'invite';
+        play('gull', far * (greeting ? 0.218 : 0.167), pan, greeting ? 1.38 : 1.55, {
+          delay: greeting ? 0.25 : 0.12,
+          length: 0.399,
+          lowpass: 4310,
+        });
+        if (!greeting) play('board', 0.079 * far, pan, 1.58, { length: 0.112, lowpass: 992 });
+      }
+    } else if (e.type === 'listen') {
       duckUntil = g.time + 0.96;
     } else if (e.type === 'boots') {
       play('board', 0.136 * far, pan, 0.86, { length: 0.186 });
@@ -300,16 +335,18 @@ export function mixer(files, browser) {
       const home = g.phase === 'homeward';
       const timber = home && bridges.some((b) => dog.x > b.left && dog.x < b.right);
       const stepRate = heel++ % 2 ? 1.182 : 1.066;
+      const sand = port && colony(dog.x, dog.z) && islandEdge(dog.x, dog.z) <= 0.23;
       const earth =
-        port &&
-        dog.x < 22.5 &&
-        dog.x > -11.5 &&
-        dog.z > -13.74 &&
-        dog.z < 7.5 &&
-        !(dog.z > 1 && dog.x > -3.6 && dog.x < 1.53);
+        sand ||
+        (port &&
+          dog.x < 22.5 &&
+          dog.x > -11.5 &&
+          dog.z > -13.74 &&
+          dog.z < 7.5 &&
+          !(dog.z > 1 && dog.x > -3.6 && dog.x < 1.53));
       if (earth) play('board', 0.136, 0, stepRate * 1.23, { lowpass: 1320, length: 0.117 });
       else play('board', 0.188 + 0.035 * Math.abs(climb), 0, stepRate - 0.085 * climb);
-      if (port && pitch > 0.19 && g.time - lastRamp > 2.42) {
+      if (port && !sand && pitch > 0.19 && g.time - lastRamp > 2.42) {
         play('creak', 0.128, 0.13 * climb, 0.87 + 0.11 * climb, { offset: 0.14, length: 0.59 });
         lastRamp = g.time;
       }

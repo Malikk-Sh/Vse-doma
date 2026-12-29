@@ -431,19 +431,6 @@ function districtProps(root) {
       0.093 * Math.cos(i);
   for (let i = 0; i < 4; i++)
     ring(yard, i % 2 ? teal : bread, 2.45, 0.121 + i * 0.115, 4.837, 0.412, 0.067).rotation.x = Math.PI / 2;
-  const birds = make(38);
-  birds.position.z = 19.55;
-  for (let i = 0; i < 42; i++) {
-    const a = i * 2.402,
-      x = Math.cos(a) * 5.611,
-      z = Math.sin(a) * 4.651;
-    if (z < -2 && Math.abs(x) < 2.5) continue;
-    const stone = ell(birds, i % 3 ? 0xffebb2 : 0xb67358, x, 0.046, z, 0.257, 0.081, 0.163);
-    stone.rotation.y = i;
-    if (i % 4 === 0 && z < -1.65)
-      for (let k = -1; k <= 1; k++)
-        cyl(birds, pea, x + 0.085 * k, 0.191, z, 0.012, 0.057, 0.566, 5).rotation.z = -0.39 * k;
-  }
   const bath = make(61);
   for (const s of sides)
     for (let n = 0; n < 3; n++)

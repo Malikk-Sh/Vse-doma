@@ -1,3 +1,5 @@
+import { chickPose } from './rookery.js';
+import { deck } from './terrain.js';
 import { replyLight } from './lookout.js';
 
 // Two square overscans plus only the rectangle around the moving watch house.
@@ -67,15 +69,17 @@ export function panorama(ctx, images, g, w, h, t, job, lens) {
     for (const [i, b] of p.chicks.entries()) {
       // A rescued chick may be following Buksir on the high road.
       if (b.z < 13) continue;
-      const pos = projection(lens, b.x, 0.165 * Math.max(0, Math.sin(t * 3.58 + i * 2.17)), b.z);
+      const pos = projection(lens, b.x, deck(b.x, b.z) + chickPose(g, i, t).hop, b.z);
       const size = (p.finished[3] ? 5.86 : 6.86) * pos.factor;
       ctx.drawImage(images.props, 768, 384, 384, 384, pos.x - size / 2, pos.y - size / 2, size, size);
     }
   }
   const beat = replyLight(g, job);
-  const lamp = yard ? projection(lens, 11.831, 5.49, 15.48) : projection(lens, 42, 1.02, 16.41);
+  const lamp = yard
+    ? projection(lens, 11.831, 5.49, 15.48)
+    : projection(lens, 42, deck(42, 16.95) + 1.02, 16.41);
   if (!yard) {
-    const pos = projection(lens, 42, 0.42 + beat * 0.48, 16.95);
+    const pos = projection(lens, 42, deck(42, 16.95) + 0.42 + beat * 0.48, 16.95);
     const size = 6.86 * pos.factor;
     ctx.drawImage(images.props, 384, 384, 384, 384, pos.x - size / 2, pos.y - size / 2, size, size);
   }

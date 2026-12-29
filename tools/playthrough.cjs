@@ -11,18 +11,21 @@ const assert = require('node:assert/strict');
     args: ['--disable-webgl'],
   });
   try {
-    for (const [stories, ridge, tram] of [
+    for (const [stories, ridge, tram, flight] of [
       [false, false],
       [true, false],
       [false, true],
       [false, false, true],
+      [true, false, true, true],
     ]) {
+      if (process.argv.includes('--flight') && !flight) continue;
       const tape = JSON.parse(
         execFileSync(process.execPath, [
-          'tools/route-10.mjs',
+          'tools/route-11.mjs',
           '--tape',
           ...(stories ? ['--stories'] : []),
           ...(ridge ? ['--ridge'] : []),
+          ...(flight ? ['--flight'] : []),
           ...(tram ? ['--tram'] : []),
         ]),
       );
@@ -33,7 +36,7 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', (err) => errors.push(err.message));
       const url = 'http://localhost/offline.html';
-      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-10.html' }));
+      await page.route(url, (route) => route.fulfill({ path: 'offline/Vse-doma-11.html' }));
       page.on('request', (req) => {
         if (req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
       });
@@ -59,7 +62,7 @@ const assert = require('node:assert/strict');
         { polling: 100 },
       );
       const finish = await page.evaluate(
-        ({ tape, ridge, tram }) => {
+        ({ tape, ridge, tram, flight }) => {
           const get = (id) => document.getElementById(id);
           get('start').click();
           const point = (type, x = 0, z = 0) => {
@@ -74,6 +77,7 @@ const assert = require('node:assert/strict');
               }),
             );
           };
+          let fledged = false;
           let drag = false,
             ticket = false;
           let pinned = false,
@@ -101,6 +105,7 @@ const assert = require('node:assert/strict');
               count++;
             }
             window.advance(count);
+            if (flight) fledged ||= get('tip').textContent === 'Полетел!';
             if (tram) ticket ||= !get('stub').hidden;
             if (ridge) {
               pinned ||= !!get('course').getAttribute('d');
@@ -110,14 +115,15 @@ const assert = require('node:assert/strict');
             i += count;
           }
           for (let i = 0; i < 60; i++) window.advance(5);
+          if (flight && !fledged) throw Error('Chick did not land');
           if (tram && !ticket) throw Error('Missed the ticket');
           if (ridge && !(pinned && dock && nest)) throw Error('A ridge choice never reached the screen');
           return [document.body.className, get('tip').textContent, get('count').textContent];
         },
-        { tape, ridge, tram },
+        { tape, ridge, tram, flight },
       );
       console.log(
-        stories ? 'Side stories' : ridge ? 'Ridge' : tram ? 'Tram' : 'Direct',
+        flight ? 'First flight' : stories ? 'Side stories' : ridge ? 'Ridge' : tram ? 'Tram' : 'Direct',
         tape.length,
         finish,
         errors,

@@ -566,7 +566,7 @@ export function makeBaker(scene) {
   };
 }
 
-export function gull(scene, chef = false) {
+export function gull(scene, chef = false, young = false) {
   const root = group(scene),
     bob = group(root);
   root.scale.setScalar(0.715);
@@ -577,6 +577,12 @@ export function gull(scene, chef = false) {
     cyl(bob, milk, 0, 0.728, 0.213, 0.185, 0.166, 0.22);
     for (let i = -1; i < 2; i++)
       ell(bob, 0xffffff, 0.131 * i, 0.855 - Math.abs(i) * 0.033, 0.21, 0.265, 0.255, 0.353);
+  }
+  if (young) {
+    cyl(bob, 0x126e7a, 0, 0.367, 0.145, 0.215, 0.246, 0.089, 12);
+    for (const s of [-1, 1])
+      box(bob, 0x1b8c89, s * 0.059, 0.321, -0.265, 0.093, 0.041, 0.333).rotation.y = -s * 0.195;
+    ell(bob, milk, 0, 0.677, 0.13, 0.087, 0.147, 0.162).rotation.x = 0.64;
   }
   const wings = [];
   for (const s of [-1, 1]) {
@@ -590,8 +596,12 @@ export function gull(scene, chef = false) {
   bake(bob);
   return {
     root,
-    flap(t, flying) {
-      wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (flying ? Math.sin(t * 14) * 0.79 : -1.22)));
+    flap(t, flying, glide = 0) {
+      wings.forEach((w, i) => {
+        if (young) w.scale.x = 1 + 0.396 * glide;
+        w.rotation.z =
+          (i ? 1 : -1) * (flying ? Math.sin(t * 14) * (0.79 - 0.438 * glide) + 0.215 * glide : -1.22);
+      });
     },
   };
 }

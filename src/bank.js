@@ -239,7 +239,7 @@ function inlet(x, z) {
 // Clip each triangle at the shoreline, sharing intersections between
 // neighbours. The top stays on the walking surface. Only the cut edges
 // extend down to the sea bed, so a missing corner can't make a green spike.
-function shoreline(p, left, top, dx, dz, nx, nz, sample, bottom = -1.42) {
+export function shoreline(p, left, top, dx, dz, nx, nz, sample, bottom = -1.42) {
   const geo = new T.BufferGeometry(),
     pts = [],
     rgb = [],

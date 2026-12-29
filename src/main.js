@@ -1,3 +1,4 @@
+import { northPath, southPath } from './rookery.js';
 import { upper, lower, cut, spits, MARKET, eastern } from './shore.js';
 import { ticket } from './ticket.js';
 import { guidance } from './guidance.js';
@@ -10,7 +11,7 @@ import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
 import { graphics } from './graphics.js';
 import { initSettings } from './settings.js';
-import { checkpoints, tramVisit, marketVisit } from './checkpoint.js';
+import { checkpoints, tramVisit, marketVisit, birdVisit } from './checkpoint.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,12 +19,21 @@ const sound = audioBank();
 const sky = weather($('weather'));
 const entrance = new URLSearchParams(location.search).get('start');
 const visit = entrance === 'tram',
-  market = entrance === 'market';
-const saves = visit
-  ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride')
-  : market
-    ? checkpoints(() => window.sessionStorage, null, 'vse-doma/shore-visit')
-    : checkpoints();
+  market = entrance === 'market',
+  birds = entrance === 'birds';
+const saves = birds
+  ? checkpoints(() => window.sessionStorage, null, 'vse-doma/first-flight')
+  : visit
+    ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride')
+    : market
+      ? checkpoints(() => window.sessionStorage, null, 'vse-doma/shore-visit')
+      : checkpoints();
+if (birds) {
+  $('start').lastChild.textContent = 'На Птичий остров';
+  $('restartPrompt').querySelector('p').textContent =
+    'Вернуться к птенцам? Сохранение основной игры останется на месте.';
+  $('confirmReset').textContent = 'На остров';
+}
 if (market) {
   $('start').lastChild.textContent = 'На рынок';
   $('restartPrompt').querySelector('p').textContent =
@@ -91,6 +101,8 @@ const toNode = (i) => [nodes[i].x, nodes[i].z];
 const coasts = [
   lower,
   upper,
+  [toNode(5), ...northPath],
+  [toNode(5), ...southPath],
   cut,
   [1, 2, 3, 6, 5, 4, 1, 6].map(toNode),
   [
@@ -208,7 +220,8 @@ function start(e, fresh = false) {
   sound.enable();
   resetInput();
   game =
-    (!fresh && title && saves.restore()) || (visit ? tramVisit() : market ? marketVisit() : new Harbour());
+    (!fresh && title && saves.restore()) ||
+    (birds ? birdVisit() : visit ? tramVisit() : market ? marketVisit() : new Harbour());
   if (fresh) saves.clear();
   game.keyboard = e?.type === 'keydown';
   lag = 0;
@@ -378,6 +391,18 @@ function frame(now) {
     sound.update(game);
     game.events.length = 0;
     let message = zoom === 1 ? guide(game) : '';
+    if (
+      birds &&
+      game.phase === 'port' &&
+      !game.port.chicks.some((c) => c.found) &&
+      game.dog.x > 29 &&
+      game.dog.z > 14
+    ) {
+      if (message.startsWith('Подбеги к птенцу'))
+        message = game.keyboard ? 'Стрелками подбеги к птенцу' : 'Веди пальцем к птенцу';
+      if (message.startsWith('Гавкни у птенца'))
+        message = game.keyboard ? 'Пробел — позови птенца' : 'Коснись экрана — позови птенца';
+    }
     if (visit && game.phase === 'port' && game.port.tram.story === 'waiting' && game.port.tram.stop === 1) {
       if (message === 'К трамваю  ↑')
         message = game.keyboard ? 'Стрелкой вверх — к трамваю' : 'Веди пальцем вверх к трамваю';

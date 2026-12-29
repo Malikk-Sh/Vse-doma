@@ -1,0 +1,17 @@
+{
+  "roads": {
+    "samples": 2964,
+    "blocked": 0,
+    "failures": {}
+  },
+  "beaches": {
+    "samples": 1608,
+    "blocked": 0,
+    "failures": {}
+  },
+  "birds": {
+    "samples": 684,
+    "blocked": 0,
+    "failures": {}
+  }
+}

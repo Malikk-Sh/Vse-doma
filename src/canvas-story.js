@@ -100,6 +100,22 @@ export function paintScene(ctx, images, g, photo, width, height) {
     ctx.fillStyle = '#ffebc1';
     ctx.fillRect(u, v - 11, 9, 2.7);
   }
+  if (name === 'room' && g.port.flight.won) {
+    ctx.save();
+    ctx.translate(560, 183);
+    ctx.rotate(-0.29);
+    for (const s of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const w = [4, 6, 7, 6, 5, 3][i];
+        ctx.fillStyle = i > 3 ? '#424e6b' : '#fff1d2';
+        ctx.beginPath();
+        ctx.ellipse(s * w * 0.83, 18 - 9 * i, w * 0.74, 11.6, s * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    ctx.fillStyle = '#ffc444';
+    ctx.fillRect(-1, -33, 2, 70);
+    ctx.restore();
+  }
   if (name === 'room' && g.port.tram.story === 'safe') {
     ctx.save();
     ctx.translate(629, 238);

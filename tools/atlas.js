@@ -207,7 +207,7 @@ window.paintProps = () => {
   scene.children.forEach((o) => (o.visible = !!o.isLight));
   const sheet = document.createElement('canvas');
   sheet.width = 1152;
-  sheet.height = 3840;
+  sheet.height = 4032;
   const ctx = sheet.getContext('2d');
   function snap(i, obj, posed = false) {
     const item = obj.clone();
@@ -278,6 +278,20 @@ window.paintProps = () => {
   snap(27, rig.flag);
   snap(28, rig.plank);
   snap(29, rig.answer);
+  // One strip of the youngest bird. The same model and wing joints
+  // as in WebGL, without a second texture request.
+  const young = rig.flock[2];
+  setCam(192, 192, 109, 91);
+  for (const [i, yaw] of [0, 1.08, 1.02, 1.02, 1.02, 1.02].entries()) {
+    young.flap(i < 2 ? 0 : ((i - 3.5) * 0.98) / 14, i >= 2, i >= 2 ? 1 : 0);
+    const model = young.root.clone();
+    model.position.set(0, 0, 0);
+    model.rotation.set(0, yaw, 0);
+    scene.add(model);
+    renderer.render(scene, camera);
+    ctx.drawImage(canvas, i * 192, 3840);
+    scene.remove(model);
+  }
   scene.children.forEach((o, i) => (o.visible = saved[i]));
   scene.background = bg;
   scene.fog = fog;

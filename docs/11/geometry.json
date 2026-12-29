@@ -1,0 +1,58 @@
+{
+  "poses": 864,
+  "top": 0.7423351040415822,
+  "gap": 0.07066489595841774,
+  "bytes": 36073144,
+  "vertices": 748148,
+  "triangles": 529702,
+  "shots": {
+    "fork": {
+      "triangles": 179244,
+      "calls": 119
+    },
+    "garden": {
+      "triangles": 207664,
+      "calls": 106
+    },
+    "shed": {
+      "triangles": 140290,
+      "calls": 94
+    },
+    "village": {
+      "triangles": 184916,
+      "calls": 110
+    },
+    "ramp": {
+      "triangles": 206542,
+      "calls": 117
+    },
+    "ridge": {
+      "triangles": 188138,
+      "calls": 93
+    },
+    "descent": {
+      "triangles": 227846,
+      "calls": 93
+    },
+    "tram": {
+      "triangles": 150068,
+      "calls": 71
+    },
+    "depot": {
+      "triangles": 68710,
+      "calls": 65
+    },
+    "kitchen": {
+      "triangles": 95520,
+      "calls": 71
+    },
+    "nest": {
+      "triangles": 208638,
+      "calls": 87
+    },
+    "point": {
+      "triangles": 185608,
+      "calls": 77
+    }
+  }
+}

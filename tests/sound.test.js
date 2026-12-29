@@ -449,3 +449,46 @@ test('Climbing quiets the surf without a new stream. Reversing adds no creak spa
     assert.equal(starts('port').length, 1);
   }
 });
+
+test('First flight reuses a short wind buffer and respects stereo, mute and pause', async () => {
+  for (const mono of [true, false]) {
+    const { game, bank, sources, browser, starts, cue } = audio({ mono, start: false });
+    const data = [];
+    const prototype = browser.AudioContext.prototype;
+    prototype.sampleRate = 44100;
+    prototype.createBuffer = (channels, count) => {
+      assert.equal(channels, 1);
+      const samples = new Float32Array(count);
+      data.push(samples);
+      return { getChannelData: () => samples };
+    };
+    bank.enable();
+    await cue('port', 4);
+    Object.assign(game.dog, { x: 50, z: 20 });
+    const call = (call, x) => bank.event({ type: 'fledge', x, z: 19, call }, game);
+    const wings = () => sources.filter((s) => typeof s.buffer?.getChannelData === 'function');
+    call('invite', 43);
+    call('push', 43);
+    call('wing', 48);
+    assert.equal(wings().length, 2);
+    assert.equal(data.length, 1);
+    assert.ok(data[0].length < 0.16 * prototype.sampleRate);
+    assert.ok(data[0].some((v) => v > 0.34));
+    assert.equal(
+      data[0].every((v) => Math.abs(v) <= 1),
+      true,
+    );
+    if (!mono)
+      assert.ok(wings()[0].output.output.output.pan.value < wings()[1].output.output.output.pan.value);
+    bank.toggle();
+    call('wing', 49);
+    bank.toggle();
+    bank.pause(true);
+    call('wing', 50);
+    bank.pause(false);
+    assert.equal(wings().length, 2);
+    call('land', 50);
+    call('mum', 42);
+    assert.ok(starts('gull').at(-2).playbackRate.value > starts('gull').at(-1).playbackRate.value);
+  }
+});

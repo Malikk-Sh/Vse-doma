@@ -80,7 +80,7 @@ const js = buildSync({
     const gap=cord.sag-cord.radius-top;
     if(gap<.035)throw Error("Rope intersects moving dog, gap "+gap);
     const shots={};
-    for(const [name,x,z] of [['fork',-14,2.55],['garden',-4,-10],['shed',7.4,1.1],['village',17,2.55],['ramp',17,-5.95],['ridge',27.5,-14.45],['descent',38,-6],['tram',27.5,-25.8],['depot',42.5,-32.6],['kitchen',12.5,-31.1]]){
+    for(const [name,x,z] of [['fork',-14,2.55],['garden',-4,-10],['shed',7.4,1.1],['village',17,2.55],['ramp',17,-5.95],['ridge',27.5,-14.45],['descent',38,-6],['tram',27.5,-25.8],['depot',42.5,-32.6],['kitchen',12.5,-31.1],['nest',41.3,18.55],['point',50.81,19.88]]){
       Object.assign(g.dog,{x,z});
       g.port.descent=name==='descent'?1:0;
       if (z<-26) {g.port.tram.stop=x<27?0:2;g.port.tram.x=x;}

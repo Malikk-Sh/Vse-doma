@@ -1,3 +1,5 @@
+import { chickPose, islandEdge } from './rookery.js';
+import { youngGull, windAndTracks } from './canvas-rookery.js';
 import { lanes, patch } from './lanes.js';
 import { cord } from './passage.js';
 import { MARKET, crouch, eastern } from './shore.js';
@@ -386,17 +388,16 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     draw(2, x, y(z, pose.y), -pose.roll);
     if (pose.line && box.age < 1.16) flash(x, y(z, pose.y + 1.62), 1.35);
   }
-  draw(4, nest.x, y(nest.z, 0.427), 0.095 * Math.cos(t * 2.14));
-  p.chicks.forEach((b, i) => {
-    const bounce = Math.max(0, Math.sin(t * (b.walk ? 12 : 3.58) + i * 2.17));
-    const ground = deck(b.x, b.z);
-    ring(b.x, y(b.z, ground), 0.378, 0.56, '#40192469', true);
-    draw(
-      5,
-      b.x,
-      y(b.z, ground + bounce * (b.walk ? 0.323 : 0.16) + chickHop(g, b, i)),
-      0.137 * Math.cos(t * 6 + i),
-    );
+  windAndTracks(ctx, g, t, y, flash);
+  draw(4, nest.x, y(nest.z, deck(nest.x, nest.z) + 0.427), 0.095 * Math.cos(t * 2.14));
+  p.chicks.forEach((c, i) => {
+    const b = chickPose(g, i, t),
+      ground = deck(b.x, b.z);
+    const v = y(b.z, (b.y ?? ground) + b.hop + chickHop(g, c, i));
+    if (b.y == null || islandEdge(b.x, b.z) < 0.47)
+      ring(b.x, y(b.z, ground), 0.336 - (b.arc || 0) * 0.11, 0.56, '#40192469', true);
+    if (i === 2) youngGull(ctx, images.props, b.x, v, b, t);
+    else draw(5, b.x, v, 0.137 * Math.cos(t * 6 + i));
   });
   for (const [i, done] of p.finished.entries()) if (done) flash(40.519 + 0.874 * i, y(Z - 2.38, 3.219), 1.02);
   if (g.phase === 'port' && p.finished.every(Boolean)) flash(mooring.x, y(Z - 1.21, 1.3), 1.639);

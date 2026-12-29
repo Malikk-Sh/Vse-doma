@@ -10,7 +10,9 @@ const view = readFileSync('src/view.js', 'utf8');
 const selector = 'return { render, onEvent, dispose };';
 assert.ok(view.includes(selector), 'Update the diagnostic when the view interface changes');
 
-function trace(beaches) {
+function trace(mode) {
+  const beaches = mode === 'beaches',
+    birds = mode === 'birds';
   const canvas = document.body.appendChild(document.createElement('canvas'));
   document.body.style.margin = '0';
   const rig = createView(canvas);
@@ -69,7 +71,20 @@ function trace(beaches) {
     canvas.style.height = h + 'px';
     const paths = beaches
       ? Object.fromEntries(spits.map((q) => [q.name, q.path]))
-      : { upper, lower, cut, ...alleys };
+      : birds
+        ? {
+            ridge: northPath,
+            lagoon: southPath,
+            nest: [
+              [31.18, 19.55],
+              [34.8, 17.4],
+              [36.8, 22.29],
+              [40.5, 22.62],
+              [41.44, 18.45],
+              [43.4, 18.42],
+            ],
+          }
+        : { upper, lower, cut, ...alleys };
     for (const [name, path] of Object.entries(paths)) {
       if (beaches) {
         const { west } = spits.find((q) => q.name === name);
@@ -97,6 +112,7 @@ const js = buildSync({
       view.replace(selector, 'return {render, camera, scene, renderer, dog};') +
       `
     import {Harbour} from './game.js';
+    import {northPath,southPath} from './rookery.js';
     import {lower,upper,alleys,cut,spits} from './shore.js';
     window.trace=${trace};
   `,
@@ -115,7 +131,7 @@ const js = buildSync({
     await page.addScriptTag({ content: js });
     const result = await page.evaluate(
       (beaches) => window.trace(beaches),
-      process.argv.includes('--beaches'),
+      process.argv.includes('--beaches') ? 'beaches' : process.argv.includes('--birds') ? 'birds' : 'roads',
     );
     console.log(JSON.stringify(result, null, 2));
     assert.ok(result.samples > 0);

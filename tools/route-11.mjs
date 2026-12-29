@@ -1,5 +1,6 @@
-// Stage 10. The default route is still the north-first comparison run from 07.
-// node tools/route-10.mjs [--stories] [--ridge] [--tram]. Simulation time only, including explicit waits.
+// Stage 11. The default route is still the north-first comparison run from 07.
+// node tools/route-11.mjs [--stories] [--ridge] [--tram] [--flight]. Simulation time only, including explicit waits.
+import { firstFlight } from '../tests/first-flight-route.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Harbour, DT } from '../src/game.js';
@@ -107,6 +108,7 @@ for (const i of order) {
   }
   if (i === 3) bells(g);
   if (i === 5) birds(g);
+  if (i === 5 && process.argv.includes('--flight')) firstFlight(g);
   if (i === 4) crane(g);
   if (i === 1 && stories && !ridge) break;
 }
@@ -173,6 +175,7 @@ const report = {
   stories,
   ridge,
   tram,
+  feather: g.port.flight.won,
   gaps: direct.slice(1).map((cmd, i) => round(cmd.at - direct[i].at)),
   takeoverSeconds: round(Object.values(phases).reduce((s, v) => s + v.takeover, 0) * DT),
   simulationSeconds: round(g.time),

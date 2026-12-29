@@ -7,7 +7,7 @@ import { eastCamera } from '../src/direction.js';
 import { INSPECT } from '../src/port.js';
 
 const g = new Harbour();
-const tape = JSON.parse(execFileSync(process.execPath, ['tools/route-10.mjs', '--stories', '--tape']));
+const tape = JSON.parse(execFileSync(process.execPath, ['tools/route-11.mjs', '--stories', '--tape']));
 for (const [x, z, bark] of tape) {
   if (bark) g.bark();
   g.tick(x, z);

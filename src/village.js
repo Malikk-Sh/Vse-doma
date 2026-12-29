@@ -778,6 +778,25 @@ export function makeVillage(scene) {
   );
   stub.rotation.z = 0.116;
   stub.visible = stub.castShadow = false;
+  const feather = group(home.room, 2.117, 1.396, -3.36);
+  feather.rotation.z = -0.29;
+  cyl(feather, gold, 0, -0.073, 0, 0.008, 0.019, 0.864, 7);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const w = [0.042, 0.061, 0.071, 0.068, 0.053, 0.024][i];
+      ell(
+        feather,
+        i > 3 ? 0x424e6b : milk,
+        s * w * 0.77,
+        -0.172 + 0.091 * i,
+        -0.012,
+        w * 1.38,
+        0.215,
+        0.059,
+      ).rotation.z = -0.477 * s;
+    }
+  bake(feather);
+  feather.visible = false;
   let lastPrint;
   return {
     west,
@@ -796,6 +815,7 @@ export function makeVillage(scene) {
       headland.visible = !wide && g.phase !== 'win';
       anchored.visible = g.phase !== 'win';
       if (wide) station.visible = true;
+      feather.visible = g.phase === 'win' && g.port.flight.won;
       stub.visible = g.phase === 'win' && g.port.tram.story === 'safe';
       if (g.phase === 'win') {
         home.room.add(card);

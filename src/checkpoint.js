@@ -1,9 +1,10 @@
+import { sleepSpot, flightMark, restoreDrawing, tip } from './rookery.js';
 import { MARKET } from './shore.js';
 import { tramMark, restoreTram } from './tram.js';
 import { stops } from './neighbours.js';
 import { Harbour } from './game.js';
 import { highWater } from './story.js';
-import { Z, nodes, turns, nest, requiredRounds, patterns, sector } from './port.js';
+import { Z, nodes, turns, requiredRounds, patterns, sector } from './port.js';
 import { restoreYard, yardMilestone } from './yard.js';
 
 // Store milestones, never live objects, timers, user input or pixels.
@@ -56,9 +57,7 @@ function load(v) {
   else if (Number.isInteger(v.round) && v.round > 0 && v.round < requiredRounds) p.round = v.round;
   restoreYard(g, v.yard);
   if (p.finished[3])
-    p.chicks.forEach((b, i) =>
-      Object.assign(b, { found: true, follow: i + 1, x: nest.x + 1.64 * (i - 1), z: nest.z + 0.64 }),
-    );
+    p.chicks.forEach((b, i) => Object.assign(b, { found: true, follow: i + 1, ...sleepSpot(i) }));
   const site =
     v.onYard && !p.finished[2] ? nodes[4] : nodes.find((n) => n.job === v.last && p.finished[n.job]);
   const dock = g.phase === 'rescue';
@@ -92,7 +91,24 @@ function load(v) {
     Object.assign(f.kit, { x: stops[Math.min(2, f.cat - 1)], z: 2.41 });
     g.dog.x = [0, -4.57, -9.41, -23.32, -25.99][v.cat];
   }
+  p.flight.won = p.finished[3] && v.feather === true;
+  if (inPort && v.birdShore && v.tram?.at == null) {
+    Object.assign(g.dog, v.birdShore === 'point' && p.flight.won ? tip : { x: nodes[5].x, z: nodes[5].z });
+    restoreDrawing(g, v.drawing);
+  }
   restoreTram(g, v.tram);
+  if (
+    inPort &&
+    !p.finished[3] &&
+    Array.isArray(v.flock) &&
+    v.flock.length <= 3 &&
+    new Set(v.flock).size === v.flock.length &&
+    v.flock.every((i) => [0, 1, 2].includes(i))
+  ) {
+    v.flock.forEach((i, j) =>
+      Object.assign(p.chicks[i], { found: true, follow: j + 1, x: g.dog.x, z: g.dog.z + 0.32 * (j + 1) }),
+    );
+  }
   g.water = highWater(g);
   return g;
 }
@@ -103,6 +119,11 @@ export function marketVisit() {
   const g = load({ phase: 'port', lights: [false, false, false, false], last: -1 });
   g.age = 0;
   g.dog.x = MARKET;
+  return g;
+}
+export function birdVisit() {
+  const g = load({ phase: 'port', lights: [true, true, true, false], last: 2 });
+  Object.assign(g.dog, { x: 31.17, z: 19.55, yaw: 1.57 });
   return g;
 }
 export function tramVisit() {
@@ -168,7 +189,26 @@ export function checkpoints(
       if (!stages.includes(g.phase)) return;
       const yard = yardMilestone(g.port);
       const tram = tramMark(g);
+      const f = g.port.flight;
+      const birdShore =
+        g.phase === 'port' && sector(g.dog) === 5 && g.dog.x > 31.28 && g.dog.z > 14.5
+          ? f.won && g.dog.x > 49
+            ? 'point'
+            : 'nest'
+          : null;
+      const flock = g.port.finished[3]
+        ? []
+        : g.port.chicks
+            .map((_, i) => i)
+            .filter((i) => g.port.chicks[i].found)
+            .sort((a, b) => g.port.chicks[a].follow - g.port.chicks[b].follow);
       const id = [
+        f.phase,
+        f.won,
+        birdShore,
+        flock.join(''),
+        Math.floor(f.path.length / 4),
+        f.phase === 'drawing' && Math.hypot(g.dog.x - tip.x, g.dog.z - tip.z) < 1.53,
         tram?.story,
         tram?.at,
         tram?.seen,
@@ -186,6 +226,10 @@ export function checkpoints(
       previous = id;
       saved = {
         version: 2,
+        flock,
+        birdShore,
+        feather: f.won,
+        drawing: flightMark(g),
         savedAt: Math.max(Date.now(), savedAt(saved) + 1),
         phase: g.phase,
         lights: [...g.port.finished],

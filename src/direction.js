@@ -1,3 +1,4 @@
+import { flightPose } from './rookery.js';
 import { MARKET, JOIN, eastern } from './shore.js';
 import { cord } from './passage.js';
 import { viewAcross, reveal, trumpets } from './lookout.js';
@@ -377,6 +378,52 @@ export function eastCamera(g, aspect, base) {
       k,
     );
   }
+  const outskirts = Math.min(
+    ...nodes.slice(1).map((n) => Math.max(Math.abs(d.x - n.x) - 5.68, Math.abs(d.z - n.z) - 4.21)),
+  );
+  if (outskirts > 0.2 && (d.z > 23.9 || d.x < 10.65 || d.x > 44.1 || (d.x > 24 && d.x < 36 && d.z > 5.3))) {
+    const strength = smooth((outskirts - 0.19) / 2.41);
+    normal.x = mix(normal.x, d.x, strength);
+    normal.z = mix(normal.z, d.z - 0.49, strength);
+  }
+  if (d.x > 29 && d.z > 10) {
+    const u = smooth((d.x - 29) / 5) * smooth((d.z - 10) / 5);
+    const y = deck(d.x, d.z);
+    const bank = frame(
+      d.x + 0.64 * (p.leadX || 0),
+      y + 0.69,
+      d.z - 0.48 + 0.41 * (p.leadZ || 0),
+      0.59,
+      -0.079,
+      8.52,
+      8.67,
+    );
+    const bird = flightPose(g);
+    if (bird) {
+      const f = p.flight;
+      const dx = Math.abs(d.x - bird.x),
+        dz = Math.abs(d.z - bird.z);
+      const tracking =
+        f.phase === 'soaring'
+          ? smooth(f.age / 0.416)
+          : f.phase === 'return'
+            ? 1 - smooth((f.age - 1.42) / 0.89)
+            : 1;
+      const attention = 1 - smooth((Math.hypot(d.x - f.call.x, d.z - f.call.z) - 1.05) / 3.12);
+      const wide = smooth((Math.hypot(dx, dz) - 0.95) / 4.21);
+      const chase = frame(
+        (bird.x + d.x) * 0.5,
+        0.51 + (y + bird.y) * 0.5,
+        (bird.z + d.z) * 0.5 - 0.14,
+        0.314 + 0.28 * wide,
+        -0.194 + 0.14 * wide,
+        dx + 3.89 + dz * 0.23,
+        Math.max(4.29 + wide * 3.48, 4.52 + dz * 0.634 + Math.abs(bird.y - y) * 0.687),
+      );
+      blendShots(bank, chase, tracking * attention);
+    }
+    blendShots(normal, bank, u);
+  }
   if (g.phase === 'port' && p.selected >= 0 && p.departure < 1) {
     const t = g.time - p.stamp,
       n = nodes[sector(d)];
@@ -385,20 +432,12 @@ export function eastCamera(g, aspect, base) {
         frame(21.3, 2.658, -16.77, 0.293, -0.31, 9.44, 7.14),
         frame(38, 1.29, -17.35, 0.265, 0.133, 11.967, 6.486),
         frame(17.91, 1.76, 21.98, 0.365, -0.23, 10.77, 6.54),
-        frame(41.81, 0.842, 17.684, 0.436, d.x < 42 ? 0.91 : -0.91, 7.44, 5.166),
+        frame(41.81, 1.17, 17.684, 0.436, 0.78 * (1 - 2 * smooth((d.x - 41.03) / 1.94)), 7.44, 5.166),
       ][p.selected];
       look.y += deck(n.x, n.z);
       const q = smooth((t - 0.05) / 0.93) * (1 - smooth((t - 2.39) / 1.15)) * (1 - smooth(p.departure));
       return blendShots(normal, look, q);
     }
-  }
-  const outskirts = Math.min(
-    ...nodes.slice(1).map((n) => Math.max(Math.abs(d.x - n.x) - 5.68, Math.abs(d.z - n.z) - 4.21)),
-  );
-  if (outskirts > 0.2 && (d.z > 23.9 || d.x < 10.65 || d.x > 44.1 || (d.x > 24 && d.x < 36 && d.z > 5.3))) {
-    const strength = smooth((outskirts - 0.19) / 2.41);
-    normal.x = mix(normal.x, d.x, strength);
-    normal.z = mix(normal.z, d.z - 0.49, strength);
   }
   if (d.x < 29 && d.z > -15.2 && d.z < 12) {
     // Following the dog's velocity leaves room for the turn. Approach the

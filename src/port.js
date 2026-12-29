@@ -1,3 +1,15 @@
+import {
+  nest,
+  sleepSpot,
+  flightState,
+  tipClear,
+  colony,
+  lessonTarget,
+  beginLesson,
+  tickLesson,
+  flightPose,
+} from './rookery.js';
+export { nest };
 import { leaveSail } from './neighbours.js';
 import { MARKET, JOIN, coastClear, eastern, sideWalk, beachObstacle } from './shore.js';
 import {
@@ -63,8 +75,7 @@ export const patterns = [
 // The final call is an optional encore, never a condition for sailing.
 export const requiredRounds = patterns.length - 1;
 export const docks = [craneMark];
-export const nest = point(42, 14.4),
-  mooring = point(42.4, 0);
+export const mooring = point(42.4, 0);
 export const lost = [point(33.9, 14.5), point(36, 20.05), point(41.5, 20.5)];
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (a, items) => items.reduce((j, p, i) => (distance(a, p) < distance(a, items[j]) ? i : j), 0);
@@ -93,6 +104,7 @@ export function createPort() {
     yard: makeYard(),
     tram: makeTram(),
     watch: waiting(),
+    flight: flightState(),
     chicks: lost.map((p) => ({ ...p, found: false })),
     path: [],
     bath: { ...point(63.6, 0), id: 'bath', fromX: 63.6, fromZ: Z, age: 2, step: 0 },
@@ -103,6 +115,7 @@ export function createPort() {
 }
 export function passable(x, z, walk = false) {
   if ((z > 6.9 || z < -9.1) && beachObstacle(x, z)) return false;
+  if (colony(x, z) && tipClear(x, z)) return true;
   if (sideWalk(x, z)) return true;
   if (x < 27.8 && z > -14.45 && z < 9.5 && (x < 10.85 || z > -6.21)) {
     if (coastClear(x, z)) return true;
@@ -288,6 +301,8 @@ export function portTarget(g) {
   const horn = atTrumpet(g);
   if (horn) return horn;
   if (g.phase === 'rescue') return bathTarget(g);
+  const lesson = lessonTarget(g);
+  if (lesson) return lesson;
   if (g.phase !== 'port') return;
   const p = g.port,
     d = g.dog,
@@ -333,6 +348,7 @@ export function portBark(g) {
     return;
   }
   attract(g, t.at);
+  if (t.lesson) return beginLesson(g, t.lesson);
   if (t.view != null) return callAcross(g, t.view);
   // Walking through the tower with a destination pinned is a through
   // journey. A deliberate call at a bell starts its demonstration.
@@ -447,9 +463,7 @@ function follow(g, dt) {
   for (const [i, c] of p.chicks.entries()) {
     if (!c.found) continue;
     const end = p.finished[3];
-    const target = end
-      ? { x: nest.x - 1.67 + i * 1.644, z: nest.z + (i === 1 ? -1.137 : 0.639) }
-      : p.path[Math.min(c.follow * 8, p.path.length - 1)];
+    const target = end ? sleepSpot(i) : p.path[Math.min(c.follow * 8, p.path.length - 1)];
     const dx = target.x - c.x,
       dz = target.z - c.z,
       r = Math.hypot(dx, dz);
@@ -519,6 +533,12 @@ export function portTick(g, x, z, dt) {
     if (tickYard(g, dt)) finish(g, 2);
   }
   follow(g, dt);
+  tickLesson(g, dt);
+  if (p.flight.phase !== 'rest' && Math.hypot(x, z) < 0.025 && g.time - g.lastBark > 0.25) {
+    const bird = flightPose(g);
+    if (bird && distance(g.dog, p.flight.call) < 2.7)
+      turn(g.dog, Math.atan2(bird.x - g.dog.x, bird.z - g.dog.z));
+  }
   return true;
 }
 export function cart(g) {

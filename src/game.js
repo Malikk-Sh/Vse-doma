@@ -1,3 +1,4 @@
+import { lessonHint, islandHint } from './rookery.js';
 import { MARKET, landingHint } from './shore.js';
 import { answerBark } from './reactions.js';
 import { waiting } from './waiting.js';
@@ -128,7 +129,13 @@ export class Harbour {
 
   get message() {
     const town =
-      neighbourHint(this) ?? landingHint(this) ?? portHint(this) ?? storyHint(this) ?? townHint(this);
+      neighbourHint(this) ??
+      lessonHint(this) ??
+      islandHint(this) ??
+      landingHint(this) ??
+      portHint(this) ??
+      storyHint(this) ??
+      townHint(this);
     if (town !== null) return town;
     if (this.hintTime > 0 && !this.canCallBaker) return this.hint;
     if (this.phase === 'call') {

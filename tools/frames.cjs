@@ -1,5 +1,5 @@
 // Take selected frames from a real input replay in a development-only bundle.
-// Usage: node tools/frames.cjs [--canvas] [--stories] [--bump]
+// Usage: node tools/frames.cjs [--canvas] [--stories] [--bump] [--flight]
 // Optional environment variables: CHROMIUM_PATH, SIZES, SHOTS, OUTPUT, SAMPLES.
 const { chromium } = require('playwright');
 const { buildSync } = require('esbuild');
@@ -19,8 +19,9 @@ const rate = Number(process.env.FPS || 30);
 const samples = Number(process.env.SAMPLES || 0);
 const instructions = JSON.parse(
   execFileSync(process.execPath, [
-    'tools/route-10.mjs',
+    'tools/route-11.mjs',
     '--tape',
+    ...(process.argv.includes('--flight') ? ['--flight'] : []),
     ...(process.argv.includes('--tram') ? ['--tram'] : []),
     ...(stories ? ['--stories'] : []),
   ]),
@@ -88,7 +89,8 @@ function record({ instructions, bump, stories, film, rate }) {
     for (let i = 0; i < 25; i++) fork.tick();
     frames[name + 'pin'] = structuredClone(fork);
   };
-  let collision = false;
+  let collision = false,
+    landedAt;
   function step(x = 0, z = 0, bark = false) {
     if (bark) g.bark();
     g.tick(x, z);
@@ -109,6 +111,25 @@ function record({ instructions, bump, stories, film, rate }) {
     )
       expose(g);
     const y = port.yard;
+    const flight = port.flight;
+    if (film === 'birds' && p === 'port') {
+      if (flight.won && flight.phase === 'rest') landedAt ??= g.time;
+      if (flight.phase !== 'rest' || (landedAt != null && g.time - landedAt < 0.96)) expose(g);
+    }
+    register('shoal', p === 'port' && d.x > 33.2 && d.z > 15 && !port.finished[3]);
+    register(
+      'island',
+      p === 'port' && port.chicks.filter((c) => c.found).length === 2 && d.x > 37.6 && !port.finished[3],
+    );
+    register(
+      'family',
+      p === 'port' && port.finished[3] && g.time - port.stamp > 0.48 && d.x > 39 && d.z > 15,
+    );
+    register('draw', flight?.phase === 'drawing' && d.x > 46);
+    register('tip', flight?.phase === 'drawing' && d.x >= 50.6 && d.z >= 19.62);
+    register('flight', flight?.phase === 'soaring' && flight.age > flight.duration * 0.48);
+    register('caught', flight?.phase === 'perch' && flight.age > 0.7);
+    register('returning', flight?.phase === 'return' && flight.age > 1.04);
     register('morning', p === 'wake' && a > 3.32);
     register('start', p === 'call' && a > 0.24);
     register('hat', p === 'call' && d.x > -7.78);
@@ -297,7 +318,7 @@ function record({ instructions, bump, stories, film, rate }) {
     }
     frames['check-' + key] = structuredClone(sample);
   }
-  window.frames10 = frames;
+  window.frames11 = frames;
   return Object.keys(frames);
 }
 
@@ -397,7 +418,7 @@ function record({ instructions, bump, stories, film, rate }) {
       for (const name of names.filter((n) => pattern.test(n))) {
         const stats = await page.evaluate(
           ({ name, samples }) => {
-            probe.show(frames10[name]);
+            probe.show(frames11[name]);
             const el = document.getElementById('world'),
               gl = el.getContext('webgl2'),
               times = [];
