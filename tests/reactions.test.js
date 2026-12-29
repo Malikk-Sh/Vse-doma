@@ -86,7 +86,7 @@ test('No ambient performance during either pair of knocks, a call for help, a ph
     ['call', -5.3, 3.9],
     ['call', -13.8, 0.36],
     ['call', -27, 1.76],
-    ['port', 17, 19.55],
+    ['port', 10, 26],
     ['port', 38, -14.46],
     ['port', 36, 22.6],
     ['port', 22, 0.92],

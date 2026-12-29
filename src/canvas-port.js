@@ -1,3 +1,6 @@
+import { drawSlip } from './canvas-launch.js';
+import { duck, launchAge } from './launch.js';
+import { boom, beacon } from './living-shore.js';
 import { chickPose, islandEdge } from './rookery.js';
 import { youngGull, windAndTracks } from './canvas-rookery.js';
 import { lanes, patch } from './lanes.js';
@@ -45,10 +48,57 @@ function openWater(ctx, image) {
 
 // The two plates and prop sheet are orthographic renders of the WebGL port.
 // Keep all interactive props separate so their positions match the simulation.
+export function canvasLens(g, aspect) {
+  const p = g.port,
+    d = g.dog;
+  const view = eastCamera(g, aspect, undefined, false);
+  if (viewAcross(g) || !(g.phase === 'port' || (g.phase === 'walk' && p.east))) return view;
+  const wide = smooth((aspect - 0.67) / 0.91);
+  // The atlas always looks north. In a long landscape crop include the
+  // stern at the mooring and leave walking space beyond the fork.
+  if (d.x > 0 && d.x < 29 && d.z > 5 && d.z < 22) {
+    const nearShip =
+      smooth((d.z - 8.91) / 4.21) *
+      smooth((21 - d.z) / 3.45) *
+      smooth((d.x - 6.15) / 3.51) *
+      smooth((27 - d.x) / 6.7);
+    view.x += nearShip * wide * mix(1.38, p.finished[2] ? 2.32 : 0.58, smooth((d.x - 10) / 3));
+    view.h += nearShip * wide * (0.67 + p.finished[2] * 1.17);
+    view.z +=
+      wide * 2.52 * smooth((d.z - 5) / 1.46) * smooth((10.42 - d.z) / 3.82) * smooth((d.x - 11.2) / 4.54);
+  }
+  // Unlike the perspective lens, the atlas can't pan by changing yaw.
+  // Keep the worker, the white band and the dog inside the same crop.
+  const gate =
+    smooth((d.z - 11.7) / 2.95) *
+    smooth((17.81 - d.z) / 3.08) *
+    smooth((d.x - 4.66) / 3.54) *
+    smooth((12.6 - d.x) / 3.76);
+  const bow =
+    smooth((d.z - 10.77) / 3.34) *
+    smooth((19.97 - d.z) / 3.31) *
+    smooth((d.x - 11.8) / 3.08) *
+    smooth((19.96 - d.x) / 3.86);
+  const afloat = p.finished[2] ? 1 : 0;
+  const tall = 1 - wide;
+  view.x += tall * (gate * (3.79 + 2.08 * afloat) + bow * (1.36 + 2.23 * afloat));
+  view.h += (tall * (gate * (4.72 + 5.19 * afloat) + bow * (2.43 + 2.18 * afloat))) / aspect;
+
+  const a = launchAge(g);
+  const release =
+    smooth(a / 1.26) * smooth((4.64 - a) / 1.52) * smooth((8 - Math.hypot(d.x - 13, d.z - 26)) / 4);
+  if (release > 0) {
+    view.x += release * (2.24 + 2.02 * tall);
+    view.z -= release * (0.44 + 9.91 * tall);
+    view.h += (release * 7.59 * tall) / aspect;
+  }
+  return view;
+}
+
 export function canvasPort(ctx, images, g, w, h, t, waves) {
   const p = g.port,
     d = g.dog;
-  const view = eastCamera(g, w / h);
+  const view = canvasLens(g, w / h);
   const across = viewAcross(g);
   if (across) return panorama(ctx, images, g, w, h, t, across, view);
   const scale = h / view.h;
@@ -122,14 +172,19 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     }
   }
   for (const sign of [-1, 1]) {
-    const start = sign === 1 ? 16.5 : 15.42;
+    const start = sign === 1 ? 18.72 : 15.42;
     if (sign === 1 ? py + height < start : py > -start) continue;
     ctx.save();
     ctx.scale(1, sign);
     const mist = ctx.createLinearGradient(0, start, 0, 58);
     mist.addColorStop(0, 'rgba(133,159,177,0)');
     mist.addColorStop((19.97 - start) / (58 - start), '#859fb1');
-    mist.addColorStop((23 - start) / (58 - start), 'rgba(133,159,177,.79)');
+    // The southern edge is foreground sea. Let the moving water read
+    // through the haze below the last trees, even in a portrait overview.
+    mist.addColorStop(
+      (23 - start) / (58 - start),
+      sign > 0 ? 'rgba(133,159,177,.27)' : 'rgba(133,159,177,.79)',
+    );
     mist.addColorStop(1, '#a4b7c1');
     ctx.fillStyle = mist;
     ctx.fillRect(px, start, width, 120);
@@ -331,6 +386,20 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   ctx.restore();
   // The door, feet and flag are poses of the live model. Keep the centre
   // of mass on the simulation curve even between the two extremes of a step.
+  if (px < 28 && px + width > 0 && py + height > 3 && py < 12) drawSlip(ctx, g, t, y, draw);
+  for (const a of g.tracks) {
+    if (a.z < 6 || a.z > 21 || a.x > 22) continue;
+    ctx.globalAlpha = 0.6 * (1 - smooth((g.time - a.born - 1.6) / 1.63));
+    ring(
+      a.x + Math.cos(a.yaw) * a.side * 0.086,
+      y(a.z - Math.sin(a.yaw) * a.side * 0.086, deck(a.x, a.z)),
+      0.07,
+      0.62,
+      '#663c38',
+      true,
+    );
+  }
+  ctx.globalAlpha = 1;
   const q = yardPose(g),
     worker = q.worker;
   let cabin = 6;
@@ -355,7 +424,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
     y(q.z, q.floor + q.hop - 0.127 * q.landing - 0.109 * q.rock),
     0.117 * q.rock * (q.dx || 0) + 0.048 * q.landing,
     1,
-    (1 - smooth((Math.abs(d.x - q.x) - 0.836) / 0.686)) *
+    (1 - smooth((Math.abs(d.x - q.x) - 1.17) / 0.686)) *
       smooth((q.z - d.z) / 0.52) *
       (1 - smooth((q.z - d.z - 3.23) / 1.83)),
   );
@@ -370,7 +439,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
       { x, z, hook } = pose;
     ring(x - 0.21, y(z), 0.951, 0.473, '#07213a45', true);
     ctx.beginPath();
-    ctx.moveTo(16.07, y(15.81, 5.19));
+    ctx.moveTo(boom.x, y(boom.z, 5.19));
     ctx.lineTo(hook.x, y(hook.z, hook.y + 0.199));
     ctx.strokeStyle = '#493040';
     ctx.lineWidth = 0.066;
@@ -454,7 +523,7 @@ export function canvasPort(ctx, images, g, w, h, t, waves) {
   const frame = age < 0.3 ? 3 : d.speed > 0.12 ? step(d.gait * 1.396) : 0;
   const ramp = Math.abs(slope(d.x, d.z)) > 0.146;
   const dogY = deck(d.x, d.z) + (d.height || 0);
-  const low = crouch(d.x, d.z) > 0.4;
+  const low = Math.max(duck(g), crouch(d.x, d.z)) > 0.4;
   sprite((direction + (low ? 16 : ramp ? 8 : 0)) * 160, 864 + frame * 160, 160, 160, d.x, y(d.z, dogY), 119);
   if (Math.abs(d.x - MARKET - cord.x) < 0.41) {
     const x = MARKET + cord.x;

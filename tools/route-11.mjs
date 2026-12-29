@@ -1,4 +1,4 @@
-// Stage 11. The default route is still the north-first comparison run from 07.
+// Retain the Stage 11 CLI for comparison. Stage 12 follows the actual bends by the yard.
 // node tools/route-11.mjs [--stories] [--ridge] [--tram] [--flight]. Simulation time only, including explicit waits.
 import { firstFlight } from '../tests/first-flight-route.js';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { locked } from '../src/story.js';
 import { trumpets } from '../src/lookout.js';
 import { Z, nodes, route } from '../src/port.js';
 import { cloth, lower, upper } from '../src/shore.js';
-import { run, wait, bark, lastRide, mill, bells, crane, birds, cape } from '../tests/port-route.js';
+import { travel, run, wait, bark, lastRide, mill, bells, crane, birds, cape } from '../tests/port-route.js';
 
 const tram = process.argv.includes('--tram');
 const ridge = process.argv.includes('--ridge');
@@ -85,14 +85,14 @@ const order = ridge ? [2, 1, 4, 5, 6, 3, 6] : [2, 3, 6, 5, 4, 1, 6];
 for (const i of order) {
   const n = nodes[i];
   activity = n.name;
-  run(g, n.x, n.z);
+  travel(g, i, ridge);
 
   if (i === 2) {
     mill(g);
     if (tram) {
       activity = 'Последний рейс';
       lastRide(g);
-      run(g, n.x, n.z);
+      travel(g, i, ridge);
     }
     if (ridge) {
       activity = 'Рупоры';
@@ -103,7 +103,7 @@ for (const i of order) {
       }
       bark(g);
       assert.deepEqual(route(g), [2, 1, 4]);
-      run(g, n.x, n.z);
+      travel(g, i, ridge);
     }
   }
   if (i === 3) bells(g);

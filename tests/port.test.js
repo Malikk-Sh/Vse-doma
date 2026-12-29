@@ -5,7 +5,7 @@ import { locked, highWater } from '../src/story.js';
 import { Z, route, ferry, cart, passable, nodes, cargoPose, sector } from '../src/port.js';
 import { eastCamera } from '../src/direction.js';
 
-import { wait, run, bark, mill, bells, crane, birds, cape } from './port-route.js';
+import { travel, wait, run, bark, mill, bells, crane, birds, cape } from './port-route.js';
 function until(g, phase, max = 15) {
   for (let i = 0; i < max / DT && g.phase !== phase; i++) g.tick();
   assert.equal(g.phase, phase);
@@ -87,12 +87,12 @@ test('The bell puzzle replays a missed pattern, keeps completed rounds and ignor
 });
 test('A crate cannot leave the grid. A second bark from the wrong side of the cabin is recoverable', () => {
   const g = port();
-  run(g, 17, Z + 17);
-  run(g, 14, Z + 17);
+  travel(g, 4);
+  run(g, 7, 26);
   bark(g);
-  assert.equal(g.port.crates[0].z, 17.46);
+  assert.equal(g.port.crates[0].z, 23.91);
   assert.match(g.message, /слева/);
-  run(g, 17, Z + 17);
+  travel(g, 4);
   crane(g, true);
   wait(g, 4);
   assert.equal(cargoPose(g, 0).line, false);
@@ -122,7 +122,7 @@ for (const reverse of [false, true])
       const tasks = [null, null, mill, bells, crane, birds];
       for (const index of reverse ? [4, 5, 6, 3, 2, 1, 6] : [2, 3, 6, 5, 4, 1, 6]) {
         const n = nodes[index];
-        run(g, n.x, n.z);
+        travel(g, index);
         const before = highWater(g);
         if (tasks[index]) {
           tasks[index](g);
@@ -185,7 +185,7 @@ test('Reload in the same tab resumes from a completed island and preserves the p
   g.photo = { x: 0.41, z: 2.55, time: 3.57, direction: 1, bark: true, gait: 2, seagull: false };
   const saves = checkpoints(storage);
   assert.equal(saves.available, false);
-  run(g, 17, Z + 17);
+  travel(g, 4);
   crane(g);
   saves.update(g);
   const again = checkpoints(storage).restore();
@@ -194,7 +194,7 @@ test('Reload in the same tab resumes from a completed island and preserves the p
   assert.deepEqual(again.photo, g.photo);
   assert.equal(again.port.finished[2], true);
   assert.equal(again.port.craneStart, 0);
-  run(again, 17, Z);
+  travel(again, 1);
   run(again, 17, Z - 17);
   mill(again);
   run(again, 38, Z - 17);

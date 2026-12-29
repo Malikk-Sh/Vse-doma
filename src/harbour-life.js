@@ -1,3 +1,4 @@
+import { yardOrigin } from './living-shore.js';
 import * as T from 'three';
 import { mix } from './math.js';
 import { MARKET } from './shore.js';
@@ -128,6 +129,8 @@ export function villager(parent, role) {
   return {
     root,
     arms,
+    head,
+    torso,
     hold(p, release) {
       root.rotation.y = p.yaw;
       torso.rotation.x = p.bend;
@@ -425,8 +428,8 @@ function districtProps(root) {
   board(ferry, -2.84, -0.451);
   pots(group(ferry, -5.57, 0.557, 7.64), -0.55, 0, 3);
   nets(ferry, 4.76, 7.414, 0);
-  const yard = make(17);
-  yard.position.z = 19.55;
+  const yard = make(yardOrigin.x);
+  yard.position.z = yardOrigin.z;
   for (let i = 0; i < 6; i++)
     box(yard, i % 2 ? bread : walnut, -1.37, 0.081 + 0.122 * i, 4.836, 2.993, 0.117, 0.448).rotation.y =
       0.093 * Math.cos(i);

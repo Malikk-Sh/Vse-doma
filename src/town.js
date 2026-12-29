@@ -1,4 +1,5 @@
 import { MARKET, eastern, shoreName, sideWalk, beachObstacle } from './shore.js';
+import { onCoast, inChannel } from './living-shore.js';
 import { viewAcross } from './lookout.js';
 import { nodes, sector, passable } from './port.js';
 import { clamp, mix } from './math.js';
@@ -82,6 +83,16 @@ export function district(g) {
   const seen = viewAcross(g);
   if (seen) return nodes[seen + 2].name;
   if (g.dog.x > 23.59 && g.dog.x < 31.4 && g.dog.z < -12) return 'Каменный гребень';
+  // The workshop and the new yard are south of the old market lanes.
+  // Never infer their names from longitude alone.
+  const { x, z } = g.dog;
+  if (eastern(g) && onCoast(x, z)) {
+    if (z < 8) return nodes[1].name;
+    if (x > 16.64 && z > 18) return inChannel(x, z) ? 'Протока' : 'Отмель';
+    if (z > 18.8) return nodes[4].name;
+    if (x < 12.35) return 'Двор плотника';
+    return 'Стапель';
+  }
   if (eastern(g) && g.dog.x < 12 && g.dog.z > -14.45) return shoreName(g.dog);
   if (g.dog.x > 7) return nodes[sector(g.dog)].name;
   return g.dog.x < -20.48

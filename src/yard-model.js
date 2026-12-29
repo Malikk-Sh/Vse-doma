@@ -1,3 +1,5 @@
+import { gust } from './launch.js';
+import { yardOrigin } from './living-shore.js';
 import {
   group,
   bake,
@@ -50,11 +52,11 @@ export function stageYard(deck) {
     for (let j = 0; j < 2; j++) box(p, 0xe6a367, 0, 0.01, -0.018 + j * 0.071, 0.339, 0.005, 0.024);
   }
   for (const s of sides) {
-    sole(20.52 + 0.58 * s, 19.51 + 0.282 * s, 0, s);
-    sole(20.52 + 0.58 * s, 21.14 + 0.282 * s, 0, s);
-    sole(19.42 + 0.26 * s, 21.98 + 0.49 * s, -Math.PI / 2, s);
-    sole(18.14 + 0.26 * s, 21.98 + 0.49 * s, -Math.PI / 2, s);
-    sole(dais.x + 0.26 * s, 21.98 + 0.49 * s, -Math.PI / 2, s, 0.56);
+    sole(foundation.x + 0.58 * s, yardOrigin.z - 0.04 + 0.282 * s, 0, s);
+    sole(foundation.x + 0.58 * s, yardOrigin.z + 1.59 + 0.282 * s, 0, s);
+    sole(yardOrigin.x + 2.42 + 0.26 * s, dais.z + 0.49 * s, -Math.PI / 2, s);
+    sole(yardOrigin.x + 1.14 + 0.26 * s, dais.z + 0.49 * s, -Math.PI / 2, s);
+    sole(dais.x + 0.26 * s, dais.z + 0.49 * s, -Math.PI / 2, s, 0.56);
   }
 }
 
@@ -240,7 +242,7 @@ export function yardModel(parent) {
     arm.scale.setScalar(smooth(q.flag * 2));
     arm.rotation.z = -0.75 + 1.179 * q.flag + 0.087 * Math.sin(5.35 * t);
     pole.rotation.z = -arm.rotation.z - 0.4 + 0.157 * Math.sin(t * 5.35);
-    flag.rotation.y = 0.382 * Math.sin(t * 6.79);
+    flag.rotation.y = 0.45 * gust(t, 0.47);
     beacon.visible = lamp.visible = q.stage === 'lit';
     lamp.material.opacity = (1.34 + 0.3 * Math.cos(t * 3)) * (1 - fade);
     const w = q.worker;
@@ -255,7 +257,7 @@ export function yardModel(parent) {
     const q = yardPose(g),
       d = g.dog;
     const fade =
-      (1 - smooth((Math.abs(d.x - q.x) - 0.836) / 0.686)) *
+      (1 - smooth((Math.abs(d.x - q.x) - 1.17) / 0.686)) *
       smooth((q.z - d.z) / 0.52) *
       (1 - smooth((q.z - d.z - 3.23) / 1.83));
     centre.set(d.x, 0.46, d.z);

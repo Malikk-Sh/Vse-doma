@@ -44,14 +44,16 @@ function trace(mode) {
     samples++;
     dog.root.visible = false;
     point.copy(dog.root.position);
-    point.y += 0.36 - 0.16 * crouch(x, z);
+    point.y += 0.36 - 0.16 * Math.max(crouch(x, z), duck(g));
     dir.subVectors(point, camera.position);
     ray.far = dir.length() - 0.048;
     ray.set(camera.position, dir.normalize());
     const hits = [];
     scene.traverseVisible((o) => {
-      if (o.isMesh && o.material.visible && !(o.material.transparent && o.material.opacity < 0.65))
+      if (o.isMesh && o.material.visible && !(o.material.transparent && o.material.opacity < 0.65)) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         ray.intersectObject(o, false, hits);
+      }
     });
     dog.root.visible = true;
     point.project(camera);
@@ -62,30 +64,57 @@ function trace(mode) {
     const hit = first ? first.toArray().map((n) => +n.toFixed(2)) : 'off screen';
     failures[key] ??= { count: 0, first: { x: +x.toFixed(2), z: +z.toFixed(2), speed, hit } };
     failures[key].count++;
+    if (mode === 'shore' && speed === 1)
+      (failures[key].rays ??= []).push([+x.toFixed(2), +z.toFixed(2), hit]);
   }
-  for (const [w, h] of [
-    [844, 390],
-    [390, 844],
-  ]) {
+  for (const [w, h] of [[844, 390], [390, 844], ...(mode === 'shore' ? [[360, 812]] : [])]) {
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
-    const paths = beaches
-      ? Object.fromEntries(spits.map((q) => [q.name, q.path]))
-      : birds
+    if (mode === 'shore') g.port = new Harbour('quay').port;
+    const paths =
+      mode === 'shore'
         ? {
-            ridge: northPath,
-            lagoon: southPath,
-            nest: [
-              [31.18, 19.55],
-              [34.8, 17.4],
-              [36.8, 22.29],
-              [40.5, 22.62],
-              [41.44, 18.45],
-              [43.4, 18.42],
+            terrace,
+            slipway,
+            stairs,
+            causeway,
+            nook,
+            cargoRoute: [
+              [10, 26],
+              [5.45, 26],
+              [5.45, 23.91],
+              [10, 24.75],
+              [10, 22.6],
+              [15.36, 22.6],
+              [15.36, 28.43],
             ],
           }
-        : { upper, lower, cut, ...alleys };
+        : beaches
+          ? Object.fromEntries(spits.map((q) => [q.name, q.path]))
+          : birds
+            ? {
+                ridge: northPath,
+                lagoon: southPath,
+                nest: [
+                  [31.18, 19.55],
+                  [34.8, 17.4],
+                  [36.8, 22.29],
+                  [40.5, 22.62],
+                  [41.44, 18.45],
+                  [43.4, 18.42],
+                ],
+              }
+            : { upper, lower, cut, ...alleys };
     for (const [name, path] of Object.entries(paths)) {
+      if (mode === 'shore' && name === 'cargoRoute') {
+        // No approach through the stationary cargo. Test lane occupancy
+        // as the stepped route opens after the crane takes the load.
+        g.port.crates[0].done = true;
+        g.port.craneStart = 0;
+        g.port.yard.stage = 'lit';
+        g.port.yard.x = 8.8;
+        g.port.yard.z = 28.43;
+      }
       if (beaches) {
         const { west } = spits.find((q) => q.name === name);
         g.phase = west ? 'walk' : name === 'Горячий ключ' ? 'rescue' : 'port';
@@ -112,6 +141,7 @@ const js = buildSync({
       view.replace(selector, 'return {render, camera, scene, renderer, dog};') +
       `
     import {Harbour} from './game.js';
+    import {terrace,slipway,stairs,causeway,nook} from './living-shore.js';
     import {northPath,southPath} from './rookery.js';
     import {lower,upper,alleys,cut,spits} from './shore.js';
     window.trace=${trace};
@@ -131,7 +161,13 @@ const js = buildSync({
     await page.addScriptTag({ content: js });
     const result = await page.evaluate(
       (beaches) => window.trace(beaches),
-      process.argv.includes('--beaches') ? 'beaches' : process.argv.includes('--birds') ? 'birds' : 'roads',
+      process.argv.includes('--shore')
+        ? 'shore'
+        : process.argv.includes('--beaches')
+          ? 'beaches'
+          : process.argv.includes('--birds')
+            ? 'birds'
+            : 'roads',
     );
     console.log(JSON.stringify(result, null, 2));
     assert.ok(result.samples > 0);

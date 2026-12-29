@@ -1,3 +1,4 @@
+import { roads, pathBetween, shorePath } from './living-shore.js';
 import { northPath, southPath } from './rookery.js';
 import { upper, lower, cut, spits, MARKET, eastern } from './shore.js';
 import { ticket } from './ticket.js';
@@ -5,13 +6,13 @@ import { guidance } from './guidance.js';
 import { weather } from './weather.js';
 import { Z, route, nodes } from './port.js';
 import { locked, startDay } from './story.js';
-import { cameraMask } from './direction.js';
+import { cameraMask, eastCamera } from './direction.js';
 import { smooth } from './motion.js';
 import { album } from './album.js';
 import { Harbour, DT, clamp } from './game.js';
 import { graphics } from './graphics.js';
 import { initSettings } from './settings.js';
-import { checkpoints, tramVisit, marketVisit, birdVisit } from './checkpoint.js';
+import { shoreVisit, checkpoints, tramVisit, marketVisit, birdVisit } from './checkpoint.js';
 import { audioBank } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,13 +22,22 @@ const entrance = new URLSearchParams(location.search).get('start');
 const visit = entrance === 'tram',
   market = entrance === 'market',
   birds = entrance === 'birds';
-const saves = birds
-  ? checkpoints(() => window.sessionStorage, null, 'vse-doma/first-flight')
-  : visit
-    ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride')
-    : market
-      ? checkpoints(() => window.sessionStorage, null, 'vse-doma/shore-visit')
-      : checkpoints();
+const shore = entrance === 'shore';
+if (shore) {
+  $('start').lastChild.textContent = 'На живой берег';
+  $('restartPrompt').querySelector('p').textContent =
+    'Вернуться к развилке у рыбных рядов? Основная игра сохранится.';
+  $('confirmReset').textContent = 'К развилке';
+}
+const saves = shore
+  ? checkpoints(() => window.sessionStorage, null, 'vse-doma/living-shore')
+  : birds
+    ? checkpoints(() => window.sessionStorage, null, 'vse-doma/first-flight')
+    : visit
+      ? checkpoints(() => window.sessionStorage, null, 'vse-doma/last-ride')
+      : market
+        ? checkpoints(() => window.sessionStorage, null, 'vse-doma/shore-visit')
+        : checkpoints();
 if (birds) {
   $('start').lastChild.textContent = 'На Птичий остров';
   $('restartPrompt').querySelector('p').textContent =
@@ -52,6 +62,7 @@ const guide = guidance();
 const view = graphics(bindControls, () => {
   pausedFrame = false;
 });
+let held;
 const keys = new Set();
 let game = new Harbour('station'),
   title = true,
@@ -68,6 +79,7 @@ function release() {
   $('stick').hidden = true;
 }
 function resetInput() {
+  held = null;
   keys.clear();
   release();
 }
@@ -104,7 +116,9 @@ const coasts = [
   [toNode(5), ...northPath],
   [toNode(5), ...southPath],
   cut,
-  [1, 2, 3, 6, 5, 4, 1, 6].map(toNode),
+  [1, 2, 3, 6, 5].map(toNode),
+  [1, 6].map(toNode),
+  ...roads,
   [
     [27.5, -14.45],
     [27.5, -20.4],
@@ -145,10 +159,20 @@ function chart(g) {
   const next = p.survey?.job ?? nodes[path.at(-1)].job;
   const line = $('course');
   if (p.waypoint != null) {
-    const points = path.map((i) => {
-      const n = nodes[i];
-      return [chartX(n.x), chartZ(n.z)];
+    const points = path.flatMap((i, index) => {
+      const next = path[index + 1],
+        lane = pathBetween(i, next);
+      const pts = lane ? (index === 0 ? shorePath(g.dog, i, next) : lane) : [toNode(i)];
+      return pts.map(([x, z]) => [chartX(x), chartZ(z)]);
     });
+    // Halfway down the hill the nearest marker is already the crane.
+    // Carry the course along the remaining curves until arrival.
+    if (path[0] === 4 && z < 21.36 && x < 16.6) {
+      const road = shorePath(g.dog, 1, 4).map(([a, b]) => [chartX(a), chartZ(b)]);
+      points.unshift(...road);
+    } else if (path[0] === 4 && x > 16.6 && z > 18 && p.waypoint === 2) {
+      points.unshift(...shorePath(g.dog, 5, 4).map(([a, b]) => [chartX(a), chartZ(b)]));
+    }
     if (path[0] === 0) {
       points.shift();
       points.unshift(
@@ -221,7 +245,15 @@ function start(e, fresh = false) {
   resetInput();
   game =
     (!fresh && title && saves.restore()) ||
-    (birds ? birdVisit() : visit ? tramVisit() : market ? marketVisit() : new Harbour());
+    (shore
+      ? shoreVisit()
+      : birds
+        ? birdVisit()
+        : visit
+          ? tramVisit()
+          : market
+            ? marketVisit()
+            : new Harbour());
   if (fresh) saves.clear();
   game.keyboard = e?.type === 'keydown';
   lag = 0;
@@ -345,7 +377,10 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') game.bark();
 });
-window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (!keys.size) held = null;
+});
 window.addEventListener('blur', resetInput);
 // A rotation invalidates the origin of a drag. A held key cannot re-arm
 // movement through a repeat event after rotation, blur or pause.
@@ -356,6 +391,30 @@ document.addEventListener('visibilitychange', () => {
   resetInput();
   since = 0;
 });
+// Hold a heading through the camera arc. Re-aiming the stick or changing
+// keys takes a fresh screen bearing. The fallback stays north-up.
+const bearing = () =>
+  !view.light &&
+  eastern(game) &&
+  game.dog.z > 2.9 &&
+  game.dog.x < 31.6 &&
+  game.dog.x > -4 &&
+  ['port', 'walk'].includes(game.phase)
+    ? eastCamera(game, innerWidth / innerHeight).yaw
+    : 0;
+function steer(x, z) {
+  if (Math.hypot(x, z) < 0.01) {
+    held = null;
+    game.tick(0, 0);
+    return;
+  }
+  const angle = Math.atan2(x, z);
+  if (!held || Math.cos(held.angle - angle) < 0.987 || held.light !== view.light)
+    held = { angle, yaw: bearing(), light: view.light };
+  const c = Math.cos(held.yaw),
+    s = Math.sin(held.yaw);
+  game.tick(c * x + s * z, c * z - s * x);
+}
 const down = (a, b) => Number(keys.has(a) || keys.has(b));
 let pausedFrame = false;
 window.addEventListener('resize', () => {
@@ -377,7 +436,7 @@ function frame(now) {
     lag += delta;
     zoom = Math.min(1, zoom + delta * 1.25);
     while (lag >= DT) {
-      game.tick(
+      steer(
         dx + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
         dz + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'),
       );
@@ -408,6 +467,13 @@ function frame(now) {
         message = game.keyboard ? 'Стрелкой вверх — к трамваю' : 'Веди пальцем вверх к трамваю';
       if (message.includes('Гавкни'))
         message = message.replace('Гавкни', game.keyboard ? 'Пробел' : 'Коснись экрана');
+    }
+    if (game.dog.z > 2.9 && game.dog.x < 31.5 && eastern(game)) {
+      const symbols = '→↘↓↙←↖↑↗';
+      message = message.replace(
+        /[→↘↓↙←↖↑↗]/gu,
+        (a) => symbols[(symbols.indexOf(a) + 8 + Math.round((bearing() * 4) / Math.PI)) % 8],
+      );
     }
     if ($('tip').textContent !== message) $('tip').textContent = message;
     stage();

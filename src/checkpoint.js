@@ -103,6 +103,8 @@ function load(v) {
     );
     restoreDrawing(g, v.drawing);
   }
+  if (inPort && v.approach && !v.birdShore && !v.onYard && !v.onPier && v.tram?.at == null)
+    Object.assign(g.dog, { x: 16.9, z: 6.42, yaw: 0 });
   restoreTram(g, v.tram);
   if (
     inPort &&
@@ -126,6 +128,17 @@ export function marketVisit() {
   const g = load({ phase: 'port', lights: [false, false, false, false], last: -1 });
   g.age = 0;
   g.dog.x = MARKET;
+  return g;
+}
+export function shoreVisit() {
+  const g = load({
+    phase: 'port',
+    lights: [true, true, false, false],
+    last: 1,
+    sail: 'returned',
+    waypoint: 2,
+  });
+  Object.assign(g.dog, { x: 16.9, z: 6.42, yaw: 0 });
   return g;
 }
 export function birdVisit() {
@@ -211,7 +224,10 @@ export function checkpoints(
             .map((_, i) => i)
             .filter((i) => g.port.chicks[i].found)
             .sort((a, b) => g.port.chicks[a].follow - g.port.chicks[b].follow);
+      const approach = g.phase === 'port' && g.dog.x < 23 && g.dog.z > 5.85 && g.dog.z < 18;
       const id = [
+        approach,
+        sector(g.dog),
         f.phase,
         f.won,
         birdShore,
@@ -238,6 +254,7 @@ export function checkpoints(
       previous = id;
       saved = {
         version: 2,
+        approach,
         flock,
         birdShore,
         feather: f.won,

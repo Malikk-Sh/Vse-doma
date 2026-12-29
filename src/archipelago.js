@@ -1,3 +1,5 @@
+import { buildShore } from './living-model.js';
+import { boom, beacon } from './living-shore.js';
 import { rookeryModel } from './rookery-model.js';
 import { chickPose, islandEdge } from './rookery.js';
 import { spits, sideWalk, beachObstacle } from './shore.js';
@@ -169,7 +171,7 @@ function flags(p, x, z, w, h) {
 }
 function base(n, i, parent) {
   const p = group(parent, n.x, deck(n.x, n.z), n.z);
-  if (i === 1 || i === 5) return p;
+  if (i === 4 || i === 1 || i === 5) return p;
   const table = [
     [0xc1794a, 0xb87042, 0xc58254],
     [0xd0a76e, 0xc8a06a, 0xd3a877],
@@ -384,7 +386,7 @@ function shipyard(k) {
       ring(k, ink, 5.91 * s, 0.129 + 0.169 * i, s < 0 ? 2.98 : 4.02, 0.302, 0.091).rotation.x = Math.PI / 2;
   }
   for (const v of docks) {
-    const q = group(k, v.x - 17, 0.024, v.z - nodes[4].z);
+    const q = group(k, v.x - nodes[4].x, 0.024, v.z - nodes[4].z);
     box(q, ink, 0, 0, 0, 1.84, 0.041, 1.84);
     for (let i = -2; i <= 2; i++) box(q, gold, i * 0.305, 0.024, 0, 0.144, 0.017, 1.65).rotation.y = 0.165;
   }
@@ -476,13 +478,6 @@ function fishing(k, terrace, smokehouse) {
     box(terrace, teak, x, 0.44, -2.91, 0.13, 0.105, 0.48);
   }
   box(terrace, teak, -4.34, 0.47, -2.95, 2.77, 0.11, 0.164);
-  for (const s of sides)
-    for (let j = 0; j < 3; j++) {
-      const x = (2.94 + j * 0.637) * s;
-      cyl(k, teak, x, 0.37, 4.406, 0.35, 0.331, 0.814, 8);
-      cyl(k, tar, x, 0.55, 4.406, 0.364, 0.364, 0.13, 8);
-      cyl(k, sand, x, 0.75, 4.406, 0.364, 0.364, 0.117, 8);
-    }
 }
 function landing(k, back) {
   house(k, 3.925, -4.48, 3.17, 2.43, jade, red);
@@ -532,14 +527,14 @@ function skyline(k) {
     [56, -12, 4.9],
     [69, -11, 5.184],
     [74, -4, 3.6],
-    [26, 12.98, 1.69],
+    [29, 13.24, 1.45],
     [47, 11, 2.45],
     [25, -3.18, 0.83],
-    [8, 15, 2.163],
+    [1, 17, 1.82],
     [54, 28.5, 2.72],
     [57.8, 18.9, 3.3],
     [31, 32, 4.3],
-    [6, 32, 4.94],
+    [-5, 36, 3.17],
     [14, 38, 6.32],
     [25, 34, 3.74],
     [42, 42, 6.88],
@@ -602,7 +597,7 @@ export function archipelago(scene) {
     land = group(root),
     moving = group(root),
     back = group(root);
-  for (const [i, j] of links) if (i) bridge(land, i, j);
+  for (const [i, j] of links) if (i && i !== 4 && j !== 4) bridge(land, i, j);
   const plots = nodes.map((n, i) => (i ? base(n, i, land) : null));
   buildRidge(land, plots, spruceTree);
   const flutter = windSigns(land, moving);
@@ -624,13 +619,14 @@ export function archipelago(scene) {
   foreground(smokehouse);
   const high = group(moving, 0, RISE);
   const horns = trumpets.map((h) => glow(high, h.x, 0.86, h.z - 0.51, 1.67));
-  const craneLamp = glow(moving, 11.831, 5.49, 15.48, 5.85);
+  const craneLamp = glow(moving, beacon.x, 5.49, beacon.z, 5.85);
   const nestLamp = glow(moving, nest.x, 1 + deck(nest.x, nest.z), nest.z - 0.54, 3.13);
   const rotor = mill(plots[2], high);
   const chimes = bells.map((pos, i) => arch(plots[3], high, pos, i));
   const halos = bells.map((v) => glow(high, v.x, 1.47, nodes[3].z - 3.52, 5.61));
   const pools = bells.map((v) => glow(high, v.x, 0.239, v.z + 0.836, 3.23));
   shipyard(plots[4]);
+  const living = buildShore(root, moving, foreground);
   const rookery = rookeryModel(root, moving, spruceTree);
   landing(plots[6], back);
   cape(plots[7]);
@@ -743,17 +739,21 @@ export function archipelago(scene) {
     for (const { mesh, solid, faded, box, rearOnly } of screens) {
       const { min, max } = box;
       let gap = Infinity;
-      if (dog && dog.z < (rearOnly ? min.z + 0.46 : max.z + 0.12) && dog.z > min.z - 9.5) {
+      if (dog && (!rearOnly || dog.z < min.z + 0.46)) {
+        // Intersect in both axes. From the terrace the camera faces south.
         const dx = camera.x - dog.x,
-          dy = camera.y - dog.y - 0.4,
-          dz = Math.max(0.001, camera.z - dog.z);
-        for (let i = 0; i < 13; i++) {
-          const z = min.z + ((max.z - min.z) * i) / 12;
-          const u = (z - dog.z) / dz;
+          dz = camera.z - dog.z,
+          dy = camera.y - dog.y - 0.4;
+        const r2 = dx * dx + dz * dz;
+        const s = ((min.x + max.x - 2 * dog.x) * dx + (min.z + max.z - 2 * dog.z) * dz) / (2 * r2);
+        const span = (Math.hypot(max.x - min.x, max.z - min.z) / Math.sqrt(r2)) * 0.6;
+        for (let i = 0; i <= 18; i++) {
+          const u = s + (i / 9 - 1) * span;
           if (u < 0 || u > 1) continue;
           const x = dog.x + dx * u,
-            y = dog.y + 0.4 + dy * u;
-          gap = Math.min(gap, Math.max(min.x - x, x - max.x, y - max.y, 0.32 - z + dog.z));
+            y = dog.y + 0.4 + dy * u,
+            z = dog.z + dz * u;
+          gap = Math.min(gap, Math.max(min.x - x, x - max.x, min.z - z, z - max.z, y - max.y, min.y - y));
         }
       }
       const visibility = smooth((gap - 0.08) / 0.82);
@@ -764,6 +764,7 @@ export function archipelago(scene) {
   function update(g, t, x, z, width) {
     const p = g.port;
     flutter(t);
+    living(g, t);
     bank(g, t);
     yard.update(g, t);
     const across = viewAcross(g);
@@ -832,7 +833,7 @@ export function archipelago(scene) {
       const end = pose.hook;
       hook.position.set(end.x, end.y, end.z);
       hook.rotation.z = 0.148 * Math.cos(t * 2.6);
-      line.position.set(16.07, 5.19, 15.81);
+      line.position.set(boom.x, 5.19, boom.z);
       const delta = hook.position.clone().sub(line.position);
       delta.y += 0.199;
       line.scale.y = delta.length();

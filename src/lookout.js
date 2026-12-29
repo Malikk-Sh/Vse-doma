@@ -1,3 +1,4 @@
+import { boom, beacon } from './living-shore.js';
 import { NORTH } from './terrain.js';
 import { smooth } from './motion.js';
 
@@ -41,7 +42,7 @@ export function watchShore(g, x, z, dt) {
   }
   v.age += dt;
   if (v.age >= 0.83 && v.age - dt < 0.83)
-    g.emit('distant', v.job === 2 ? { x: 11.83, z: 15.81 } : { x: 42, z: 16.95 }, {
+    g.emit('distant', v.job === 2 ? beacon : { x: 42, z: 16.95 }, {
       job: v.job,
       lit: p.finished[v.job],
     });

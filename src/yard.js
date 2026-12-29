@@ -1,15 +1,16 @@
+import { yardOrigin, atYard, boom } from './living-shore.js';
 import { mix } from './math.js';
 import { smooth, tau } from './motion.js';
 import { waiting, tickWaiting, waitingPose } from './waiting.js';
 
-// The middle of the two through lanes (x=17 and z=19.55) stays clear.
+// Use local offsets from the shared centre of the hauling deck.
 // The first bark is along the planks. The second runs across the grain.
-export const crateStart = { x: 14.05, z: 17.46 };
-export const craneMark = { x: 16.06, z: 17.46 };
-export const foundation = { x: 20.52, z: 15.92 };
-const apron = { x: foundation.x, z: 18.08 };
-const turn = { x: foundation.x, z: 21.98 };
-export const dais = { x: 15.8, z: turn.z };
+export const crateStart = atYard(-2.95, -2.09);
+export const craneMark = atYard(-0.94, -2.09);
+export const foundation = atYard(3.52, -3.63);
+const apron = { x: foundation.x, z: yardOrigin.z - 1.47 };
+const turn = { x: foundation.x, z: yardOrigin.z + 2.43 };
+export const dais = { x: yardOrigin.x - 1.2, z: turn.z };
 const ground = {
   cargo: foundation,
   lifting: foundation,
@@ -59,8 +60,8 @@ export function cargoPose(g, index = 0) {
   const lift = smooth((t - 0.49) / 0.74),
     haul = smooth((t - 1.14) / 1.19);
   const drop = smooth((t - 2.26) / 0.76);
-  const x = mix(mix(b.from.x, b.x, u), 14.1, haul);
-  const z = mix(mix(b.from.z, b.z, u), 15.4, haul);
+  const x = mix(mix(b.from.x, b.x, u), yardOrigin.x - 2.9, haul);
+  const z = mix(mix(b.from.z, b.z, u), yardOrigin.z - 4.15, haul);
   const y = 0.053 + 0.172 * Math.sin(u * Math.PI) + (lift - drop) * 2.26;
   const reel = smooth((t - 3.17) / 0.77);
   const missed = p.yard.stage === 'cargo' ? Math.sin(Math.PI * smooth((g.time - p.yard.miss) / 0.448)) : 0;
@@ -72,7 +73,7 @@ export function cargoPose(g, index = 0) {
     hook:
       !b.done || t < 0.41
         ? { ...craneMark, y: 2.36 - (b.done ? u * 0.597 : 0) }
-        : { x: mix(x, 16.07, reel), y: mix(y + 1.71, 3.54, reel), z: mix(z, 15.81, reel) },
+        : { x: mix(x, boom.x, reel), y: mix(y + 1.71, 3.54, reel), z: mix(z, boom.z, reel) },
     line: p.craneStart != null && t >= 0.41 && t < 3.17,
   };
 }
@@ -103,7 +104,11 @@ export function yardHint(g) {
   if (!t) return '';
   const near = gap(g.dog, t.at) <= t.reach;
   if (g.port.yard.stage === 'cargo')
-    return near && t.side ? 'Гавкни, чтобы сдвинуть ящик под крюк' : 'Зайди к ящику слева  →';
+    return near && t.side
+      ? 'Гавкни, чтобы сдвинуть ящик под крюк'
+      : g.dog.x > t.at.x - 0.94
+        ? 'Обойди ящик слева  ←'
+        : 'Подойди к ящику  ' + (g.dog.z > t.at.z ? '↑' : '↓');
   if (g.port.yard.stage === 'ready')
     return near && t.side ? 'Гавкни вдоль следов  ↓' : 'Обеги сторожку. Встань сверху  ↑';
   return near && t.side ? 'Гавкни в сторону помоста  ←' : 'Зайди к сторожке справа  →';
@@ -142,7 +147,7 @@ export function tickYard(g, dt) {
     if (a >= 1.04) next(y, 'returning');
   }
   const returning = y.stage === 'returning';
-  tickWaiting(g, p.watch, y, gap(g.dog, { x: 17, z: 19.55 }) < 6.78, returning && y.age >= 1.97, dt);
+  tickWaiting(g, p.watch, y, gap(g.dog, yardOrigin) < 6.78, returning && y.age >= 1.97, dt);
   if (returning && p.watch.shut != null) next(y, 'rising');
   if (y.stage === 'rising' && waitingPose(p.watch, g.time).ready) next(y, 'down');
   const move = moves[y.stage];
@@ -198,8 +203,8 @@ export function yardPose(g) {
     open: (ret ? smooth((a - 0.99) / 0.39) : 0) * (1 - smooth((a - 1.72) / 0.25)) + snag * 0.16,
     snag,
     worker: {
-      x: mix(14.34, foundation.x - 0.46, hurry),
-      z: mix(16.29, foundation.z + 1.28, hurry) - 0.57 * inside,
+      x: mix(yardOrigin.x - 2.66, foundation.x - 0.46, hurry),
+      z: mix(yardOrigin.z - 3.26, foundation.z + 1.28, hurry) - 0.57 * inside,
       height: 0.164 * inside,
       yaw: (Math.PI / 2) * (hurry + inside) + 2.81 * facing,
       wave: 1.18 * greet * (1 - smooth(hurry / 0.23)),

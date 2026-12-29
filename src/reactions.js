@@ -26,9 +26,9 @@ export const shoals = {
     [-13.43, 6.3],
     [-1.28, 7.69],
     [2.41, 6.91],
-    [8.44, 6.98],
-    [13.32, 9.73],
-    [20.7, 9.81],
+    [4.73, 6.23],
+    [1.36, 16.03],
+    [23.18, 11.18],
     [25.4, 9.52],
     [32.54, 12.58],
     [41.39, 9.13],
@@ -39,8 +39,8 @@ export const shoals = {
     [27.5, -8.17],
     [34.5, -6.77],
     [41.4, -6.77],
-    [17, 26.35],
-    [27.5, 22.56],
+    [19.3, 29.5],
+    [28.5, 25.69],
     [41.59, 32.16],
   ]),
 };
@@ -73,7 +73,7 @@ function occupied(g) {
 // during the cooldown. Echoes never enter the event stream or a checkpoint.
 export function answerBark(g, detail, reach) {
   const d = g.dog;
-  if (detail?.range || occupied(g) || nearCamera(d) || g.canCallBaker) return;
+  if (g.port?.rattleAt === g.time || detail?.range || occupied(g) || nearCamera(d) || g.canCallBaker) return;
   if (
     g.phase === 'herd' &&
     g.houses.some(

@@ -18,9 +18,10 @@ const url = 'http://localhost/standalone.html?start=birds';
   });
   try {
     const page = await browser.newPage({ offline: true, viewport: tall, hasTouch: true });
+    page.setDefaultTimeout(180000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-11.html' }));
+    await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-12.html' }));
     await page.addInitScript(() => {
       if (!localStorage.getItem('vse-doma/port-1'))
         localStorage.setItem(

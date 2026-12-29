@@ -1,6 +1,13 @@
+import { pathBetween } from '../src/living-shore.js';
+import { nodes, sector, Z, patterns, requiredRounds } from '../src/port.js';
 import assert from 'node:assert/strict';
 import { DT } from '../src/game.js';
-import { Z, patterns, requiredRounds } from '../src/port.js';
+export function travel(g, to, high = false) {
+  const from = sector(g.dog),
+    lane = pathBetween(from, to, high);
+  if (from !== to && lane) for (const [x, z] of lane) run(g, x, z);
+  else run(g, nodes[to].x, nodes[to].z);
+}
 
 export function wait(g, seconds) {
   for (let i = 0; i < Math.round(seconds / DT); i++) g.tick();
@@ -48,34 +55,34 @@ export function stage(g, target) {
 }
 export function crane(g, mistake = false) {
   if (g.port.yard.stage === 'cargo') {
-    run(g, 12.45, 19.55);
-    run(g, 12.45, 17.46);
+    run(g, 5.45, 26);
+    run(g, 5.45, 23.91);
     bark(g);
-    run(g, 17, 18.3);
+    run(g, 10, 24.75);
   }
   if (g.port.yard.stage !== 'corner') {
-    run(g, 17, 16.15);
+    run(g, 10, 22.6);
     stage(g, 'ready');
-    run(g, 20.52, 16.15);
+    run(g, 13.52, 22.6);
     bark(g, 1, 1.15);
     assert.equal(g.port.yard.stage, 'corner');
-    run(g, 22.36, 16.15);
-    run(g, 22.36, 19.55);
+    run(g, 15.36, 22.6);
+    run(g, 15.36, 26);
   }
   if (mistake) {
-    run(g, 20.52, 19.55);
+    run(g, 13.52, 26);
     bark(g);
     assert.equal(g.port.yard.stage, 'corner');
     assert.match(g.message, /справа/);
   }
   assert.equal(g.port.finished[2], false);
-  run(g, 22.36, 19.55);
-  run(g, 22.36, 21.98);
+  run(g, 15.36, 26);
+  run(g, 15.36, 28.43);
   bark(g, 1, 1.45);
   stage(g, 'lit');
   assert.equal(g.port.finished[2], true);
-  run(g, 22.36, 19.55);
-  run(g, 17, 19.55);
+  run(g, 15.36, 26);
+  run(g, 10, 26);
 }
 export function birds(g) {
   run(g, 34.8, 17.4);

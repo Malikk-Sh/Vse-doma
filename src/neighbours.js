@@ -58,8 +58,10 @@ export function mayaPose(g) {
   const turn = smooth((a - 1.69) / 0.66) * (1 - smooth((a - 4.77) / 0.53));
   const cast = f.letter === 5 ? smooth((g.time - f.mark - 0.46) / 0.63) : 0;
   const yaw = mix(mix(-0.88, 1.49, turn), 1.98, cast);
-  const x = mix(slip.x, maya.x, u) - 0.201 * reach;
-  const z = mix(slip.z, maya.z, u) + 0.774 * walk;
+  // Stand just beyond the end of the slip. Keep the narrow exit from
+  // under the boat open even at full reach, with the toy in both hands.
+  const x = mix(slip.x + 0.93, maya.x, u) - 0.201 * reach;
+  const z = mix(slip.z - 0.23, maya.z, u) + 0.774 * walk;
   // Bend at the waist, leaving both boots planted. The toy follows the
   // midpoint of the hands, also used to anchor the cord after casting.
   const bend = 0.347 * reach,

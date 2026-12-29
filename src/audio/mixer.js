@@ -1,4 +1,5 @@
 import { colony, islandEdge } from '../rookery.js';
+import { beacon, onCoast, carpenter, yardFloor, inChannel } from '../living-shore.js';
 import { eastern, cloth } from '../shore.js';
 import { footing } from '../terrain.js';
 import { smooth } from '../motion.js';
@@ -41,7 +42,8 @@ export function mixer(files, browser) {
     disabled = false;
   let lastBlock,
     lastRamp,
-    lastRustle = -10;
+    lastRustle = -10,
+    lastTimber = -10;
   let previous, lastPhase, lastStep, lastGull, lastBark, heardPier, duckUntil, heel, barkIndex;
   const beds = {},
     samples = {},
@@ -242,6 +244,14 @@ export function mixer(files, browser) {
       }
     } else if (e.type === 'listen') {
       duckUntil = g.time + 0.96;
+    } else if (e.type === 'sole') {
+      play('board', 0.26 * far, pan, 1.24, { length: 0.17 });
+    } else if (e.type === 'chock') {
+      play('latch', 0.41 * far, pan, 0.83);
+      play('creak', 0.51 * far, pan, 0.7, { delay: 0.07 });
+    } else if (e.type === 'launch') {
+      play('splash', 0.84 * far, pan, 0.73);
+      play('splash', 0.39 * far, pan, 0.95, { delay: 0.26 });
     } else if (e.type === 'boots') {
       play('board', 0.136 * far, pan, 0.86, { length: 0.186 });
     } else if (e.type === 'dispatch' || e.type === 'through') {
@@ -317,7 +327,19 @@ export function mixer(files, browser) {
     const { wind, pitch, climb } = footing(dog);
     const exposed = port ? wind : 0;
     const survey = g.port.survey;
-    const nearYard = 1 - smooth((Math.hypot(dog.x - 11.83, dog.z - 15.81) - 6) / 14);
+    const coast = port && onCoast(dog.x, dog.z) && yardFloor(dog.x, dog.z) > 0 && !inChannel(dog.x, dog.z);
+    if (coast && !pair && !survey && g.time - lastTimber > 3.32 && g.time - lastBark > 0.7) {
+      const pan = (carpenter.x - dog.x) / 17;
+      const tap = 0.23 * (1 - smooth(Math.hypot(dog.x - carpenter.x, dog.z - carpenter.z) / 16));
+      play('board', tap, pan, 1.34, { length: 0.13 });
+      play('board', tap * 0.72, pan, 1.48, { delay: 0.21, length: 0.11 });
+      if (Math.hypot(dog.x - 15, dog.z - 14) < 5) {
+        play('splash', 0.137, 0.35, 0.76, { delay: 0.64 });
+        play('creak', 0.117, 0.23, 0.95, { offset: 0.19, length: 0.57 });
+      }
+      lastTimber = g.time;
+    }
+    const nearYard = 1 - smooth((Math.hypot(dog.x - beacon.x, dog.z - beacon.z) - 6) / 14);
     if (
       port &&
       !pair &&
@@ -328,7 +350,7 @@ export function mixer(files, browser) {
       g.time - lastBark > 1.8 &&
       g.port.yard.stage === 'cargo'
     ) {
-      block((11.83 - dog.x) / 17, 0.051 + 0.117 * nearYard, 1120 + nearYard * 2660);
+      block((beacon.x - dog.x) / 17, 0.051 + 0.117 * nearYard, 1120 + nearYard * 2660);
       lastBlock = g.time;
     }
     if (dog.speed > 0.38 && g.time - lastStep > 0.161 && !g.card && !pair) {
@@ -337,6 +359,7 @@ export function mixer(files, browser) {
       const stepRate = heel++ % 2 ? 1.182 : 1.066;
       const sand = port && colony(dog.x, dog.z) && islandEdge(dog.x, dog.z) <= 0.23;
       const earth =
+        coast ||
         sand ||
         (port &&
           dog.x < 22.5 &&

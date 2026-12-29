@@ -87,6 +87,9 @@ export function graphics(bind, invalidate) {
   };
   return {
     cancelLoad,
+    get light() {
+      return light;
+    },
     get loading() {
       return current.loading;
     },

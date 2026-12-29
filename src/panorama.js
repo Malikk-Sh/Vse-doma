@@ -1,3 +1,4 @@
+import { boom, beacon } from './living-shore.js';
 import { chickPose } from './rookery.js';
 import { deck } from './terrain.js';
 import { replyLight } from './lookout.js';
@@ -76,7 +77,7 @@ export function panorama(ctx, images, g, w, h, t, job, lens) {
   }
   const beat = replyLight(g, job);
   const lamp = yard
-    ? projection(lens, 11.831, 5.49, 15.48)
+    ? projection(lens, beacon.x, 5.49, beacon.z)
     : projection(lens, 42, deck(42, 16.95) + 1.02, 16.41);
   if (!yard) {
     const pos = projection(lens, 42, deck(42, 16.95) + 0.42 + beat * 0.48, 16.95);

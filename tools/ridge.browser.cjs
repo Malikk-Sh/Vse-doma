@@ -39,7 +39,7 @@ const portrait = { width: 390, height: 844 },
         return;
       if (m.type() === 'error') errors.push(m.text().slice(0, 200));
     });
-    if (!process.env.GAME_URL) await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-11.html' }));
+    if (!process.env.GAME_URL) await page.route(url, (r) => r.fulfill({ path: 'offline/Vse-doma-12.html' }));
     page.on('request', (req) => {
       if (!process.env.GAME_URL && req.url() !== url && /^https?:/.test(req.url())) errors.push(req.url());
     });

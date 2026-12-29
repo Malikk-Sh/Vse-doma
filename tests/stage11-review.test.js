@@ -137,7 +137,6 @@ function replay() {
       time: g.time,
     };
     if (prev) {
-      if (prev.dog.x > 24 && now.dog.x <= 24 && Math.abs(now.dog.z - 19.55) < 1) result.yard = [prev, now];
       if (prev.letter === 2 && now.letter === 5) result.sail = [prev, now];
     }
     prev = now;
@@ -165,7 +164,40 @@ function continuous(key) {
       ' м',
   );
 }
-test('03 — плавный вход на верфь с востока', () => continuous('yard'));
+import { causeway } from '../src/living-shore.js';
+test('03 — плавный вход на верфь с востока, остановка и разворот', () => {
+  for (const aspect of [844 / 390, 390 / 844, 360 / 812]) {
+    const g = birdVisit();
+    run(g, 38, 19.55);
+    const tick = g.tick.bind(g);
+    let count = 0;
+    const shots = [eastCamera(g, aspect)];
+    g.tick = (...args) => {
+      tick(...args);
+      const shot = eastCamera(g, aspect);
+      for (const axis of ['x', 'z', 'h']) {
+        for (const n of [1, 2])
+          if (shots.length >= n)
+            assert.ok(
+              Math.abs(shot[axis] - shots.at(-n)[axis]) < 0.5 * n,
+              axis + ' at ' + [g.dog.x, g.dog.z],
+            );
+      }
+      count++;
+      shots.push(shot);
+    };
+    for (const road of [causeway.slice().reverse(), causeway]) {
+      const start = count;
+      for (const [x, z] of road) {
+        run(g, x, z);
+        if (x === 24.05) wait(g, 0.47);
+      }
+      assert.ok(count - start > 330);
+      assert.ok(Math.hypot(g.dog.x - road.at(-1)[0], g.dog.z - road.at(-1)[1]) < 0.05);
+      wait(g, 0.5);
+    }
+  }
+});
 test('04 — плавный переход при передаче паруса Мае', () => continuous('sail'));
 
 test('05 — при перезагрузке прямого старта ?start=birds игрок остаётся у острова', () => {

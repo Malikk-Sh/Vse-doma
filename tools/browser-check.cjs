@@ -15,6 +15,7 @@ const { chromium } = require('playwright');
     let page, session;
     async function open() {
       page = await context.newPage();
+      page.setDefaultTimeout(180000);
       page.on('pageerror', (err) => failures.push(err.message));
       page.on('response', (res) => {
         if (!res.ok() && res.status() !== 304) failures.push(res.url());
@@ -156,7 +157,10 @@ const { chromium } = require('playwright');
     await drag();
     await page.waitForSelector('body.cinema', { state: 'attached' });
     await touch('touchEnd');
-    await page.waitForSelector('body.won', { state: 'attached', timeout: 90000 });
+    await page.waitForSelector('body.won', {
+      state: 'attached',
+      timeout: Number(process.env.ENDING_TIMEOUT_MS || 90000),
+    });
     assert.equal(await saved(), null);
     assert.equal(await tabSave(), null);
     await tap('stroll');

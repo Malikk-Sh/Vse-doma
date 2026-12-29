@@ -1,3 +1,4 @@
+import { travel } from './port-route.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Harbour, DT } from '../src/game.js';
@@ -171,7 +172,7 @@ test('A trumpet has one local receiver, one distant reply, and never advances a 
     for (const aspect of screens) {
       const shot = acrossCamera(h.job, aspect);
       assert.deepEqual(eastCamera(g, aspect), shot);
-      const pos = projection(shot, ...(index ? [42, 1, 16.95] : [11.83, 5.49, 15.81]));
+      const pos = projection(shot, ...(index ? [42, 1, 16.95] : [4.831, 5.49, 22.26]));
       assert.ok(Math.abs(pos.x) < 0.47 * aspect * shot.h && Math.abs(pos.y) < 0.45 * shot.h);
     }
     wait(g, 6);
@@ -195,7 +196,7 @@ test('A confirmed route follows real junctions, yields at the destination, and c
     bark(g);
     assert.equal(g.port.waypoint, h.job);
     assert.deepEqual(route(g), i ? [3, 6, 5] : [2, 1, 4]);
-    for (const k of route(g)) run(g, nodes[k].x, nodes[k].z);
+    for (const k of route(g)) travel(g, k);
     assert.equal(g.port.waypoint, null);
     if (i) birds(g);
     else crane(g);

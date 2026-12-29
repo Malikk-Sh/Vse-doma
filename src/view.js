@@ -1,3 +1,4 @@
+import { duck } from './launch.js';
 import { bakerPose } from './market.js';
 import { MARKET, eastern, crouch } from './shore.js';
 import { steadyShadow } from './shadow.js';
@@ -437,10 +438,10 @@ export function createView(canvas, capture = false) {
         notice: attention * (g.phase === 'homeward' ? 0.18 : 0.77),
         glance: attention * Math.sin(bearing) * 0.71,
         ...acting(g),
-        crouch: port ? crouch(d.x, d.z) : 0,
+        crouch: port ? Math.max(duck(g), crouch(d.x, d.z)) : 0,
         rest:
           g.folk.letter === 2 && port
-            ? (0.83 - 0.68 * crouch(d.x, d.z)) *
+            ? (0.83 - 0.68 * Math.max(duck(g), crouch(d.x, d.z))) *
               Math.sin(Math.PI * smooth((g.time - g.folk.mark - 0.18) / 0.56)) *
               (1 - smooth(d.speed))
             : acting(g).rest,

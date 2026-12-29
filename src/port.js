@@ -1,3 +1,5 @@
+import { tickLaunch } from './launch.js';
+import { boots, yardOrigin, shoreClear, onCoast, shorePath } from './living-shore.js';
 import {
   nest,
   sleepSpot,
@@ -49,7 +51,7 @@ export const nodes = [
   { ...point(17, 0), name: 'Рыбацкая слобода' },
   { ...point(17, -17), name: 'Ветряная коса', job: 0 },
   { ...point(38, -17), name: 'Три колокола', job: 1 },
-  { ...point(17, 17), name: 'Старая верфь', job: 2 },
+  { ...yardOrigin, name: 'Старая верфь', job: 2 },
   { ...point(38, 17), name: 'Птичий остров', job: 3 },
   { ...point(38, 0), name: 'Паромная' },
   { ...point(61, 0), name: 'Банный мыс' },
@@ -115,17 +117,25 @@ export function createPort() {
 }
 export function passable(x, z, walk = false) {
   if ((z > 6.9 || z < -9.1) && beachObstacle(x, z)) return false;
+  if (shoreClear(x, z)) return true;
+  if (x > 0 && x < 22 && z > 7.69 && z < 14.5) return false;
   if (colony(x, z) && tipClear(x, z)) return true;
   if (sideWalk(x, z)) return true;
+  if (z > 9.45 && z < 14.5 && x < 25) return false;
   if (x < 27.8 && z > -14.45 && z < 9.5 && (x < 10.85 || z > -6.21)) {
     if (coastClear(x, z)) return true;
+    if (z > 6) return false;
     if (x < 15.4 || (x > 18.6 && (x < 21 || Math.abs(z - Z) > 1.56))) return false;
   }
-  if (nodes.slice(2).some((n) => n.job !== 3 && Math.abs(x - n.x) <= 6.13 && Math.abs(z - n.z) <= 4.83))
+  if (
+    nodes
+      .slice(2)
+      .some((n) => n.job !== 2 && n.job !== 3 && Math.abs(x - n.x) <= 6.13 && Math.abs(z - n.z) <= 4.83)
+  )
     return true;
   if (walk && x > 43 && x < 57 && Math.abs(z - Z) <= 1.44) return true;
   return links.some(([i, j]) => {
-    if (!i) return false;
+    if (!i || i === 4 || j === 4) return false;
     const a = nodes[i],
       b = nodes[j];
     if (a.x === b.x) return Math.abs(x - a.x) <= 1.6 && z >= Math.min(a.z, b.z) && z <= Math.max(a.z, b.z);
@@ -137,7 +147,7 @@ const solids = [
   [21.08, Z - 4.516, 1.663, 1.33],
   [12.19, Z - 21.64, 1.377, 1.148],
   [22.06, Z - 20.775, 1.453, 1.292],
-  [11.83, Z + 13.26, 1.1, 1.02],
+
   [41.925, Z - 4.48, 1.93, 1.439],
   [42, Z + 14.4, 1.03, 1.03],
   ...bells.map((b) => [b.x, Z - 21.464, 1.334, 0.741]),
@@ -150,6 +160,7 @@ export function finish(g, j) {
   const p = g.port;
   if (p.finished[j]) return;
   p.finished[j] = true;
+  if (j === 2) p.launchAt = g.time;
   if (j === 0) p.millStart = g.time;
   p.stamp = g.time;
   p.selected = j;
@@ -334,6 +345,7 @@ export function portBark(g) {
   g.face = d.yaw;
   p.range = close ? t.reach : 0;
   g.emit('bark', d, { range: p.range });
+  if (!close && distance(d, boots) < 2.57) p.rattleAt = g.time;
   if (onLine(d)) {
     if (close) {
       attract(g, t.at);
@@ -533,6 +545,7 @@ export function portTick(g, x, z, dt) {
     updateBell(g, dt);
     if (tickYard(g, dt)) finish(g, 2);
   }
+  tickLaunch(g, dt);
   follow(g, dt);
   tickLesson(g, dt);
   if (p.flight.phase !== 'rest' && Math.hypot(x, z) < 0.025 && g.time - g.lastBark > 0.25) {
@@ -630,7 +643,36 @@ export function portHint(g) {
       return p.listening ? 'Послушай ещё раз' : 'На бис  ·  ' + p.correct + ' / ' + patterns[p.round].length;
     if (close) return 'Ещё один рисунок? Гавкни у колокола';
   }
-  if (d.x < 11.15 && d.z > -14.45) {
+  if (onCoast(d.x, d.z) && d.z > 6.36) {
+    const path = route(g);
+    if (path[0] === 4 && d.z >= 21.36 && distance(d, yardOrigin) < 6.78 && !p.finished[2]) return yardHint(g);
+    const inbound = !p.finished[2] || ((p.waypoint === 3 || !p.finished[3]) && d.z < 21);
+    const east = d.x > 16 && d.z > 18;
+    let to = east ? (p.finished[2] ? 5 : 4) : inbound ? 4 : 1;
+    let from = east ? (to === 5 ? 4 : 5) : to === 4 ? 1 : 4;
+    if (d.z >= 21.1 && d.x <= 16 && p.finished[2]) {
+      from = 4;
+      to = path[1] === 5 ? 5 : 1;
+    }
+    const points = shorePath(d, from, to);
+    if (points.length) {
+      const [x, z] = points[0],
+        dx = x - d.x,
+        dz = z - d.z;
+      const way =
+        Math.abs(dx) < Math.abs(dz) * 0.44 || Math.abs(dz) < Math.abs(dx) * 0.44
+          ? arrow(dx, dz)
+          : dz > 0
+            ? dx > 0
+              ? '↘'
+              : '↙'
+            : dx > 0
+              ? '↗'
+              : '↖';
+      return nodes[to].name + '  ' + way;
+    }
+  }
+  if (d.x < 11.15 && d.z > -14.45 && d.z < 8) {
     if (d.x < JOIN && d.z < -2.9) return 'К открытой калитке  ↓';
     if (d.x < JOIN) return '↑ Через сад     Вдоль воды →';
     if (d.z < 0.3 && d.x < -6.8 && d.z > -8.9) return 'По садовой тропе  ↑';

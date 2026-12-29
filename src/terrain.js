@@ -1,3 +1,4 @@
+import { elevation, onCoast } from './living-shore.js';
 import { islandHeight, colony } from './rookery.js';
 import { bankHeight } from './shore.js';
 // The simulation moves entirely in X/Z. Only contacts with the deck sample this
@@ -21,6 +22,7 @@ function within(x, z) {
 // Integrate a trapezoidal grade: level tangents at each end, a constant
 // pitch between the two quadratic easements. Rise is exact at both joints.
 export function deck(x, z) {
+  if (onCoast(x, z)) return elevation(x, z);
   if (colony(x, z)) return islandHeight(x, z);
   if ((x > 43 && x < 51 && z < -7.32 && z > -19.1) || (x > 4.84 && x < 11.23 && z < -12.1 && z > -21.67))
     return RISE;
@@ -43,6 +45,7 @@ export function deck(x, z) {
   return grade * (a - shoulder * 0.5);
 }
 export function slope(x, z) {
+  if (onCoast(x, z)) return (deck(x, z + 0.002) - deck(x, z - 0.002)) / 0.004;
   if (colony(x, z)) return (islandHeight(x, z + 0.002) - islandHeight(x, z - 0.002)) / 0.004;
   if (x >= -12.5 && x < 15.2 && z > -17.8) return (deck(x, z + 0.002) - deck(x, z - 0.002)) / 0.004;
   if (uphill(x, z)) {

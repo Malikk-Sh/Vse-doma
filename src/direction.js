@@ -234,7 +234,118 @@ function rail(x, stops) {
     }
   return stops.at(-1);
 }
-export function eastCamera(g, aspect, base) {
+export function eastCamera(g, aspect, base, perspective = true) {
+  const shot = portLens(g, aspect, base),
+    p = g.port,
+    d = g.dog;
+  if (
+    (g.phase !== 'port' && !(g.phase === 'walk' && p.east)) ||
+    viewAcross(g) ||
+    d.z <= 2.78 ||
+    d.x <= -4 ||
+    d.x >= 31.5
+  )
+    return shot;
+  const tall = smooth((1.31 - aspect) / 0.65);
+  // The parallel Canvas atlas composes these views in canvasLens.
+  const portrait = perspective ? tall : 0;
+  const reach =
+    smooth((d.z - 2.97) / 3.3) *
+    smooth((d.x + 4) / 4) *
+    smooth((31.5 - d.x) / 5) *
+    smooth((d.z - 4.9) / 2.35 + smooth((d.x - 11) / 4));
+  const lane = smooth((24.6 - d.x) / 5);
+  const entry = smooth((d.x - 11) / 4) * (1 - smooth((d.z - 7.03) / 4.51));
+  const gate =
+    smooth((d.z - 10.74) / 3.58) *
+    (1 - smooth((d.z - 15.35) / 3.66)) *
+    smooth((d.x - 4) / 3.9) *
+    smooth((13.26 - d.x) / 4.46);
+  const bow =
+    smooth((d.x - 11.23) / 3.18) *
+    smooth((d.z - 9.14) / 4.52) *
+    (1 - smooth((d.z - 17.02) / 4.21)) *
+    smooth((21 - d.x) / 3);
+  const survey = smooth((d.z - 18.7) / 4.04) * smooth((21.1 - d.x) / 5.45);
+  const ramp = smooth((d.x - 15.2) / 4.9) * smooth((d.z - 15.32) / 5.09);
+  const distance = deck(d.x, d.z);
+  const aft = p.finished[2] ? 1 : 0;
+  const bend = bow * smooth((d.z - 14.26) / 2.219);
+  const passage =
+    smooth((d.z - 6.82) / 2.33) *
+    smooth((11.78 - d.z) / 2.31) *
+    smooth((d.x - 5.3) / 3.3) *
+    smooth((15.8 - d.x) / 3);
+
+  const pivot = smooth((d.z - 16.64) / 2.69) * (1 - smooth((d.z - 20.4) / 1.87)) * smooth((19 - d.x) / 3);
+  const lens = {
+    x:
+      d.x +
+      portrait * (2.79 * gate + 0.81 * bow * aft) +
+      (0.84 * (p.leadX || 0) + 3.126 * gate + (0.81 + 1.47 * aft) * bow - 0.6 * ramp - 0.68 * entry) *
+        (1 - 0.57 * tall),
+    z: d.z + 0.64 * (p.leadZ || 0) + 1.25 * entry + gate - 0.38 * ramp,
+    y: distance + 1 + entry * 1.47 + bow * 0.12 + gate * 0.06,
+    pitch:
+      0.54 -
+      0.234 * entry -
+      (0.379 - 0.121 * aft) * bow -
+      0.094 * gate +
+      0.092 * tall +
+      0.729 * pivot +
+      0.201 * bend +
+      0.24 * smooth((d.z - 19.33) / 0.92) * (1 - smooth((d.z - 20.82) / 0.62)) * lane,
+    yaw:
+      lane *
+        (-2.88 - 0.68 * entry + 0.219 * gate - 0.904 * passage + 0.477 * bend) *
+        (1 - smooth((d.z - 16.43) / 3.96)) +
+      0.41 * ramp,
+    h: Math.max(
+      8.48 + 0.96 * entry - (2.91 - 1.82 * aft) * bow + 0.66 * ramp + 0.583 * gate,
+      (7.72 + entry * 1.87 + gate * (4.29 + 4.83 * portrait) + bow * aft * (3.13 + 1.48 * portrait)) / aspect,
+    ),
+  };
+  // Keep the yard in view until the player turns down the tar slip.
+  // West of the warehouse the old fixed framing lost the dog in portrait.
+  const westExit = smooth((5.19 - d.x) / 5.3);
+  if (survey > 0)
+    blendShots(
+      lens,
+      {
+        x: mix(10.13, d.x, mix(0.21 + 0.27 * tall, 0.97, westExit)),
+        z: mix(25.88, d.z, mix(0.31, 0.91, westExit)),
+        y: 1.04,
+        pitch: 0.684,
+        yaw: 0,
+        h: Math.max(10.76, (14.14 - 3.31 * tall) / aspect),
+      },
+      survey,
+    );
+  const weight = reach * (1 - smooth((d.x - 21) / 5.5) * (1 - smooth((d.z - 9) / 6)));
+  const out = blendShots(shot, lens, weight);
+  out.distance = mix(Math.max(9, out.h * 1.33 + 5.73), 8.43 + 3 * tall, bow * weight);
+  out.distance = mix(out.distance, 9.44 + 5.28 * tall, gate * weight);
+  const a = g.time - p.stamp;
+  if (p.selected === 2 && a < 4.64) {
+    const b =
+      smooth(a / 1.26) * (1 - smooth((a - 3.12) / 1.52)) * smooth((8 - Math.hypot(d.x - 13, d.z - 26)) / 4);
+    blendShots(
+      out,
+      {
+        x: mix(d.x, 16.3, 0.46) + 2.89 * portrait,
+        y: 1.04,
+        z: mix(d.z, 18.02, 0.52),
+        pitch: 0.454,
+        yaw: -0.31,
+        h: Math.max(11.9, (13.55 + 4.23 * portrait) / aspect),
+        distance: 23 + 15 * tall,
+      },
+      b,
+    );
+  }
+  return out;
+}
+function portLens(g, aspect, base) {
   const a = g.age,
     d = g.dog,
     p = g.port;
@@ -370,14 +481,6 @@ export function eastCamera(g, aspect, base) {
       k,
     );
   }
-  if (g.phase === 'port' && Math.abs(d.x - 17) < 10 && d.z > 11) {
-    const k = smooth((d.z - 11) / 4) * smooth((10 - Math.abs(d.x - 17)) / 4);
-    blendShots(
-      normal,
-      frame(mix(17.1, d.x, 0.28 * tall), 0.92 + 0.23 * tall, 19.55, 0.665, 0, 13.99 - 2.45 * tall, 10.64),
-      k,
-    );
-  }
   const outskirts = Math.min(
     ...nodes.slice(1).map((n) => Math.max(Math.abs(d.x - n.x) - 5.68, Math.abs(d.z - n.z) - 4.21)),
   );
@@ -432,7 +535,7 @@ export function eastCamera(g, aspect, base) {
       const look = [
         frame(21.3, 2.658, -16.77, 0.293, -0.31, 9.44, 7.14),
         frame(38, 1.29, -17.35, 0.265, 0.133, 11.967, 6.486),
-        frame(17.91, 1.76, 21.98, 0.365, -0.23, 10.77, 6.54),
+        frame(nodes[4].x + 0.91, 1.76, nodes[4].z + 2.43, 0.365, -0.23, 10.77, 6.54),
         frame(41.81, 1.17, 17.684, 0.436, 0.78 * (1 - 2 * smooth((d.x - 41.03) / 1.94)), 7.44, 5.166),
       ][p.selected];
       look.y += deck(n.x, n.z);
@@ -550,6 +653,15 @@ export function eastCamera(g, aspect, base) {
         ),
         near,
       );
+    // The new plateau rises behind the lower street. Look over the lip
+    // and the back of the workshop even during the close-up on the sail.
+    const hillside =
+      smooth((d.x + 0.9) / 3.8) *
+      smooth((14.2 - d.x) / 4.1) *
+      smooth((d.z + 2.92) / 3.26) *
+      smooth((6.41 - d.z) / 1.84);
+    const clearPitch = 0.555 + 0.093 * tall + 0.39 * smooth((d.z + 0.14) / 3.79);
+    street.pitch = mix(street.pitch, Math.max(street.pitch, clearPitch), hillside);
     const alley = backstreet * smooth((Math.abs(d.x - 17) - 0.58) / 1.94);
     return blendShots(normal, street, u + alley * (1 - u));
   }
@@ -588,8 +700,8 @@ export function porchShot(aspect) {
 // the eye fixed on rotation of the phone so the roofs stay below the hook.
 export function acrossCamera(job, aspect) {
   const yard = job === 2;
-  const x = yard ? 16.3 : 39.05,
-    z = 17.6;
+  const x = yard ? nodes[4].x - 0.7 : 39.05,
+    z = yard ? nodes[4].z - 1.95 : 17.6;
   const eye = trumpets[yard ? 0 : 1];
   const dx = eye.x - x,
     dz = eye.z - 0.05 - z;

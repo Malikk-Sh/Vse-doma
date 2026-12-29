@@ -14,7 +14,7 @@ import {
 } from '../src/port.js';
 import { checkpoints } from '../src/checkpoint.js';
 import { yardPose } from '../src/yard.js';
-import { wait, run, bark, mill, bells, crane, birds, stage } from './port-route.js';
+import { travel, wait, run, bark, mill, bells, crane, birds, stage } from './port-route.js';
 
 // Move between the real junctions, including through previously visited
 // and unfinished areas. Never teleport the dog between jobs.
@@ -25,7 +25,7 @@ function visit(g, index) {
     const path = queue.shift(),
       i = path.at(-1);
     if (i === index) {
-      for (const j of path) run(g, nodes[j].x, nodes[j].z);
+      for (const j of path) travel(g, j);
       return;
     }
     if (seen.has(i)) continue;
@@ -78,8 +78,8 @@ test('A 0.6 checkpoint keeps all earned lights, even the old crane, without repl
 test('Knocks are a single pair; crane line, door, boots, two steps and signal occur in order, even after reload', () => {
   const g = start();
   visit(g, 4);
-  run(g, 12.45, 19.55);
-  run(g, 12.45, 17.46);
+  run(g, 5.45, 26);
+  run(g, 5.45, 23.91);
   const hits = g.events.filter((e) => e.type === 'knock');
   assert.equal(hits.length, 2);
   assert.equal(yardPose(g).lift, 0);
@@ -96,8 +96,8 @@ test('Knocks are a single pair; crane line, door, boots, two steps and signal oc
     if (y.stage === 'returning') assert.equal(cargoPose(g).line, true);
     if (y.stage === 'ready') assert.equal(yardPose(g).lift, 1);
   };
-  run(g, 12.45, 19.55);
-  run(g, 17, 19.55);
+  run(g, 5.45, 26);
+  run(g, 10, 26);
   crane(g, true);
   assert.deepEqual(
     [...snapshots.keys()],
@@ -129,10 +129,10 @@ test('Knocks are a single pair; crane line, door, boots, two steps and signal oc
 test('Leaving before the owner reaches the door never grants a free light; both passages remain open', () => {
   const g = start();
   visit(g, 4);
-  run(g, 12.45, 19.55);
-  run(g, 12.45, 17.46);
+  run(g, 5.45, 26);
+  run(g, 5.45, 23.91);
   bark(g);
-  run(g, 12.45, 19.55);
+  run(g, 5.45, 26);
   visit(g, 5);
   assert.equal(g.port.yard.stage, 'ready');
   visit(g, 1);
@@ -191,7 +191,7 @@ test('Port feedback and action agree on both sides of each radius', () => {
   for (const [i, x, z] of [
     [2, 14, -12],
     [3, 34.1, -14.95],
-    [4, 14.05, 17.46],
+    [4, 7.05, 23.91],
     [5, 33.9, 17.05],
     [6, 42.4, Z],
     [7, 63.6, Z],
